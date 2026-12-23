@@ -759,6 +759,10 @@ function vistaCalendario() {
 
 function detalleDia(iso) {
   const d = datosPorDia().get(iso);
+  const enPlanilla = diaEnPlanilla(iso);
+  const gastosDia = enPlanilla && enPlanilla.gastos ? enPlanilla.gastos : d ? d.gastos : 0;
+  const horasDia = enPlanilla && enPlanilla.horas ? enPlanilla.horas * 3600000 : d && d.ms ? d.ms : 0;
+  const kmDia = enPlanilla && enPlanilla.km ? enPlanilla.km : d && d.km ? d.km : 0;
   const carreras = (d ? d.carreras : []).slice().sort((a, b) => (a.fechaHora < b.fechaHora ? 1 : -1));
   const neto = d ? d.neto : 0;
   return `<div class="hoja">
@@ -771,14 +775,67 @@ function detalleDia(iso) {
     </div>
     <div class="grilla2">
       <div class="tarjeta-cifra"><div class="rotulo">Bruto</div><div class="valor">${pesos(d ? d.bruto : 0)}</div></div>
-      <div class="tarjeta-cifra"><div class="rotulo">Gastos</div><div class="valor">${pesos(d ? d.gastos : 0)}</div></div>
-      <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${d && d.ms ? duracion(d.ms) : '—'}</div></div>
-      <div class="tarjeta-cifra"><div class="rotulo">Km</div><div class="valor">${d && d.km ? numero(d.km) : '—'}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Gastos</div><div class="valor">${gastosDia ? pesos(gastosDia) : '—'}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${horasDia ? duracion(horasDia) : '—'}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Km</div><div class="valor">${kmDia ? numero(kmDia) : '—'}</div></div>
     </div>
     <button class="boton grande naranja" style="margin-top:14px" data-accion="agregar-dia" data-dia="${iso}">+ Agregar carrera</button>
     ${carreras.length ? `<section class="tarjeta" style="padding:6px 16px;margin-top:12px"><ul class="lista">${carreras.map(filaCarrera).join('')}</ul></section>` : `<p class="suave chico centro" style="margin-top:14px">Este día no tiene carreras guardadas.</p>`}
     <button class="boton" style="margin-top:14px" data-accion="cerrar-dia">Volver al calendario</button>
   </div>`;
+}
+
+/* ---------- horas, gastos y km de la planilla ---------- */
+function diasPlanilla() {
+  return Array.isArray(S.ajustes && S.ajustes.dias) ? S.ajustes.dias : [];
+}
+function diaEnPlanilla(iso) {
+  return diasPlanilla().find((x) => x && x.fecha === iso) || null;
+}
+function diasDe(filtro) {
+  const hoy = hoyISO();
+  const hace7 = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
+  return diasPlanilla().filter((d) => {
+    if (!d || !d.fecha) return false;
+    if (filtro === 'hoy') return d.fecha === hoy;
+    if (filtro === 'semana') return d.fecha >= hace7 && d.fecha <= hoy;
+    return true;
+  });
+}
+function horasDeCarreras(carreras) {
+  // Horas trabajadas = primera a ultima carrera de cada dia, sumando los dias.
+  const porDia = new Map();
+  for (const c of carreras) {
+    if (c.estado === 'cancelada') continue;
+    const dia = fechaDe(c.fechaHora);
+    const min = minutosDe(c.fechaHora);
+    if (min === null) continue;
+    const r = porDia.get(dia);
+    if (!r) porDia.set(dia, { min: min, max: min });
+    else {
+      if (min < r.min) r.min = min;
+      if (min > r.max) r.max = min;
+    }
+  }
+  let total = 0;
+  for (const r of porDia.values()) total += (r.max - r.min) / 60;
+  return total;
+}
+function minutosDe(iso) {
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? null : d.getHours() * 60 + d.getMinutes();
+}
+function sumaDias(filtro, carreras) {
+  const dias = diasDe(filtro);
+  const suma = (k) => dias.reduce((s, d) => s + (Number(d[k]) || 0), 0);
+  return {
+    horas: horasDeCarreras(carreras || []),
+    gastos: suma('gastos'),
+    km: suma('km'),
+    dias: dias.length,
+    conGastos: dias.filter((d) => Number(d.gastos) > 0).length,
+    conKm: dias.filter((d) => Number(d.km) > 0).length,
+  };
 }
 
 function vistaCarreras() {
@@ -798,6 +855,7 @@ function vistaCarreras() {
     })
     .sort((a, b) => (a.fechaHora < b.fechaHora ? 1 : -1));
   const total = lista.filter((c) => c.estado !== 'cancelada').reduce((s, c) => s + c.tarifa + c.propina, 0);
+  const g = sumaDias(S.filtro, lista);
 
   return `
   <div class="grilla3" style="margin-bottom:12px">
@@ -812,6 +870,12 @@ function vistaCarreras() {
   </div>
   <input class="campo" id="busqueda" placeholder="Buscar por sector o pasajero" value="${esc(S.busqueda)}" />
   <div class="fila suave chico" style="margin:12px 2px"><span>${lista.length} carreras</span><span class="numeros" style="color:var(--tinta);font-weight:700">${pesos(total)}</span></div>
+  <div class="grilla3" style="margin:0 0 10px">
+    <div class="tarjeta-cifra"><div class="rotulo">Gastos</div><div class="valor">${g.conGastos ? pesos(g.gastos) : '—'}</div></div>
+    <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${g.horas > 0 ? duracion(g.horas * 3600000) : '—'}</div></div>
+    <div class="tarjeta-cifra"><div class="rotulo">Km</div><div class="valor">${g.conKm ? numero(g.km) : '—'}</div></div>
+  </div>
+  ${g.dias > 0 && (g.conGastos < g.dias || g.conKm < g.dias) ? `<p class="suave mini" style="margin:-4px 2px 10px">Gastos y km salen de las jornadas anotadas en la planilla.</p>` : ''}
   ${
     lista.length === 0
       ? `<section class="tarjeta centro"><p class="suave">No hay carreras en esta vista.</p>
@@ -1366,6 +1430,7 @@ async function sincronizar() {
   const caja = $('#resultado-sincro');
   const boton = $('#btn-sincro');
   const url = urlSync();
+  let diasPlanilla = null;
   if (!url) {
     caja.innerHTML = `<section class="tarjeta"><h3 style="color:var(--amarillo)">Falta configurar</h3>
       <p class="suave chico">Abre el link de configuración que te pasaron y vuelve a intentar.</p></section>`;
@@ -1383,6 +1448,7 @@ async function sincronizar() {
       const datos = JSON.parse(texto);
       if (!datos || datos.ok === false) throw new Error(datos?.error || 'La clave no sirve o la planilla no respondió.');
       filas = [datos.cabecera, ...datos.filas];
+      diasPlanilla = Array.isArray(datos.dias) ? datos.dias : null;
     } catch (e) {
       if (texto.trim().startsWith('{') || texto.trim().startsWith('[')) throw e;
       filas = parseCSV(texto);
@@ -1443,13 +1509,14 @@ async function sincronizar() {
       }
     }
 
-    S.ajustes = { ...S.ajustes, ultimaSync: new Date().toISOString() };
+    S.ajustes = { ...S.ajustes, ultimaSync: new Date().toISOString(), dias: diasPlanilla ?? S.ajustes.dias };
     await DB.guardarAjustes(S.ajustes);
     const resumen = `<section class="tarjeta">
       <h3 class="exito">Listo</h3>
       <p class="suave chico"><strong style="color:var(--tinta)">${nuevas}</strong> carreras nuevas · <strong style="color:var(--tinta)">${actualizadas}</strong> actualizadas · <strong style="color:var(--tinta)">${iguales}</strong> ya estaban al día</p>
       ${conflictos ? `<p class="suave chico" style="color:var(--amarillo)">${conflictos} con cambios tuyos en el teléfono: esas no se tocan.</p>` : ''}
       <p class="suave mini" style="margin-top:8px">En total la planilla trae ${filas.length - 1} carreras.</p>
+      ${diasPlanilla ? `<p class="suave mini">Con horas, gastos y km de ${diasPlanilla.length} días de la planilla.</p>` : ''}
     </section>`;
     render();
     const caja2 = $('#resultado-sincro');
