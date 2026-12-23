@@ -111,6 +111,23 @@ body {
 
 .reloj { font-size: 52px; font-weight: 800; letter-spacing: -0.03em; margin: 8px 0 2px; font-variant-numeric: tabular-nums; color: var(--tinta); }
 
+/* el turno, en una tira fina: no tiene que dominar la pantalla ni tocarse sin querer */
+.tira-turno {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; row-gap: 6px;
+  padding: 7px 10px; margin: 0 0 12px; border-radius: 14px;
+  background: var(--papel); border: 1px solid var(--linea);
+}
+.tira-turno .punto { width: 8px; height: 8px; flex: 0 0 auto; }
+.tira-turno .tira-texto { flex: 1 1 auto; min-width: 0; font-size: 12.5px; font-weight: 650; color: var(--tinta2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tira-turno .reloj-mini { font-size: 13.5px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--tinta); letter-spacing: -0.01em; }
+.tira-turno .boton.tira-btn { width: auto; min-height: 32px; font-size: 12.5px; padding: 0 11px; border-radius: 10px; flex: 0 0 auto; }
+.tira-turno.servicio { border-color: #b8efe6; }
+.tira-turno.pausa { border-color: #fbe89a; }
+:root[data-tema="oscuro"] .tira-turno { background: var(--superficie); border-color: #2b3f5c; }
+:root[data-tema="oscuro"] .tira-turno.servicio { border-color: #1d5b52; }
+:root[data-tema="oscuro"] .tira-turno.pausa { border-color: #5c4a12; }
+:root[data-tema="oscuro"] .tira-turno .boton.tira-btn { background: var(--superficie2); color: var(--tinta); border: 1px solid #3b5273; }
+
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 .boton {
   display: flex; align-items: center; justify-content: center; gap: 8px;
@@ -707,32 +724,27 @@ function vistaInicio() {
   const color = estado === 'servicio' ? 'var(--turquesa)' : estado === 'pausa' ? 'var(--amarillo)' : 'var(--suave)';
 
   return `
-  <section class="tarjeta estado ${estado}">
-    <div class="estado" style="color:${color}"><span class="punto ${estado}"></span>${titulo}</div>
-    <div class="reloj" id="reloj">${j ? cronometro(msTrabajado(j, ahora)) : '00:00:00'}</div>
-    <div class="suave chico">${
-      j
-        ? `Desde las ${horaDe(j.inicio)}${j.pausas.length ? ' · ' + duracion(msPausado(j, ahora)) + ' en pausa' : ''}`
-        : 'Aprieta el botón cuando salgas a trabajar'
-    }</div>
-    <div class="columna" style="margin-top:16px">
-      ${
-        !j
-          ? `<button class="boton grande verde" data-accion="abrir-km" data-modo="iniciar">Iniciar servicio</button>`
-          : j.estado === 'servicio'
-            ? `<button class="boton grande amarillo" data-accion="pausar">Pausar servicio</button>
-               <button class="boton" data-accion="abrir-km" data-modo="terminar">Terminar servicio</button>`
-            : `<button class="boton grande verde" data-accion="reanudar">Reanudar servicio</button>
-               <button class="boton" data-accion="abrir-km" data-modo="terminar">Terminar servicio</button>`
-      }
-    </div>
-  </section>
-
-  <div class="grilla3" style="margin-bottom:14px">
+  <div class="grilla3" style="margin-bottom:12px">
     <div class="tarjeta-cifra"><div class="valor">${r.cantidad}</div><div class="rotulo">carreras hoy</div></div>
     <div class="tarjeta-cifra"><div class="valor">${pesos(r.neto)}</div><div class="rotulo">neto hoy</div></div>
     <div class="tarjeta-cifra"><div class="valor">${r.porHora === null ? '—' : pesos(r.porHora)}</div><div class="rotulo">por hora</div></div>
   </div>
+
+  <section class="tira-turno ${estado}">
+    <span class="punto ${estado}"></span>
+    <span class="tira-texto">${titulo}${j ? ` · ${horaDe(j.inicio)}` : ''}</span>
+    ${
+      !j
+        ? `<button class="boton chico tira-btn" data-accion="abrir-km" data-modo="iniciar">Iniciar</button>`
+        : j.estado === 'servicio'
+          ? `<span class="reloj-mini" id="reloj">${cronometro(msTrabajado(j, ahora))}</span>
+             <button class="boton chico tira-btn" data-accion="pausar">Pausar</button>
+             <button class="boton chico tira-btn" data-accion="abrir-km" data-modo="terminar">Terminar</button>`
+          : `<span class="reloj-mini" id="reloj">${cronometro(msTrabajado(j, ahora))}</span>
+             <button class="boton chico tira-btn" data-accion="reanudar">Reanudar</button>
+             <button class="boton chico tira-btn" data-accion="abrir-km" data-modo="terminar">Terminar</button>`
+    }
+  </section>
 
   <button class="boton" style="margin-bottom:10px" data-accion="abrir-ganancia">💰 Ganancia real, con la bencina descontada</button>
   <button class="boton" style="margin-bottom:12px" data-accion="abrir-pendientes">📋 Qué falta completar${pendientes().total ? ` (${pendientes().total})` : ''}</button>
