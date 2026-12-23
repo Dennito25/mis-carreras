@@ -1,11 +1,11 @@
-const CACHE = 'mis-carreras-v13';
+const CACHE = 'mis-carreras-v14';
 const BASE = self.registration.scope;
 
 self.addEventListener('install', (evento) => {
   evento.waitUntil(
     caches
       .open(CACHE)
-      .then((c) => c.addAll([BASE, BASE + 'index.html', BASE + 'manifest.webmanifest', BASE + 'icono-192.png']))
+      .then((c) => c.addAll([BASE, BASE + 'index.html', BASE + 'manifest.webmanifest', BASE + 'icono-192.png', BASE + 'logo.png']))
       .then(() => self.skipWaiting()),
   );
 });
