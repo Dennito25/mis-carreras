@@ -395,6 +395,14 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 .aviso-nota { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: var(--amarillo-suave); border: 1px solid #f4e3a1; font-size: 13px; line-height: 1.38; color: var(--tinta); }
 .aviso-nota strong { font-size: 12px; color: var(--tinta2); }
 .aviso-nota span { overflow-wrap: anywhere; }
+.aviso-nota.rojo { background: #fde8e6; border-color: #f3bdb6; }
+.fila-nota { display: flex; align-items: center; gap: 8px; }
+.fila-nota strong { flex: 1; }
+.acciones-nota { display: flex; gap: 6px; margin-left: auto; }
+.acciones-nota .boton { width: auto; padding: 0 12px; font-size: 12.5px; min-height: 34px; }
+.aviso-nota .campo { margin-top: 4px; min-height: 62px; }
+:root[data-tema="oscuro"] .aviso-nota.rojo { background: #3a1512; border-color: #6b241d; }
+:root[data-tema="oscuro"] .aviso-nota .campo { border-color: #5c4a12; }
 :root[data-tema="oscuro"] .ficha-pasajero, :root[data-tema="oscuro"] .aviso-nota { background: #332a09; border-color: #5c4a12; }
 
 </style>
@@ -462,6 +470,8 @@ const ESTADO_INICIAL = {
   sinConexion: false,
   respaldoCuando: null,
   pendientes: false,
+  notaEdit: null,
+  notaConfirm: null,
 };
 
 let S = { ...ESTADO_INICIAL };
@@ -1389,6 +1399,55 @@ function vistaAgregar() {
   return formCarrera(null);
 }
 
+/* La nota del pasajero: se puede corregir o quitar desde acá. Lo que se guarda
+   es la misma celda "Novedad" de esa carrera en la planilla; lo que dictó la
+   central no se toca. */
+function bloqueNota(c, notaPlanilla) {
+  const editando = S.notaEdit && S.notaEdit.id === c.id;
+  const confirmando = S.notaConfirm === c.id;
+  if (editando && confirmando) {
+    return `<div class="aviso-nota">
+      <strong>📝 ¿Guardar este cambio en la planilla?</strong>
+      <span>Va a quedar así: “${esc(S.notaEdit.texto)}”</span>
+      <div class="acciones-nota">
+        <button class="boton chico" data-accion="nota-cancelar">No</button>
+        <button class="boton chico verde" data-accion="nota-si" data-id="${c.id}">Sí, guardar</button>
+      </div>
+    </div>`;
+  }
+  if (confirmando) {
+    return `<div class="aviso-nota rojo">
+      <strong>📝 ¿Quitar la nota?</strong>
+      <span>“${esc(notaPlanilla)}” se borra de la app y de la planilla. Lo que dictó la central queda igual.</span>
+      <div class="acciones-nota">
+        <button class="boton chico" data-accion="nota-cancelar">No</button>
+        <button class="boton chico rojo" data-accion="nota-si" data-id="${c.id}">Sí, quitarla</button>
+      </div>
+    </div>`;
+  }
+  if (editando) {
+    return `<div class="aviso-nota">
+      <strong>📝 Corregir la nota</strong>
+      <textarea class="campo" id="nota-texto" rows="3">${esc(S.notaEdit.texto)}</textarea>
+      <p class="suave mini" style="margin:0">Se guarda en la planilla, en esta misma carrera. Lo que dictó la central no se toca.</p>
+      <div class="acciones-nota">
+        <button class="boton chico" data-accion="nota-cancelar">Cancelar</button>
+        <button class="boton chico verde" data-accion="nota-guardar" data-id="${c.id}">Guardar</button>
+      </div>
+    </div>`;
+  }
+  return `<div class="aviso-nota">
+    <div class="fila-nota">
+      <strong>📝 Nota de la planilla</strong>
+      <span class="acciones-nota">
+        <button class="boton chico" data-accion="nota-editar" data-id="${c.id}">✏️ Corregir</button>
+        <button class="boton chico" data-accion="nota-borrar" data-id="${c.id}">🗑️ Quitar</button>
+      </span>
+    </div>
+    <span>${esc(notaPlanilla)}</span>
+  </div>`;
+}
+
 function formCarrera(c) {
   const ahora = new Date();
   const p = (x) => String(x).padStart(2, '0');
@@ -1397,11 +1456,12 @@ function formCarrera(c) {
   const estrellasValor = (c ? estrellasDe(c) : null) ?? 5;
   S.estrellasForm = estrellasValor;
   const notaPlanilla = (c?.notas || '').trim();
+  const conNota = !!c && (!!notaPlanilla || (S.notaEdit && S.notaEdit.id === c.id) || S.notaConfirm === c?.id);
   return `
   <section class="tarjeta">
     <div class="fila"><h2>${c ? 'Editar carrera' : 'Nueva carrera'}</h2>
       ${c ? '<button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-edicion">Cerrar</button>' : ''}</div>
-    ${notaPlanilla ? `<div class="aviso-nota"><strong>📝 Nota de la planilla</strong><span>${esc(notaPlanilla)}</span></div>` : ''}
+    ${conNota ? bloqueNota(c, notaPlanilla) : ''}
     <div class="columna" style="margin-top:12px">
       <div><label class="etiqueta">Hora</label><input class="campo" type="datetime-local" id="f-hora" value="${c ? c.fechaHora.slice(0, 16) : valorLocal}" /></div>
       <div><label class="etiqueta">Pasajero</label><input class="campo" id="f-pasajero" value="${esc(c?.pasajero ?? '')}" placeholder="Nombre o apodo (opcional)" /></div>
@@ -1900,6 +1960,48 @@ async function accion(nombre, datos) {
       if (S.diaDetalle) pintarCapa();
       break;
     }
+    case 'nota-editar': {
+      const c = S.carreras.find((x) => x.id === datos.id);
+      if (!c) return;
+      S.notaEdit = { id: c.id, texto: (c.notas || '').trim() };
+      S.notaConfirm = null;
+      render();
+      const ta = $('#nota-texto');
+      if (ta) {
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+      }
+      break;
+    }
+    case 'nota-borrar':
+      S.notaEdit = null;
+      S.notaConfirm = datos.id;
+      render();
+      break;
+    case 'nota-cancelar':
+      S.notaEdit = null;
+      S.notaConfirm = null;
+      render();
+      break;
+    case 'nota-guardar': {
+      const ta = $('#nota-texto');
+      const texto = (ta ? ta.value : '').trim().replace(/\s+/g, ' ');
+      if (texto.length < 4) {
+        avisar('Escribí un poco más: al menos 4 letras, si no la app no lo muestra.');
+        return;
+      }
+      S.notaEdit = { id: datos.id, texto };
+      S.notaConfirm = datos.id;
+      render();
+      break;
+    }
+    case 'nota-si': {
+      const c = S.carreras.find((x) => x.id === datos.id);
+      if (!c) return;
+      const texto = S.notaEdit && S.notaEdit.id === c.id ? S.notaEdit.texto : '';
+      await cambiarNota(c, texto);
+      break;
+    }
     case 'borrar-carrera': {
       const c = S.carreras.find((x) => x.id === datos.id);
       if (!c) return;
@@ -2052,6 +2154,68 @@ async function enviarPlanilla(accion, c, incluirKm = true) {
   } catch (e) {
     return { ok: false, error: e.message || 'Sin conexión' };
   }
+}
+
+/* Corregir o quitar la nota del pasajero: escribe la celda "Novedad" de esa
+   carrera en la planilla y deja el texto anterior a mano por si hay que volver. */
+async function enviarNota(idPlanilla, texto) {
+  const url = urlSync();
+  if (!url) return { ok: false, error: 'Falta configurar la sincronización' };
+  const cuerpo = JSON.stringify({
+    clave: (S.ajustes.clave || '').trim(),
+    accion: 'nota',
+    carrera: { id: idPlanilla, texto },
+  });
+  try {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: cuerpo });
+    const t = await res.text();
+    try {
+      return JSON.parse(t);
+    } catch (e) {
+      return { ok: false, error: 'Respuesta rara del servidor' };
+    }
+  } catch (e) {
+    return { ok: false, error: e.message || 'Sin conexión' };
+  }
+}
+
+async function cambiarNota(c, texto) {
+  const idPlanilla = c.idPlanilla || '';
+  if (!idPlanilla) {
+    S.notaEdit = null;
+    S.notaConfirm = null;
+    render();
+    avisar('Esta carrera todavía no está en la planilla. Sincronizá primero.');
+    return;
+  }
+  const antes = (c.notas || '').trim();
+  const r = await enviarNota(idPlanilla, texto);
+  if (!r || !r.ok) {
+    S.notaEdit = null;
+    S.notaConfirm = null;
+    render();
+    avisar('No se pudo guardar en la planilla: ' + ((r && r.error) || 'sin conexión') + '. La nota quedó como estaba.');
+    return;
+  }
+  const nuevo = String(r.comentario || '');
+  await guardarCarrera({ ...c, notas: nuevo, editadaEn: new Date().toISOString() });
+  S.notaEdit = null;
+  S.notaConfirm = null;
+  render();
+  if (texto && !nuevo) {
+    avisar('Se guardó en la planilla, pero la app no lo muestra: el texto quedó muy corto o sin sentido.');
+    return;
+  }
+  avisar(texto ? 'Nota guardada en la planilla' : 'Nota quitada de la planilla', async () => {
+    const vuelta = await enviarNota(idPlanilla, antes);
+    if (!vuelta || !vuelta.ok) {
+      avisar('No se pudo volver atrás: ' + ((vuelta && vuelta.error) || 'sin conexión'));
+      return;
+    }
+    await guardarCarrera({ ...c, notas: String(vuelta.comentario || antes), editadaEn: new Date().toISOString() });
+    render();
+    avisar('Listo, la nota quedó como antes');
+  });
 }
 
 async function enviarCarrera(c, accion, incluirKm = true) {
