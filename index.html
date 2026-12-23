@@ -878,7 +878,7 @@ function vistaSincro() {
   return `
   <section class="tarjeta">
     <h2>Sincronizar con la planilla</h2>
-    <p class="suave chico">Baja lo que dictaste y lo que yo cargué del driver. No trae nombres ni direcciones: solo fecha, hora, sector, tarifa y comisión.</p>
+    <p class="suave chico">Baja lo que dictaste y lo que yo cargué del driver: fecha, hora, sector, tarifa y el nombre del pasajero. Las direcciones nunca salen de la planilla.</p>
     <p class="suave chico" style="margin-top:10px">Última sincronización: <span style="color:var(--tinta)">${
       S.ajustes.ultimaSync ? new Date(S.ajustes.ultimaSync).toLocaleString('es-CL') : 'nunca'
     }</span></p>
