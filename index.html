@@ -310,6 +310,13 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 :root[data-tema="oscuro"] .sector-total { color: #2ee0c8; }
 :root[data-tema="oscuro"] .sector-datos { color: #c3d4ec; }
 
+/* ---------- mejores horas ---------- */
+.hora-fila { padding: 10px 0; border-bottom: 1px solid var(--linea); }
+.hora-fila:last-child { border-bottom: 0; }
+.hora-cab { display: flex; align-items: center; gap: 8px; }
+.hora-nombre { flex: 1; min-width: 0; font-weight: 700; font-size: 14.5px; color: var(--tinta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hora-unidad { font-size: 11px; font-weight: 700; opacity: 0.75; margin-left: 1px; }
+
 </style>
   </head>
   <body>
@@ -353,7 +360,7 @@ const SYNC_ENDPOINT =
 
 const ESTADO_INICIAL = {
   vista: 'inicio',
-  ajustes: { nombre: 'Denni', comisionPct: 12.6, montosNetos: true, ultimaSync: null, clave: '', syncUrl: '', tema: 'auto' },
+  ajustes: { nombre: 'Denni', comisionPct: 12.6, montosNetos: true, ultimaSync: null, clave: '', syncUrl: '', tema: 'auto', rendimiento: null, precioLitro: null },
   mes: null,
   diaDetalle: null,
   modalTema: false,
@@ -368,6 +375,9 @@ const ESTADO_INICIAL = {
   confirmarBorrado: false,
   estrellasForm: 5,
   sectores: false,
+  ganancia: false,
+  horas: false,
+  filtroG: 'todas',
 };
 
 let S = { ...ESTADO_INICIAL };
@@ -662,6 +672,8 @@ function vistaInicio() {
     <div class="tarjeta-cifra"><div class="valor">${r.porHora === null ? '—' : pesos(r.porHora)}</div><div class="rotulo">por hora</div></div>
   </div>
 
+  <button class="boton" style="margin-bottom:12px" data-accion="abrir-ganancia">💰 Ganancia real, con la bencina descontada</button>
+
   <button class="boton grande naranja" data-accion="ir" data-vista="agregar">+ Agregar carrera</button>
 
   ${
@@ -858,6 +870,178 @@ function sumaDias(filtro, carreras) {
   };
 }
 
+/* ---------- ganancia real y mejores horas ---------- */
+function carrerasDe(filtro) {
+  const hoy = hoyISO();
+  const hace7 = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
+  return S.carreras.filter((c) => {
+    const f = fechaDe(c.fechaHora);
+    if (filtro === 'hoy') return f === hoy;
+    if (filtro === 'semana') return f >= hace7 && f <= hoy;
+    return true;
+  });
+}
+const ETIQUETA_FILTRO = (f) => (f === 'hoy' ? 'hoy' : f === 'semana' ? 'estos 7 días' : 'todo lo que tienes');
+function botonesFiltroG() {
+  return ['hoy', 'semana', 'todas']
+    .map(
+      (x) =>
+        `<button class="boton chico ${S.filtroG === x ? 'activo' : ''}" data-accion="filtro-g" data-filtro="${x}">${
+          x === 'hoy' ? 'Hoy' : x === 'semana' ? '7 días' : 'Todas'
+        }</button>`,
+    )
+    .join('');
+}
+function gananciaReal(filtro) {
+  const carreras = carrerasDe(filtro).filter((c) => c.estado !== 'cancelada');
+  const neto = carreras.reduce((s, c) => s + (Number(c.tarifa) || 0) + (Number(c.propina) || 0), 0);
+  const horas = horasDeCarreras(carreras);
+  const dias = diasDe(filtro);
+  const kmPlanilla = dias.reduce((s, d) => s + (Number(d.km) || 0), 0);
+  const kmCarreras = carreras.reduce((s, c) => s + (Number(c.km) || 0), 0);
+  const km = kmPlanilla > 0 ? kmPlanilla : kmCarreras;
+  const fuenteKm = kmPlanilla > 0 ? 'planilla' : kmCarreras > 0 ? 'carreras' : null;
+  const rend = aNumero(S.ajustes.rendimiento);
+  const precio = aNumero(S.ajustes.precioLitro);
+  const costoKm = rend > 0 && precio > 0 ? precio / rend : null;
+  const bencina = costoKm !== null && km > 0 ? km * costoKm : null;
+  const real = bencina !== null ? neto - bencina : null;
+  return {
+    neto,
+    horas,
+    km,
+    fuenteKm,
+    costoKm,
+    bencina,
+    real,
+    carreras: carreras.length,
+    porHora: horas >= 10 / 60 ? neto / horas : null,
+    realPorHora: real !== null && horas >= 10 / 60 ? real / horas : null,
+    realPorKm: real !== null && km > 0 ? real / km : null,
+    diasConKm: dias.filter((d) => Number(d.km) > 0).length,
+    diasTotal: dias.length,
+  };
+}
+
+function hojaGanancia() {
+  const f = S.filtroG || 'todas';
+  const g = gananciaReal(f);
+  const falta = g.costoKm === null;
+  return `<div class="hoja">
+    <div class="fila"><h2>Ganancia real</h2>
+      <button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-ganancia">Cerrar</button></div>
+    <p class="suave chico" style="margin-top:6px">Lo que te entra menos la bencina. Así comparas una noche con otra sin engañarte.</p>
+    <div class="grilla3" style="margin:12px 0">${botonesFiltroG()}</div>
+    <div class="tarjeta" style="margin-bottom:12px">
+      <div class="suave chico">Te queda libre · ${ETIQUETA_FILTRO(f)}</div>
+      <div class="cifra-grande">${g.real === null ? '—' : pesos(g.real)}</div>
+      <div class="suave chico">Entraron ${pesos(g.neto)} en ${g.carreras} carrera${g.carreras === 1 ? '' : 's'}</div>
+    </div>
+    <div class="grilla2">
+      <div class="tarjeta-cifra"><div class="rotulo">Bencina</div><div class="valor">${g.bencina === null ? '—' : pesos(g.bencina)}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Km</div><div class="valor">${g.km > 0 ? numero(g.km) : '—'}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Libre por hora</div><div class="valor">${g.realPorHora === null ? '—' : pesos(g.realPorHora)}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Libre por km</div><div class="valor">${g.realPorKm === null ? '—' : pesos(g.realPorKm)}</div></div>
+    </div>
+    <section class="tarjeta" style="margin-top:12px">
+      <h3>Lo que gasta tu auto</h3>
+      <p class="suave chico">Con estos dos números saco la bencina de cada jornada.</p>
+      <div class="grilla2" style="margin-top:10px">
+        <div><label class="etiqueta">Rinde (km por litro)</label>
+          <input class="campo numeros" type="number" inputmode="decimal" id="g-rend" value="${S.ajustes.rendimiento ?? ''}" placeholder="Ej: 13" /></div>
+        <div><label class="etiqueta">Bencina ($ el litro)</label>
+          <input class="campo numeros" type="number" inputmode="numeric" id="g-precio" value="${S.ajustes.precioLitro ?? ''}" placeholder="Ej: 1290" /></div>
+      </div>
+      <button class="boton chico verde" style="margin-top:10px" data-accion="guardar-combustible">Guardar</button>
+      ${g.costoKm !== null ? `<p class="suave mini" style="margin-top:8px">La bencina te sale ${pesos(g.costoKm)} por km.</p>` : `<p class="mini" style="margin-top:8px;color:var(--amarillo)">Falta uno de los dos números: sin eso no puedo calcular la bencina.</p>`}
+    </section>
+    <p class="suave mini" style="margin-top:12px">${
+      g.km > 0
+        ? `Los km salen ${g.fuenteKm === 'planilla' ? `de las jornadas de la planilla (${g.diasConKm} de ${g.diasTotal} días con tablero anotado)` : 'de las carreras que tienen km'}.`
+        : 'Todavía no hay km anotados: sin km no puedo calcular la bencina.'
+    } La comisión de InDrive no se descuenta otra vez, porque tus montos ya vienen netos.</p>
+    <button class="boton" style="margin-top:14px" data-accion="cerrar-ganancia">Volver</button>
+  </div>`;
+}
+
+const DIAS_LARGOS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+function mejoresHoras(filtro) {
+  const carreras = carrerasDe(filtro).filter((c) => c.estado !== 'cancelada');
+  const porHora = new Map();
+  const porDia = new Map();
+  for (const c of carreras) {
+    const d = new Date(c.fechaHora);
+    if (isNaN(d.getTime())) continue;
+    const plata = (Number(c.tarifa) || 0) + (Number(c.propina) || 0);
+    const h = d.getHours();
+    const dia = fechaDe(c.fechaHora);
+    let r = porHora.get(h);
+    if (!r) {
+      r = { h, total: 0, n: 0, horas: new Set() };
+      porHora.set(h, r);
+    }
+    r.total += plata;
+    r.n += 1;
+    r.horas.add(dia);
+    const wd = d.getDay();
+    let s = porDia.get(wd);
+    if (!s) {
+      s = { wd, total: 0, n: 0, horas: new Set() };
+      porDia.set(wd, s);
+    }
+    s.total += plata;
+    s.n += 1;
+    s.horas.add(dia + '|' + h);
+  }
+  const armar = (m) =>
+    [...m.values()]
+      .map((r) => ({ ...r, dias: r.horas.size, porHora: r.horas.size ? r.total / r.horas.size : 0 }))
+      .sort((a, b) => b.porHora - a.porHora);
+  return { listaHoras: armar(porHora), listaDias: armar(porDia), carreras: carreras.length };
+}
+
+function hojaHoras() {
+  const f = S.filtroG || 'todas';
+  const { listaHoras, listaDias, carreras } = mejoresHoras(f);
+  const mejorH = listaHoras[0];
+  const filaH = (r, i) => `<li class="hora-fila">
+      <div class="hora-cab">
+        <span class="sector-puesto">${i + 1}</span>
+        <span class="hora-nombre">${String(r.h).padStart(2, '0')}:00 a ${String((r.h + 1) % 24).padStart(2, '0')}:00</span>
+        <span class="sector-total numeros">${pesos(r.porHora)}<span class="hora-unidad">/h</span></span>
+      </div>
+      <div class="sector-datos suave mini">${r.n} carrera${r.n === 1 ? '' : 's'} en ${r.dias} ${r.dias === 1 ? 'hora' : 'horas'}${r.dias < 3 ? ' · pocos datos' : ''}</div>
+    </li>`;
+  const filaD = (r) => `<li class="hora-fila">
+      <div class="hora-cab">
+        <span class="hora-nombre">${capitalizar(DIAS_LARGOS[r.wd])}</span>
+        <span class="sector-total numeros">${pesos(r.porHora)}<span class="hora-unidad">/h</span></span>
+      </div>
+      <div class="sector-datos suave mini">${r.n} carreras en ${r.dias} ${r.dias === 1 ? 'hora' : 'horas'}${r.dias < 3 ? ' · pocos datos' : ''}</div>
+    </li>`;
+  return `<div class="hoja">
+    <div class="fila"><h2>Tus mejores horas</h2>
+      <button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-horas">Cerrar</button></div>
+    <p class="suave chico" style="margin-top:6px">A qué hora y qué día te sale más plata por hora, con tus ${carreras} carreras.</p>
+    <div class="grilla3" style="margin:12px 0">${botonesFiltroG()}</div>
+    ${mejorH ? `<div class="tarjeta" style="margin-bottom:12px">
+      <div class="suave chico">Tu mejor hora · ${ETIQUETA_FILTRO(f)}</div>
+      <div class="cifra-grande">${String(mejorH.h).padStart(2, '0')}:00</div>
+      <div class="suave chico">${pesos(mejorH.porHora)} por hora · ${mejorH.n} carreras en ${mejorH.dias} ${mejorH.dias === 1 ? 'hora' : 'horas'}</div>
+    </div>` : '<section class="tarjeta"><p class="suave chico">No hay carreras en este período.</p></section>'}
+    <section class="tarjeta" style="padding:10px 14px;margin-bottom:12px">
+      <h3 style="margin:6px 0 2px">Por hora del día</h3>
+      <ul class="lista sectores">${listaHoras.slice(0, 8).map(filaH).join('') || '<li class="suave chico">Sin datos.</li>'}</ul>
+    </section>
+    <section class="tarjeta" style="padding:10px 14px">
+      <h3 style="margin:6px 0 2px">Por día de la semana</h3>
+      <ul class="lista sectores">${listaDias.map(filaD).join('') || '<li class="suave chico">Sin datos.</li>'}</ul>
+    </section>
+    <p class="suave mini" style="margin-top:12px">Cuenta como una hora trabajada cada hora en que tuviste al menos una carrera, y reparte lo que entró en esa hora. Es una referencia para comparar horas, no el reloj exacto. Las carreras anotadas justo después de medianoche caen en las 00:00.</p>
+    <button class="boton" style="margin-top:14px" data-accion="cerrar-horas">Volver a Carreras</button>
+  </div>`;
+}
+
 /* ---------- sectores: donde conviene esperar ---------- */
 function rankingSectores() {
   const mapa = new Map();
@@ -965,7 +1149,10 @@ function vistaCarreras() {
     <div class="tarjeta-cifra"><div class="rotulo">Km</div><div class="valor">${g.conKm ? numero(g.km) : '—'}</div></div>
   </div>
   ${g.dias > 0 && (g.conGastos < g.dias || g.conKm < g.dias) ? `<p class="suave mini" style="margin:-4px 2px 10px">Gastos y km salen de las jornadas anotadas en la planilla.</p>` : ''}
-  <button class="boton" style="margin:0 0 12px" data-accion="ver-sectores">📍 Dónde conviene esperar</button>
+  <div class="grilla2" style="margin:0 0 12px">
+    <button class="boton" style="flex-direction:column;gap:3px;font-size:13.5px" data-accion="ver-sectores"><span style="font-size:20px">📍</span>Dónde esperar</button>
+    <button class="boton" style="flex-direction:column;gap:3px;font-size:13.5px" data-accion="abrir-horas"><span style="font-size:20px">🕒</span>Mejores horas</button>
+  </div>
   ${
     lista.length === 0
       ? `<section class="tarjeta centro"><p class="suave">No hay carreras en esta vista.</p>
@@ -1171,6 +1358,12 @@ function pintarCapa() {
     const c = S.carreras.find((x) => x.id === S.editando);
     capa.className = 'capa completa';
     capa.innerHTML = `<div class="hoja">${formCarrera(c)}</div>`;
+  } else if (S.ganancia) {
+    capa.className = 'capa completa';
+    capa.innerHTML = hojaGanancia();
+  } else if (S.horas) {
+    capa.className = 'capa completa';
+    capa.innerHTML = hojaHoras();
   } else if (S.sectores) {
     capa.className = 'capa completa';
     capa.innerHTML = hojaSectores();
@@ -1272,6 +1465,35 @@ async function accion(nombre, datos) {
       S.sectores = false;
       pintarCapa();
       break;
+    case 'abrir-ganancia':
+      S.ganancia = true;
+      pintarCapa();
+      break;
+    case 'cerrar-ganancia':
+      S.ganancia = false;
+      pintarCapa();
+      break;
+    case 'abrir-horas':
+      S.horas = true;
+      pintarCapa();
+      break;
+    case 'cerrar-horas':
+      S.horas = false;
+      pintarCapa();
+      break;
+    case 'filtro-g':
+      S.filtroG = datos.filtro;
+      pintarCapa();
+      break;
+    case 'guardar-combustible': {
+      const rend = aNumero($('#g-rend').value);
+      const precio = aNumero($('#g-precio').value);
+      S.ajustes = { ...S.ajustes, rendimiento: rend, precioLitro: precio };
+      await DB.guardarAjustes(S.ajustes);
+      pintarCapa();
+      avisar(rend > 0 && precio > 0 ? 'Listo, ya calculo la bencina' : 'Guardado. Falta uno de los dos números');
+      break;
+    }
     case 'cerrar-dia':
       S.diaDetalle = null;
       pintarCapa();
