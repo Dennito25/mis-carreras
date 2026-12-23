@@ -46,13 +46,13 @@ body {
 
 .cabecera {
   position: sticky; top: 0; z-index: 20;
-  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 16px 18px 12px;
   background: rgba(255, 255, 255, 0.86);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--linea);
 }
-.cabecera h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; color: var(--tinta); }
+.cabecera h1 { margin: 0; white-space: nowrap; font-size: 21px; letter-spacing: -0.02em; color: var(--tinta); }
 .cabecera h1::after { content: ""; display: inline-block; width: 9px; height: 9px; margin-left: 8px; border-radius: 50%; background: var(--naranja); vertical-align: 4px; }
 
 .contenido { padding: 14px 14px 26px; max-width: 520px; margin: 0 auto; }
@@ -191,9 +191,10 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 :root[data-tema="oscuro"] .item, :root[data-tema="oscuro"] .campo { color: var(--tinta); }
 
 /* botón de tema en la cabecera */
-.cabecera .derecha { display: flex; align-items: center; gap: 8px; }
+.cabecera .derecha { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.cabecera #fecha-hoy { white-space: nowrap; font-size: 11.5px; }
 #btn-tema {
-  display: flex; align-items: center; gap: 6px;
+  display: flex; align-items: center; gap: 5px; white-space: nowrap; flex: 0 0 auto;
   border: 1px solid var(--linea); background: var(--papel); color: var(--tinta);
   border-radius: 999px; padding: 6px 11px 6px 9px; font-size: 12px; font-weight: 700;
   box-shadow: 0 2px 8px rgba(16, 32, 58, 0.06);
@@ -218,6 +219,7 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 .cal-dia.hoy { outline: 2px solid var(--naranja); outline-offset: -2px; }
 .cal-dia.n1 { background: var(--turquesa-suave); border-color: transparent; }
 .cal-dia.n2 { background: #9ceadd; border-color: transparent; }
+.cal-dia.n2 { color: #04302b; }
 .cal-dia.n3 { background: #3fd0bb; border-color: transparent; color: #04302b; }
 .cal-dia.n4 { background: var(--turquesa); border-color: transparent; color: #04302b; }
 .cal-dia.n5 { background: var(--naranja); border-color: transparent; color: #2b1200; }
@@ -315,6 +317,10 @@ function fechaBonita(iso) {
 function fechaLarga(iso) {
   const d = new Date(String(iso).length === 10 ? iso + 'T12:00:00' : iso);
   return d.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+function capitalizar(t) {
+  const s = String(t || '');
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 function duracion(ms) {
   const min = Math.floor(Math.max(0, ms) / 60000);
@@ -669,7 +675,7 @@ function detalleDia(iso) {
   const carreras = (d ? d.carreras : []).slice().sort((a, b) => (a.fechaHora < b.fechaHora ? 1 : -1));
   const neto = d ? d.neto : 0;
   return `<div class="hoja">
-    <div class="fila"><h2 style="text-transform:capitalize">${fechaLarga(iso)}</h2>
+    <div class="fila"><h2>${capitalizar(fechaLarga(iso))}</h2>
       <button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-dia">Cerrar</button></div>
     <div class="tarjeta" style="margin-top:12px">
       <div class="suave chico">Ganancia neta</div>
