@@ -191,13 +191,16 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
     <script>
 /* Mis Carreras · Etapa 1 — app sin build, funciona offline */
 
-/* La dirección de sincronización NO vive en el código: se pega una vez en Ajustes
-   y queda guardada solo en este teléfono. Sin esa dirección, la app funciona
-   con los datos locales y no baja nada de internet. */
+/* El servidor de sincronización (Apps Script) NO entrega nada sin la clave.
+   La clave NO vive en el código: llega en el link #setup=<clave> y queda
+   guardada solo en este teléfono. Sin clave, la app trabaja con los datos
+   locales y no baja nada de internet. */
+const SYNC_ENDPOINT =
+  'https://script.google.com/macros/s/AKfycbxs4Q-rraqPx_G_HdsYI1MPg6rfpPdkqJzl_al4vsPMP1vI11817yXdJ_adQVEvEQAH/exec';
 
 const ESTADO_INICIAL = {
   vista: 'inicio',
-  ajustes: { nombre: 'Denni', comisionPct: 12.6, montosNetos: true, ultimaSync: null },
+  ajustes: { nombre: 'Denni', comisionPct: 12.6, montosNetos: true, ultimaSync: null, clave: '', syncUrl: '' },
   jornadas: [],
   carreras: [],
   filtro: 'hoy',
@@ -355,13 +358,13 @@ async function guardarCarrera(c) {
 
 /* ---------- avisos ---------- */
 let avisoTimer = null;
-function avisar(texto, accion, etiqueta = 'Deshacer') {
+function avisar(texto, accion, etiqueta = 'Deshacer', ms = null) {
   const caja = $('#aviso');
   caja.innerHTML = `<span>${esc(texto)}</span>${accion ? `<button id="aviso-accion">${esc(etiqueta)}</button>` : ''}`;
   caja.classList.remove('oculto');
   if (accion) $('#aviso-accion').onclick = () => { accion(); caja.classList.add('oculto'); };
   clearTimeout(avisoTimer);
-  avisoTimer = setTimeout(() => caja.classList.add('oculto'), accion ? 6000 : 2600);
+  avisoTimer = setTimeout(() => caja.classList.add('oculto'), ms ?? (accion ? 6000 : 2600));
 }
 
 /* ---------- vistas ---------- */
@@ -537,13 +540,13 @@ function formCarrera(c) {
 }
 
 function vistaSincro() {
-  const tiene = !!(S.ajustes.syncUrl || '').trim();
+  const tiene = !!(S.ajustes.clave || S.ajustes.syncUrl || '').trim();
   if (!tiene) {
     return `
   <section class="tarjeta">
     <h2>Sincronizar con la planilla</h2>
     <p class="suave chico">Todavía no está configurada la conexión con la planilla. Por ahora la app guarda todo en este teléfono y funciona igual.</p>
-    <p class="suave mini" style="margin-top:10px">Para activarla, pega en <strong style="color:var(--tinta)">Ajustes → Dirección de sincronización</strong> el link con la clave que te pasaron. Esa clave va solo en tu teléfono.</p>
+    <p class="suave mini" style="margin-top:10px">Para activarla, abre el link que te pasaron con la palabra <strong style="color:var(--tinta)">setup</strong>: la clave se guarda sola en tu teléfono.</p>
     <button class="boton grande" style="margin-top:14px" data-vista="ajustes">Ir a Ajustes</button>
   </section>`;
   }
@@ -568,15 +571,15 @@ function vistaAjustes() {
       <div><label class="etiqueta">Comisión de InDrive (%)</label><input class="campo numeros" type="number" inputmode="decimal" step="0.1" id="a-comision" value="${S.ajustes.comisionPct}" /></div>
       <button class="boton chico ${S.ajustes.montosNetos ? 'activo' : ''}" data-accion="toggle-netos">Mis montos vienen netos: <strong>${S.ajustes.montosNetos ? 'Sí' : 'No'}</strong></button>
       <p class="suave mini">Si está en “Sí”, la app no vuelve a descontar la comisión, porque InDrive ya te paga el neto.</p>
-      <div><label class="etiqueta">Dirección de sincronización (con su clave)</label><input class="campo" id="a-sync" type="password" autocomplete="off" spellcheck="false" placeholder="Pega aquí el link que te pasaron" value="${esc(S.ajustes.syncUrl || '')}" /></div>
-      <p class="suave mini">Es un link largo que termina en una clave. Sin él la app no baja nada de internet y trabaja solo con lo que tienes en el teléfono.</p>
+      <div><label class="etiqueta">Clave de sincronización</label><input class="campo" id="a-clave" type="password" autocomplete="off" spellcheck="false" placeholder="Se configura sola con el link" value="${esc(S.ajustes.clave || '')}" /></div>
+      <p class="suave mini">Normalmente no hay que tocar esto: la clave se guarda sola al abrir el link que te pasaron. Sin clave, la app trabaja solo con lo que tienes en el teléfono.</p>
       <button class="boton verde" data-accion="guardar-ajustes">Guardar ajustes</button>
     </div>
   </section>
   <section class="tarjeta">
     <h3>Conexión con la planilla</h3>
     <p class="suave chico">${
-      (S.ajustes.syncUrl || '').trim()
+      (S.ajustes.clave || S.ajustes.syncUrl || '').trim()
         ? 'Configurada en este teléfono. La clave no se muestra ni se guarda en ningún otro lado.'
         : 'Todavía no configurada. La app trabaja solo con los datos del teléfono.'
     }</p>
@@ -809,8 +812,10 @@ async function accion(nombre, datos) {
     case 'guardar-ajustes': {
       const nombre = $('#a-nombre').value.trim() || 'Denni';
       const comisionPct = aNumero($('#a-comision').value) ?? 12.6;
-      const syncUrl = ($('#a-sync')?.value || '').trim();
-      S.ajustes = { ...S.ajustes, nombre, comisionPct, syncUrl };
+      let clave = ($('#a-clave')?.value || '').trim();
+      let syncUrl = S.ajustes.syncUrl || '';
+      if (/^https?:/i.test(clave)) { syncUrl = clave; clave = ''; }
+      S.ajustes = { ...S.ajustes, nombre, comisionPct, clave, syncUrl };
       await DB.guardarAjustes(S.ajustes);
       avisar('Ajustes guardados');
       render();
@@ -902,6 +907,13 @@ async function terminarServicio(kmFin, foto) {
 }
 
 /* ---------- sincronizar ---------- */
+function urlSync() {
+  const directa = (S.ajustes.syncUrl || '').trim();
+  if (directa) return directa;
+  const clave = (S.ajustes.clave || '').trim();
+  if (!clave) return '';
+  return SYNC_ENDPOINT + '?clave=' + encodeURIComponent(clave);
+}
 function parseCSV(texto) {
   const filas = [];
   let fila = [], campo = '', comillas = false;
@@ -923,10 +935,10 @@ function parseCSV(texto) {
 async function sincronizar() {
   const caja = $('#resultado-sincro');
   const boton = $('#btn-sincro');
-  const url = (S.ajustes.syncUrl || '').trim();
+  const url = urlSync();
   if (!url) {
     caja.innerHTML = `<section class="tarjeta"><h3 style="color:var(--amarillo)">Falta configurar</h3>
-      <p class="suave chico">Pega la dirección con clave en Ajustes y vuelve a intentar.</p></section>`;
+      <p class="suave chico">Abre el link de configuración que te pasaron y vuelve a intentar.</p></section>`;
     return;
   }
   boton.disabled = true;
@@ -1014,6 +1026,19 @@ async function iniciar() {
   S.ajustes = { ...S.ajustes, ...(ajustes || {}) };
   S.jornadas = jornadas;
   S.carreras = carreras;
+
+  const conectar = (location.hash || '').match(/setup=([^&]+)/);
+  if (conectar) {
+    const clave = decodeURIComponent(conectar[1]).trim();
+    if (clave) {
+      S.ajustes = { ...S.ajustes, clave, syncUrl: '' };
+      await DB.guardarAjustes(S.ajustes);
+      history.replaceState(null, '', location.pathname + location.search);
+      render();
+      avisar('Sincronización configurada ✓', null, 'Deshacer', 6000);
+    }
+  }
+
   render();
   clearInterval(relojTimer);
   relojTimer = setInterval(() => {
