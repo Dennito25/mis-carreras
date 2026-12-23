@@ -911,6 +911,20 @@ function pintarCapa() {
       S.fotoKm = idFoto;
       $('#km-foto-vista').innerHTML = `<p class="suave chico" style="margin-top:10px">Foto guardada como respaldo</p>`;
     };
+  } else if (S.modalTema) {
+    const modo = S.ajustes.tema || 'auto';
+    const opcion = (valor, texto, nota) => `<button class="boton${modo === valor ? ' activo' : ''}" data-accion="tema" data-tema="${valor}" style="width:100%;margin-bottom:8px;text-align:left">${modo === valor ? '✓ ' : ''}${texto}${nota ? `<br><span class="chico" style="opacity:.8">${nota}</span>` : ''}</button>`;
+    capa.className = 'capa';
+    capa.innerHTML = `<div class="hoja">
+      <h2>Día o noche</h2>
+      <p class="suave chico">Elige cómo se ve la app. Se acuerda de lo que elijas.</p>
+      <div style="margin-top:14px">
+        ${opcion('auto', 'Automático', 'Claro de día y oscuro de noche (20:00 a 07:00)')}
+        ${opcion('claro', 'Siempre claro', 'Fondo claro, letras oscuras')}
+        ${opcion('oscuro', 'Siempre oscuro', 'Fondo oscuro, letras claras')}
+      </div>
+      <button class="boton" data-accion="cerrar-tema" style="width:100%;margin-top:6px">Cerrar</button>
+    </div>`;
   } else if (S.resumen) {
     const { jornada, carreras } = S.resumen;
     const r = resumenDe(carreras, jornada);
