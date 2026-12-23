@@ -1794,8 +1794,9 @@ async function accion(nombre, datos) {
       if (urlSync() && c.estado !== 'cancelada') {
         const cambioValor = !previa || Number(previa.tarifa) !== Number(c.tarifa) || Number(previa.km || 0) !== Number(c.km || 0);
         const accionEsc = c.idPlanilla ? 'corregir' : 'alta';
-        if (accionEsc === 'alta' || cambioValor) {
-          const mando = await enviarCarrera(c, accionEsc);
+        const cambioKm = !previa || Number(previa.km || 0) !== Number(c.km || 0);
+        if (accionEsc === 'alta' || cambioValor || cambioKm) {
+          const mando = await enviarCarrera(c, accionEsc, accionEsc === 'alta' || cambioKm);
           if (!mando) aviso = 'Guardada en el teléfono. No se pudo mandar a la planilla; se reintenta solo.';
           else if (accionEsc === 'alta') aviso = 'Carrera guardada y anotada en la planilla';
         }
@@ -1928,7 +1929,7 @@ async function terminarServicio(kmFin, foto) {
 }
 
 /* ---------- escribir en la planilla ---------- */
-async function enviarPlanilla(accion, c) {
+async function enviarPlanilla(accion, c, incluirKm = true) {
   const url = urlSync();
   if (!url) return { ok: false, error: 'Falta configurar la sincronización' };
   const cuerpo = JSON.stringify({
@@ -1942,7 +1943,7 @@ async function enviarPlanilla(accion, c) {
       destino: c.destino || '',
       pasajero: c.pasajero || '',
       valor: Number(c.tarifa) || 0,
-      km: c.km === null || c.km === undefined || c.km === '' ? '' : Number(c.km),
+      km: incluirKm && c.km !== null && c.km !== undefined && c.km !== '' ? Number(c.km) : undefined,
       estrellas: c.estrellas || '',
       comentario: c.notas || '',
     },
@@ -1960,8 +1961,8 @@ async function enviarPlanilla(accion, c) {
   }
 }
 
-async function enviarCarrera(c, accion) {
-  const r = await enviarPlanilla(accion, c);
+async function enviarCarrera(c, accion, incluirKm = true) {
+  const r = await enviarPlanilla(accion, c, incluirKm);
   if (r && r.ok) {
     await guardarCarrera({ ...c, idPlanilla: c.idPlanilla || r.id, pendienteEnvio: false, enviadaEn: new Date().toISOString() });
     return true;
