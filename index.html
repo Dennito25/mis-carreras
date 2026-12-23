@@ -936,33 +936,13 @@ function pintarCapa() {
       <p class="suave mini" style="margin-top:12px">Tus montos vienen netos de la app, así que la comisión se muestra como dato y no se descuenta otra vez.</p>
       <button class="boton grande verde" style="margin-top:16px" data-accion="cerrar-resumen">Listo</button>
     </div>`;
-  } else if (S.diaDetalle) {
-    capa.className = 'capa completa';
-    capa.innerHTML = detalleDia(S.diaDetalle);
-  } else if (S.modalTema) {
-    capa.className = 'capa';
-    const modo = S.ajustes.tema || 'auto';
-    const opcion = (v, titulo, detalle, icono) =>
-      `<button class="boton ${modo === v ? 'activo' : ''}" data-accion="tema" data-tema="${v}" style="justify-content:flex-start;text-align:left;padding:14px 16px">
-         <span style="display:flex;align-items:center;gap:12px">
-           <span style="width:26px;height:26px;display:block">${icono}</span>
-           <span><strong style="display:block;font-size:16px">${titulo}</strong><span class="suave mini">${detalle}</span></span>
-         </span>
-       </button>`;
-    capa.innerHTML = `<div class="hoja">
-      <h2>Día o noche</h2>
-      <p class="suave chico">Elige cómo se ve la app. Se acuerda para siempre en este teléfono.</p>
-      <div class="columna" style="margin-top:14px">
-        ${opcion('auto', 'Automático', 'De día claro y de noche oscuro (20:00 a 07:00)', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"/><circle cx="17.5" cy="6.5" r="2.4"/></svg>')}
-        ${opcion('claro', 'Siempre claro', 'Para trabajar con sol', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>')}
-        ${opcion('oscuro', 'Siempre oscuro', 'Para trabajar de noche', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.4A8.6 8.6 0 0 1 9.6 3.5 8.8 8.8 0 1 0 20.5 14.4Z"/></svg>')}
-        <button class="boton" data-accion="cerrar-tema">Listo</button>
-      </div>
-    </div>`;
   } else if (S.editando) {
     const c = S.carreras.find((x) => x.id === S.editando);
     capa.className = 'capa completa';
     capa.innerHTML = `<div class="hoja">${formCarrera(c)}</div>`;
+  } else if (S.diaDetalle) {
+    capa.className = 'capa completa';
+    capa.innerHTML = detalleDia(S.diaDetalle);
   } else {
     capa.className = 'capa oculto';
     capa.innerHTML = '';
@@ -1143,12 +1123,12 @@ async function accion(nombre, datos) {
       if (!c) return;
       await guardarCarrera(c);
       S.editando = null;
-      const veniaDeDia = S.fechaNueva;
+      const veniaDeDia = S.fechaNueva || S.diaDetalle;
       S.fechaNueva = null;
       avisar('Carrera guardada');
       S.vista = veniaDeDia ? 'calendario' : 'carreras';
-      if (veniaDeDia) S.diaDetalle = null;
       render();
+      if (S.diaDetalle) pintarCapa();
       break;
     }
     case 'borrar-carrera': {

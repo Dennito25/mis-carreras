@@ -1,4 +1,4 @@
-const CACHE = 'mis-carreras-v9';
+const CACHE = 'mis-carreras-v10';
 const BASE = self.registration.scope;
 
 self.addEventListener('install', (evento) => {
