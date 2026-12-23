@@ -341,6 +341,14 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 .tarjeta-cifra .valor .texto { font-size: 12.5px; font-weight: 700; }
 .cifra-grande .texto { font-size: 22px; }
 
+/* ---------- aviso de respaldo ---------- */
+.aviso-respaldo {
+  max-width: 520px; margin: 10px auto 0; padding: 9px 14px; border-radius: 14px;
+  background: var(--amarillo-suave); border: 1px solid #fbe89a; color: #6b4f00;
+  font-size: 12.5px; font-weight: 700; text-align: center; line-height: 1.35;
+}
+:root[data-tema="oscuro"] .aviso-respaldo { background: #332a09; border-color: #6b5715; color: #ffd84d; }
+
 </style>
   </head>
   <body>
@@ -357,6 +365,8 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
         <button id="btn-tema" aria-label="Día o noche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg><span id="btn-tema-texto">Auto</span></button>
       </div>
     </header>
+
+    <div id="aviso-respaldo" class="aviso-respaldo oculto"></div>
 
     <main id="vista" class="contenido"></main>
 
@@ -402,6 +412,8 @@ const ESTADO_INICIAL = {
   ganancia: false,
   horas: false,
   filtroG: 'todas',
+  sinConexion: false,
+  respaldoCuando: null,
 };
 
 let S = { ...ESTADO_INICIAL };
@@ -1402,6 +1414,19 @@ function vistaAjustes() {
 /* ---------- pintado ---------- */
 function render() {
   $('#fecha-hoy').textContent = fechaBonita(hoyISO());
+  const avisoRespaldo = $('#aviso-respaldo');
+  if (avisoRespaldo) {
+    const cuando = fechaRespaldo();
+    if (S.sinConexion) {
+      avisoRespaldo.className = 'aviso-respaldo';
+      avisoRespaldo.textContent = cuando
+        ? `Mostrando los datos del ${cuando}. No hay conexión.`
+        : 'No hay conexión y todavía no hay respaldo guardado.';
+    } else {
+      avisoRespaldo.className = 'aviso-respaldo oculto';
+      avisoRespaldo.textContent = '';
+    }
+  }
   const nombreDriver = $('#nombre-driver');
   if (nombreDriver) nombreDriver.textContent = (S.ajustes.nombre || '').trim();
   const v = S.vista;
@@ -1456,27 +1481,45 @@ function pintarCapa() {
     </div>`;
   } else if (S.resumen) {
     const { jornada, carreras } = S.resumen;
-    const r = resumenDe(carreras, jornada);
+    const pagadas = carreras.filter((c) => c.estado !== 'cancelada');
+    const bruto = pagadas.reduce((s, c) => s + (Number(c.tarifa) || 0) + (Number(c.propina) || 0), 0);
+    const pct = aNumero(S.ajustes.comisionPct) || 0;
+    const comCarreras = pagadas.reduce((s, c) => s + (Number(c.comision) || 0), 0);
+    const comision = comCarreras > 0 ? comCarreras : (bruto * pct) / 100;
+    const comisionEstimada = !(comCarreras > 0);
+    let km = jornada.kmInicio !== null && jornada.kmFin !== null ? Math.max(0, jornada.kmFin - jornada.kmInicio) : 0;
+    if (!(km > 0)) km = pagadas.reduce((s, c) => s + (Number(c.km) || 0), 0);
+    const rend = aNumero(S.ajustes.rendimiento);
+    const precio = aNumero(S.ajustes.precioLitro);
+    const costoKm = rend > 0 && precio > 0 ? precio / rend : null;
+    const bencina = costoKm !== null && km > 0 ? km * costoKm : null;
+    const neto = bruto - comision - (bencina || 0);
+    const horas = msTrabajado(jornada) / 3600000;
+    const porHora = horas >= 10 / 60 ? neto / horas : null;
+    const valor = (t) => `<span class="texto">${t}</span>`;
     capa.className = 'capa completa';
     capa.innerHTML = `<div class="hoja">
       <h2>Turno cerrado</h2>
       <p class="suave chico">${fechaLarga(jornada.fecha)}</p>
       <div class="tarjeta" style="margin-top:14px">
-        <div class="suave chico">Ganancia neta</div>
-        <div class="cifra-grande">${pesos(r.neto)}</div>
-        <div class="suave chico">${r.porHora === null ? '—' : pesos(r.porHora)} por hora · ${r.km > 0 ? numero(r.km) + ' km' : 'sin km'}</div>
+        <div class="suave chico">Te queda el turno, después de comisión y bencina</div>
+        <div class="cifra-grande">${pesos(neto)}</div>
+        <div class="suave chico">${porHora === null ? '' : `${pesos(porHora)} por hora · `}${pagadas.length} carrera${pagadas.length === 1 ? '' : 's'}${carreras.length - pagadas.length ? ` · ${carreras.length - pagadas.length} cancelada${carreras.length - pagadas.length === 1 ? '' : 's'}` : ''}${horas > 0 ? ` · ${duracion(msTrabajado(jornada))}` : ''}</div>
       </div>
       <div class="grilla2">
-        <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${duracion(msTrabajado(jornada))}</div></div>
-        <div class="tarjeta-cifra"><div class="rotulo">Pausas</div><div class="valor">${duracion(msPausado(jornada))}</div></div>
-        <div class="tarjeta-cifra"><div class="rotulo">Carreras</div><div class="valor">${r.cantidad}</div></div>
-        <div class="tarjeta-cifra"><div class="rotulo">Canceladas</div><div class="valor">${r.canceladas}</div></div>
-        <div class="tarjeta-cifra"><div class="rotulo">Bruto</div><div class="valor">${pesos(r.bruto)}</div></div>
-        <div class="tarjeta-cifra"><div class="rotulo">Comisión</div><div class="valor">${pesos(r.comision)}</div></div>
-        <div class="tarjeta-cifra"><div class="rotulo">Gastos</div><div class="valor">${pesos(r.gastos)}</div></div>
-        <div class="tarjeta-cifra"><div class="rotulo">Km</div><div class="valor">${r.km > 0 ? numero(r.km) : '—'}</div></div>
+        <div class="tarjeta-cifra"><div class="rotulo">Bruto</div><div class="valor">${pesos(bruto)}</div></div>
+        <div class="tarjeta-cifra"><div class="rotulo">Comisión${comisionEstimada ? ` ${numero(pct)}%` : ''}</div><div class="valor">${bruto > 0 ? '−' + pesos(comision) : pesos(0)}</div></div>
+        <div class="tarjeta-cifra"><div class="rotulo">Bencina</div><div class="valor">${bencina === null ? valor('falta el dato') : '−' + pesos(bencina)}</div></div>
+        <div class="tarjeta-cifra"><div class="rotulo">Km</div><div class="valor">${km > 0 ? numero(km) : valor('sin km')}</div></div>
+        <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${horas > 0 ? duracion(msTrabajado(jornada)) : valor('sin horas')}</div></div>
+        <div class="tarjeta-cifra"><div class="rotulo">Por hora</div><div class="valor">${porHora === null ? valor('falta el dato') : pesos(porHora)}</div></div>
       </div>
-      <p class="suave mini" style="margin-top:12px">Tus montos vienen netos de la app, así que la comisión se muestra como dato y no se descuenta otra vez.</p>
+      <p class="suave mini" style="margin-top:10px">${
+        bencina === null
+          ? 'La bencina queda sin calcular: falta el km del turno o los datos del auto (rinde y precio del litro, en Ganancia real).'
+          : `Bencina: ${numero(km)} km × ${pesos(precio)} el litro ÷ ${numero(rend)} km por litro.`
+      } La comisión ${comisionEstimada ? `es una estimación al ${numero(pct)}%` : 'viene de la planilla'}.</p>
+      <p class="suave mini">Pausas: ${duracion(msPausado(jornada))}.</p>
       <button class="boton grande verde" style="margin-top:16px" data-accion="cerrar-resumen">Listo</button>
     </div>`;
   } else if (S.editando) {
@@ -1848,6 +1891,29 @@ async function terminarServicio(kmFin, foto) {
   render();
 }
 
+/* ---------- respaldo en el telefono ---------- */
+const CLAVE_RESPALDO = 'mis-carreras-respaldo';
+function leerRespaldo() {
+  try {
+    const t = localStorage.getItem(CLAVE_RESPALDO);
+    return t ? JSON.parse(t) : null;
+  } catch (e) {
+    return null;
+  }
+}
+function guardarRespaldo() {
+  try {
+    localStorage.setItem(CLAVE_RESPALDO, JSON.stringify({ cuando: new Date().toISOString(), carreras: S.carreras, dias: diasPlanilla() }));
+  } catch (e) {}
+}
+function fechaRespaldo() {
+  const c = S.respaldoCuando || (leerRespaldo() || {}).cuando || S.ajustes.ultimaSync;
+  if (!c) return '';
+  const d = new Date(c);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
 /* ---------- sincronizar ---------- */
 function urlSync() {
   const directa = (S.ajustes.syncUrl || '').trim();
@@ -1874,19 +1940,23 @@ function parseCSV(texto) {
   return filas.filter((f) => f.some((x) => String(x).trim() !== ''));
 }
 
-async function sincronizar() {
+async function sincronizar(silencioso = false) {
   const caja = $('#resultado-sincro');
   const boton = $('#btn-sincro');
   const url = urlSync();
   let diasPlanilla = null;
   if (!url) {
-    caja.innerHTML = `<section class="tarjeta"><h3 style="color:var(--amarillo)">Falta configurar</h3>
+    if (caja && !silencioso) {
+      caja.innerHTML = `<section class="tarjeta"><h3 style="color:var(--amarillo)">Falta configurar</h3>
       <p class="suave chico">Abre el link de configuración que te pasaron y vuelve a intentar.</p></section>`;
+    }
     return;
   }
-  boton.disabled = true;
-  boton.textContent = 'Bajando la planilla…';
-  caja.innerHTML = '';
+  if (boton) {
+    boton.disabled = true;
+    boton.textContent = 'Bajando la planilla…';
+  }
+  if (caja && !silencioso) caja.innerHTML = '';
   try {
     const res = await fetch(url + (url.includes('?') ? '&' : '?') + '_=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) throw new Error('El servidor respondió ' + res.status);
@@ -1967,6 +2037,9 @@ async function sincronizar() {
 
     S.ajustes = { ...S.ajustes, ultimaSync: new Date().toISOString(), dias: diasPlanilla ?? S.ajustes.dias };
     await DB.guardarAjustes(S.ajustes);
+    S.sinConexion = false;
+    S.respaldoCuando = null;
+    guardarRespaldo();
     const resumen = `<section class="tarjeta">
       <h3 class="exito">Listo</h3>
       <p class="suave chico"><strong style="color:var(--tinta)">${nuevas}</strong> carreras nuevas · <strong style="color:var(--tinta)">${actualizadas}</strong> actualizadas · <strong style="color:var(--tinta)">${iguales}</strong> ya estaban al día</p>
@@ -1976,11 +2049,17 @@ async function sincronizar() {
     </section>`;
     render();
     const caja2 = $('#resultado-sincro');
-    if (caja2) caja2.innerHTML = resumen;
+    if (caja2 && !silencioso) caja2.innerHTML = resumen;
   } catch (e) {
-    caja.innerHTML = `<section class="tarjeta"><h3 style="color:#fca5a5">No se pudo sincronizar</h3>
+    S.sinConexion = true;
+    const resp = leerRespaldo();
+    S.respaldoCuando = S.respaldoCuando || (resp && resp.cuando) || S.ajustes.ultimaSync;
+    render();
+    if (caja && !silencioso) {
+      caja.innerHTML = `<section class="tarjeta"><h3 style="color:#fca5a5">No se pudo sincronizar</h3>
       <p class="suave chico">${esc(e.message || 'Error de red')}</p>
-      <p class="suave mini">Revisa que tengas internet. La app sigue funcionando con lo que ya tiene.</p></section>`;
+      <p class="suave mini">Revisa que tengas internet. La app sigue funcionando con lo que ya tiene guardado.</p></section>`;
+    }
   } finally {
     const b = $('#btn-sincro');
     if (b) { b.disabled = false; b.textContent = 'Sincronizar ahora'; }
@@ -2014,8 +2093,27 @@ async function iniciar() {
     await guardarCarrera({ ...c, estrellas: 5 });
   }
 
+  // Si el telefono quedo sin datos (telefono nuevo o se limpio), se levanta el respaldo.
+  const resp = leerRespaldo();
+  if (resp && Array.isArray(resp.carreras) && resp.carreras.length && !S.carreras.length) {
+    for (const c of resp.carreras) await DB.guardar('carreras', c);
+    S.carreras = resp.carreras;
+    if (!diasPlanilla().length && Array.isArray(resp.dias)) {
+      S.ajustes = { ...S.ajustes, dias: resp.dias };
+      await DB.guardarAjustes(S.ajustes);
+    }
+    S.sinConexion = true;
+    S.respaldoCuando = resp.cuando;
+  }
+
   await aplicarSetup();
   render();
+
+  // Al abrir, se intenta traer la planilla sin molestar. Si falla, queda el respaldo con su aviso.
+  if (urlSync()) {
+    sincronizar(true).catch(() => {});
+  }
+
   clearInterval(relojTimer);
   relojTimer = setInterval(() => {
     const j = activa();
