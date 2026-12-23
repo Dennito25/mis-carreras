@@ -153,7 +153,10 @@ textarea.campo { min-height: 70px; resize: vertical; }
 .item .ruta { font-size: 14px; margin-top: 2px; color: var(--tinta); }
 .item .ruta .flecha { color: var(--turquesa); font-weight: 700; }
 .item .plata { font-weight: 800; color: var(--turquesa); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.item .plata.cancelada { color: #9aa8bd; text-decoration: line-through; }
+.item .plata.cancelada { color: #b3365a; text-decoration: line-through; }
+.lista li.cancelada-fila { position: relative; }
+.lista li.cancelada-fila::before { content: ''; position: absolute; left: -9px; top: 5px; bottom: 5px; width: 3px; border-radius: 3px; background: #e98aa1; }
+.etiqueta-cancelada { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.01em; color: #b3365a; background: #fde8ee; border-radius: 999px; padding: 2px 7px; }
 .pastilla { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #6b4bd6; background: #f0ecff; border-radius: 999px; padding: 2px 8px; }
 
 .barra {
@@ -244,7 +247,9 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 :root[data-tema="oscuro"] .tarjeta-cifra:nth-child(3) { background: var(--fucsia-suave); border-color: #5d2458; }
 :root[data-tema="oscuro"] label.etiqueta { color: #b9cbe6; }
 :root[data-tema="oscuro"] .pastilla { background: #2a2350; color: #c3b4ff; }
-:root[data-tema="oscuro"] .item .plata.cancelada { color: #7f93b3; }
+:root[data-tema="oscuro"] .item .plata.cancelada { color: #ff9aae; }
+:root[data-tema="oscuro"] .lista li.cancelada-fila::before { background: #ff8099; }
+:root[data-tema="oscuro"] .etiqueta-cancelada { color: #ffadbd; background: #3d1622; }
 :root[data-tema="oscuro"] .reloj { color: var(--tinta); }
 
 /* botón de tema en la cabecera */
@@ -775,12 +780,13 @@ function filaCarrera(c) {
   const nombre = (c.pasajero || '').trim();
   const est = estrellasDe(c);
   const ruta = `${esc(c.origen || 'sin origen')} <span class="flecha">→</span> ${esc(c.destino || 'sin destino')}`;
-  return `<li>
+  return `<li class="${cancelada ? 'cancelada-fila' : ''}">
     <button class="item" data-accion="editar" data-id="${c.id}">
       <span style="min-width:0;flex:1">
         ${nombre ? `<span class="pasajero">${esc(nombre)}</span>` : ''}
         <span class="fila" style="gap:6px;justify-content:flex-start;flex-wrap:wrap">
           <span class="numeros suave chico">${horaDe(c.fechaHora)}</span>
+          ${cancelada ? '<span class="etiqueta-cancelada">Cancelada</span>' : ''}
           <span class="pastilla">${esc(c.origenDato === 'driver' ? 'InDrive' : c.origenDato)}</span>
           ${est ? filaEstrellas(est) : ''}
         </span>
