@@ -336,6 +336,8 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 .hora-nombre { flex: 1; min-width: 0; font-weight: 700; font-size: 14.5px; color: var(--tinta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hora-unidad { font-size: 11px; font-weight: 700; opacity: 0.75; margin-left: 1px; }
 
+:root[data-tema="oscuro"] .aviso-caja { background: #332a09; border-color: #6b5715; color: #ffd84d; }
+
 </style>
   </head>
   <body>
@@ -970,7 +972,11 @@ function hojaGanancia() {
       <button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-ganancia">Cerrar</button></div>
     <p class="suave chico" style="margin-top:6px">Lo que te entra menos la bencina. Así comparas una noche con otra sin engañarte.</p>
     <div class="grilla3" style="margin:12px 0">${botonesFiltroG()}</div>
-    ${g.parcial ? `<div class="aviso-caja" style="margin-bottom:12px">Solo miro ${g.parcial.tipo === 'dias' ? `los ${g.parcial.conKm} de ${g.parcial.total} días que tienen tablero anotado` : `las ${g.parcial.conKm} de ${g.parcial.total} carreras que tienen km`}. Cuando anotes el km de más días, esto se pone completo.</div>` : ''}
+    ${g.parcial ? `<div class="aviso-caja" style="margin-bottom:12px">${
+      g.parcial.tipo === 'dias'
+        ? `Solo miro ${g.parcial.conKm} de los ${g.parcial.total} días: los que tienen el tablero anotado. Cuando anotes el km de más días, esto se pone completo.`
+        : `Solo miro ${g.parcial.conKm} de las ${g.parcial.total} carreras: las que tienen km anotado.`
+    }</div>` : ''}
     <div class="tarjeta" style="margin-bottom:12px">
       <div class="suave chico">Te queda libre · ${ETIQUETA_FILTRO(f)}</div>
       <div class="cifra-grande">${g.real === null ? '—' : pesos(g.real)}</div>
