@@ -169,7 +169,7 @@ textarea.campo { min-height: 70px; resize: vertical; }
 .barra button:nth-child(3).activo { color: var(--naranja); }
 
 .capa { position: fixed; inset: 0; z-index: 50; background: rgba(16, 32, 58, 0.45); display: flex; align-items: flex-end; justify-content: center; }
-.capa .hoja { width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; background: var(--papel); border-radius: 26px 26px 0 0; padding: 20px 16px calc(24px + var(--alto)); }
+.capa .hoja { width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; background: var(--papel); border-radius: 26px 26px 0 0; padding: 20px 16px calc(96px + var(--alto)); }
 .capa.completa { align-items: stretch; }
 .capa.completa .hoja { border-radius: 0; max-height: none; height: 100%; }
 .oculto { display: none !important; }
@@ -337,6 +337,9 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 .hora-unidad { font-size: 11px; font-weight: 700; opacity: 0.75; margin-left: 1px; }
 
 :root[data-tema="oscuro"] .aviso-caja { background: #332a09; border-color: #6b5715; color: #ffd84d; }
+
+.tarjeta-cifra .valor .texto { font-size: 12.5px; font-weight: 700; }
+.cifra-grande .texto { font-size: 22px; }
 
 </style>
   </head>
@@ -913,33 +916,52 @@ function botonesFiltroG() {
     )
     .join('');
 }
-function gananciaReal(filtro) {
-  const todas = carrerasDe(filtro).filter((c) => c.estado !== 'cancelada');
-  const dias = diasDe(filtro);
-  const diasKm = dias.filter((d) => Number(d.km) > 0);
-  const conKmCarrera = todas.filter((c) => Number(c.km) > 0);
-  let carreras = todas;
-  let km = 0;
-  let fuenteKm = null;
-  let parcial = null;
-  if (diasKm.length > 0) {
-    km = diasKm.reduce((s, d) => s + (Number(d.km) || 0), 0);
-    fuenteKm = 'planilla';
-    if (diasKm.length < dias.length) {
-      const fechas = new Set(diasKm.map((d) => d.fecha));
-      carreras = todas.filter((c) => fechas.has(fechaDe(c.fechaHora)));
-      parcial = { conKm: diasKm.length, total: dias.length, tipo: 'dias' };
-    }
-  } else if (conKmCarrera.length > 0) {
-    km = conKmCarrera.reduce((s, c) => s + (Number(c.km) || 0), 0);
-    fuenteKm = 'carreras';
-    if (conKmCarrera.length < todas.length) {
-      carreras = conKmCarrera;
-      parcial = { conKm: conKmCarrera.length, total: todas.length, tipo: 'carreras' };
-    }
+const TABLA_VALORES = [[1700, 1], [1900, 2], [2400, 3.5], [3000, 5.5], [3500, 7], [5000, 10]];
+/* Su tabla de valores dice cuánto cobra por tramo. Al revés sirve para estimar
+   cuántos km trae una carrera cuando no hay tablero anotado. */
+function kmDesdeTarifa(monto) {
+  const f = Number(monto) || 0;
+  if (f <= 0) return 0;
+  const primero = TABLA_VALORES[0];
+  const ultimo = TABLA_VALORES[TABLA_VALORES.length - 1];
+  if (f < primero[0]) return Math.max(0.4, f / primero[0]);
+  if (f > ultimo[0]) return ultimo[1] + (f - ultimo[0]) / 500;
+  for (let i = 1; i < TABLA_VALORES.length; i++) {
+    const a = TABLA_VALORES[i - 1];
+    const b = TABLA_VALORES[i];
+    if (f <= b[0]) return a[1] + ((f - a[0]) * (b[1] - a[1])) / (b[0] - a[0]);
   }
+  return ultimo[1];
+}
+
+function gananciaReal(filtro) {
+  const carreras = carrerasDe(filtro).filter((c) => c.estado !== 'cancelada');
   const neto = carreras.reduce((s, c) => s + (Number(c.tarifa) || 0) + (Number(c.propina) || 0), 0);
   const horas = horasDeCarreras(carreras);
+  // Por día manda el tablero de la planilla. Si ese día no tiene tablero, se usa
+  // el km de la carrera si está anotado y, si no, se estima con su tabla de valores.
+  const porDia = new Map();
+  for (const c of carreras) {
+    const fecha = fechaDe(c.fechaHora);
+    if (!porDia.has(fecha)) porDia.set(fecha, []);
+    porDia.get(fecha).push(c);
+  }
+  let kmTablero = 0;
+  let kmEstimado = 0;
+  for (const [fecha, lista] of porDia) {
+    const dia = diaEnPlanilla(fecha);
+    const kmDia = dia ? Number(dia.km) || 0 : 0;
+    if (kmDia > 0) {
+      kmTablero += kmDia;
+      continue;
+    }
+    for (const c of lista) {
+      const k = Number(c.km);
+      if (k > 0) kmTablero += k;
+      else kmEstimado += kmDesdeTarifa((Number(c.tarifa) || 0) + (Number(c.propina) || 0));
+    }
+  }
+  const km = kmTablero + kmEstimado;
   const rend = aNumero(S.ajustes.rendimiento);
   const precio = aNumero(S.ajustes.precioLitro);
   const costoKm = rend > 0 && precio > 0 ? precio / rend : null;
@@ -949,8 +971,8 @@ function gananciaReal(filtro) {
     neto,
     horas,
     km,
-    fuenteKm,
-    parcial,
+    kmTablero,
+    kmEstimado,
     costoKm,
     bencina,
     real,
@@ -958,37 +980,14 @@ function gananciaReal(filtro) {
     porHora: horas >= 10 / 60 ? neto / horas : null,
     realPorHora: real !== null && horas >= 10 / 60 ? real / horas : null,
     realPorKm: real !== null && km > 0 ? real / km : null,
-    diasConKm: diasKm.length,
-    diasTotal: dias.length,
   };
 }
 
 function hojaGanancia() {
   const f = S.filtroG || 'todas';
   const g = gananciaReal(f);
-  const falta = g.costoKm === null;
-  return `<div class="hoja">
-    <div class="fila"><h2>Ganancia real</h2>
-      <button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-ganancia">Cerrar</button></div>
-    <p class="suave chico" style="margin-top:6px">Lo que te entra menos la bencina. Así comparas una noche con otra sin engañarte.</p>
-    <div class="grilla3" style="margin:12px 0">${botonesFiltroG()}</div>
-    ${g.parcial ? `<div class="aviso-caja" style="margin-bottom:12px">${
-      g.parcial.tipo === 'dias'
-        ? `Solo miro ${g.parcial.conKm} de los ${g.parcial.total} días: los que tienen el tablero anotado. Cuando anotes el km de más días, esto se pone completo.`
-        : `Solo miro ${g.parcial.conKm} de las ${g.parcial.total} carreras: las que tienen km anotado.`
-    }</div>` : ''}
-    <div class="tarjeta" style="margin-bottom:12px">
-      <div class="suave chico">Te queda libre · ${ETIQUETA_FILTRO(f)}</div>
-      <div class="cifra-grande">${g.real === null ? '—' : pesos(g.real)}</div>
-      <div class="suave chico">Entraron ${pesos(g.neto)} en ${g.carreras} carrera${g.carreras === 1 ? '' : 's'}</div>
-    </div>
-    <div class="grilla2">
-      <div class="tarjeta-cifra"><div class="rotulo">Bencina</div><div class="valor">${g.bencina === null ? '—' : pesos(g.bencina)}</div></div>
-      <div class="tarjeta-cifra"><div class="rotulo">Km</div><div class="valor">${g.km > 0 ? numero(g.km) : '—'}</div></div>
-      <div class="tarjeta-cifra"><div class="rotulo">Libre por hora</div><div class="valor">${g.realPorHora === null ? '—' : pesos(g.realPorHora)}</div></div>
-      <div class="tarjeta-cifra"><div class="rotulo">Libre por km</div><div class="valor">${g.realPorKm === null ? '—' : pesos(g.realPorKm)}</div></div>
-    </div>
-    <section class="tarjeta" style="margin-top:12px">
+  const faltaCombustible = g.costoKm === null;
+  const bloqueCombustible = `<section class="tarjeta" style="margin-bottom:12px">
       <h3>Lo que gasta tu auto</h3>
       <p class="suave chico">Con estos dos números saco la bencina de cada jornada.</p>
       <div class="grilla2" style="margin-top:10px">
@@ -999,11 +998,34 @@ function hojaGanancia() {
       </div>
       <button class="boton chico verde" style="margin-top:10px" data-accion="guardar-combustible">Guardar</button>
       ${g.costoKm !== null ? `<p class="suave mini" style="margin-top:8px">La bencina te sale ${pesos(g.costoKm)} por km.</p>` : `<p class="mini" style="margin-top:8px;color:var(--amarillo)">Falta uno de los dos números: sin eso no puedo calcular la bencina.</p>`}
-    </section>
+    </section>`;
+  const valor = (t) => (typeof t === 'number' ? pesos(t) : `<span class="texto">${t}</span>`);
+  return `<div class="hoja">
+    <div class="fila"><h2>Ganancia real</h2>
+      <button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-ganancia">Cerrar</button></div>
+    <p class="suave chico" style="margin-top:6px">Lo que te entra menos la bencina. Así comparas una noche con otra sin engañarte.</p>
+    <div class="grilla3" style="margin:12px 0">${botonesFiltroG()}</div>
+    ${faltaCombustible ? bloqueCombustible : ''}
+    <div class="tarjeta" style="margin-bottom:12px">
+      <div class="suave chico">Te queda libre · ${ETIQUETA_FILTRO(f)}</div>
+      <div class="cifra-grande">${g.real === null ? `<span class="texto">${faltaCombustible ? 'falta la bencina' : 'sin km'}</span>` : pesos(g.real)}</div>
+      <div class="suave chico">Entraron ${pesos(g.neto)} en ${g.carreras} carrera${g.carreras === 1 ? '' : 's'}</div>
+    </div>
+    <div class="grilla2">
+      <div class="tarjeta-cifra"><div class="rotulo">Bencina</div><div class="valor">${g.bencina === null ? `<span class="texto">${faltaCombustible ? 'falta el dato' : 'sin km'}</span>` : pesos(g.bencina)}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Km</div><div class="valor">${g.km > 0 ? numero(g.km) : `<span class="texto">sin km</span>`}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Libre por hora</div><div class="valor">${g.realPorHora === null ? `<span class="texto">${g.real === null ? 'falta la bencina' : 'sin horas'}</span>` : pesos(g.realPorHora)}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Libre por km</div><div class="valor">${g.realPorKm === null ? `<span class="texto">${g.real === null ? 'falta la bencina' : 'sin km'}</span>` : pesos(g.realPorKm)}</div></div>
+    </div>
+    ${faltaCombustible ? '' : bloqueCombustible}
     <p class="suave mini" style="margin-top:12px">${
-      g.km > 0
-        ? `Los km salen ${g.fuenteKm === 'planilla' ? `del tablero anotado en la planilla` : 'de las carreras que tienen km'}.`
-        : 'Todavía no hay km anotados: sin km no puedo calcular la bencina.'
+      g.kmEstimado > 0 && g.kmTablero > 0
+        ? `Los km son ${numero(g.kmTablero)} del tablero y ${numero(g.kmEstimado)} estimados con tu tabla de valores.`
+        : g.kmEstimado > 0
+          ? `Los km (${numero(g.kmEstimado)}) son estimados con tu tabla de valores, porque esas jornadas no tienen tablero anotado.`
+          : g.kmTablero > 0
+            ? `Los km salen del tablero anotado.`
+            : 'No hay km anotados ni carreras para estimarlos en este período.'
     } La comisión de InDrive no se descuenta otra vez, porque tus montos ya vienen netos.</p>
     <button class="boton" style="margin-top:14px" data-accion="cerrar-ganancia">Volver</button>
   </div>`;
