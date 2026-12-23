@@ -396,6 +396,8 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 .aviso-nota strong { font-size: 12px; color: var(--tinta2); }
 .aviso-nota span { overflow-wrap: anywhere; }
 .aviso-nota.rojo { background: #fde8e6; border-color: #f3bdb6; }
+.aviso-nota.vacia { background: #f4f7fb; border-color: var(--linea); }
+:root[data-tema="oscuro"] .aviso-nota.vacia { background: #16233a; border-color: #2b3f5e; }
 .acciones-nota { display: flex; gap: 8px; margin-top: 4px; justify-content: flex-end; }
 .acciones-nota .boton { width: auto; padding: 0 12px; font-size: 12.5px; min-height: 34px; }
 .aviso-nota .campo { margin-top: 4px; min-height: 62px; }
@@ -1434,6 +1436,15 @@ function bloqueNota(c, notaPlanilla) {
       </div>
     </div>`;
   }
+  if (!notaPlanilla) {
+    return `<div class="aviso-nota vacia">
+      <strong>📝 Nota del pasajero</strong>
+      <span class="suave mini" style="margin:0">Sin nota.</span>
+      <div class="acciones-nota">
+        <button class="boton chico" data-accion="nota-editar" data-id="${c.id}">＋ Agregar nota</button>
+      </div>
+    </div>`;
+  }
   return `<div class="aviso-nota">
     <strong>📝 Nota de la planilla</strong>
     <span>${esc(notaPlanilla)}</span>
@@ -1452,7 +1463,7 @@ function formCarrera(c) {
   const estrellasValor = (c ? estrellasDe(c) : null) ?? 5;
   S.estrellasForm = estrellasValor;
   const notaPlanilla = (c?.notas || '').trim();
-  const conNota = !!c && (!!notaPlanilla || (S.notaEdit && S.notaEdit.id === c.id) || S.notaConfirm === c?.id);
+  const conNota = !!c;
   return `
   <section class="tarjeta">
     <div class="fila"><h2>${c ? 'Editar carrera' : 'Nueva carrera'}</h2>
@@ -2211,7 +2222,7 @@ async function cambiarNota(c, texto) {
     await guardarCarrera({ ...c, notas: String(vuelta.comentario || antes), editadaEn: new Date().toISOString() });
     render();
     avisar('Listo, la nota quedó como antes');
-  });
+  }, 'Deshacer', 15000);
 }
 
 async function enviarCarrera(c, accion, incluirKm = true) {
