@@ -265,11 +265,35 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 .cal-resumen .valor { font-size: 15px; }
 .cal-swipe { touch-action: pan-y; }
 
+/* ---------- pasajero y estrellas ---------- */
+.marca { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.driver-nombre { font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--turquesa); }
+.pasajero {
+  display: block; font-size: 15.5px; font-weight: 800; color: var(--tinta);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 1px;
+}
+.estrellas { display: inline-flex; gap: 1px; line-height: 1; }
+.estrella { font-size: 13px; color: #d7e1ef; }
+.estrella.llena { color: var(--amarillo); }
+.estrellas-picker { display: flex; gap: 4px; }
+.estrella-btn {
+  background: transparent; border: 0; padding: 0 2px; font-size: 32px; line-height: 1.1;
+  color: #d7e1ef; cursor: pointer;
+}
+.estrella-btn.llena { color: var(--amarillo); }
+:root[data-tema="oscuro"] .estrella { color: #3c5170; }
+:root[data-tema="oscuro"] .estrella-btn { color: #3c5170; }
+:root[data-tema="oscuro"] .estrella.llena,
+:root[data-tema="oscuro"] .estrella-btn.llena { color: #ffd84d; }
+
 </style>
   </head>
   <body>
     <header class="cabecera">
-      <h1>Mis Carreras</h1>
+      <div class="marca">
+        <h1>Mis Carreras</h1>
+        <span id="nombre-driver" class="driver-nombre"></span>
+      </div>
       <div class="derecha">
         <span id="fecha-hoy" class="suave chico"></span>
         <button id="btn-tema" aria-label="Día o noche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg><span id="btn-tema-texto">Auto</span></button>
@@ -315,6 +339,7 @@ const ESTADO_INICIAL = {
   resumen: null,
   modalKm: null,
   confirmarBorrado: false,
+  estrellasForm: 5,
 };
 
 let S = { ...ESTADO_INICIAL };
@@ -641,17 +666,35 @@ function vistaInicio() {
   }`;
 }
 
+function estrellasDe(c) {
+  const n = Number(c && c.estrellas);
+  if (Number.isFinite(n) && n >= 1) return Math.min(5, Math.round(n));
+  return null;
+}
+
+function filaEstrellas(n) {
+  if (!n) return '';
+  let html = '';
+  for (let i = 1; i <= 5; i++) html += `<span class="estrella ${i <= n ? 'llena' : ''}">★</span>`;
+  return `<span class="estrellas" aria-label="${n} de 5 estrellas">${html}</span>`;
+}
+
 function filaCarrera(c) {
   const cancelada = c.estado === 'cancelada';
+  const nombre = (c.pasajero || '').trim();
+  const est = estrellasDe(c);
+  const ruta = `${esc(c.origen || 'sin origen')} <span class="flecha">→</span> ${esc(c.destino || 'sin destino')}`;
   return `<li>
     <button class="item" data-accion="editar" data-id="${c.id}">
-      <span style="min-width:0">
-        <span class="fila" style="gap:6px;justify-content:flex-start">
+      <span style="min-width:0;flex:1">
+        ${nombre ? `<span class="pasajero">${esc(nombre)}</span>` : ''}
+        <span class="fila" style="gap:6px;justify-content:flex-start;flex-wrap:wrap">
           <span class="numeros suave chico">${horaDe(c.fechaHora)}</span>
           <span class="pastilla">${esc(c.origenDato === 'driver' ? 'InDrive' : c.origenDato)}</span>
+          ${est ? filaEstrellas(est) : ''}
         </span>
         <span class="ruta" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-          ${esc(c.origen || 'sin origen')} <span class="flecha">→</span> ${esc(c.destino || 'sin destino')}
+          ${ruta}
         </span>
       </span>
       <span class="plata ${cancelada ? 'cancelada' : ''}">${pesos(c.tarifa)}</span>
@@ -778,12 +821,23 @@ function formCarrera(c) {
   const p = (x) => String(x).padStart(2, '0');
   const base = S.fechaNueva ? new Date(S.fechaNueva + 'T' + p(ahora.getHours()) + ':' + p(ahora.getMinutes())) : ahora;
   const valorLocal = `${base.getFullYear()}-${p(base.getMonth() + 1)}-${p(base.getDate())}T${p(base.getHours())}:${p(base.getMinutes())}`;
+  const estrellasValor = (c ? estrellasDe(c) : null) ?? 5;
+  S.estrellasForm = estrellasValor;
   return `
   <section class="tarjeta">
     <div class="fila"><h2>${c ? 'Editar carrera' : 'Nueva carrera'}</h2>
       ${c ? '<button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-edicion">Cerrar</button>' : ''}</div>
     <div class="columna" style="margin-top:12px">
       <div><label class="etiqueta">Hora</label><input class="campo" type="datetime-local" id="f-hora" value="${c ? c.fechaHora.slice(0, 16) : valorLocal}" /></div>
+      <div><label class="etiqueta">Pasajero</label><input class="campo" id="f-pasajero" value="${esc(c?.pasajero ?? '')}" placeholder="Nombre o apodo (opcional)" /></div>
+      <div><label class="etiqueta">Estrellas del pasajero</label>
+        <div class="estrellas-picker" id="f-estrellas-picker">
+          ${[1, 2, 3, 4, 5]
+            .map((i) => `<button class="estrella-btn ${i <= estrellasValor ? 'llena' : ''}" data-accion="estrella" data-n="${i}" aria-label="${i} de 5">★</button>`)
+            .join('')}
+        </div>
+        <p class="suave mini" style="margin:6px 0 0">Si no le bajas, queda en 5 estrellas.</p>
+      </div>
       <div><label class="etiqueta">Desde (sector)</label><input class="campo" id="f-origen" value="${esc(c?.origen ?? '')}" placeholder="Cancha Rayada" /></div>
       <div><label class="etiqueta">Hasta (sector)</label><input class="campo" id="f-destino" value="${esc(c?.destino ?? '')}" placeholder="Mercado Agro" /></div>
       <div class="grilla2">
@@ -800,7 +854,6 @@ function formCarrera(c) {
         <div><label class="etiqueta">Km</label><input class="campo numeros" type="number" inputmode="decimal" id="f-km" value="${c?.km ?? ''}" placeholder="opcional" /></div>
         <div><label class="etiqueta">Minutos</label><input class="campo numeros" type="number" inputmode="numeric" id="f-min" value="${c?.minutos ?? ''}" placeholder="opcional" /></div>
       </div>
-      <div><label class="etiqueta">Pasajero</label><input class="campo" id="f-pasajero" value="${esc(c?.pasajero ?? '')}" placeholder="Nombre o apodo (opcional)" /></div>
       <div><label class="etiqueta">Notas</label><textarea class="campo" id="f-notas" placeholder="Lo que quieras recordar">${esc(c?.notas ?? '')}</textarea></div>
       <button class="boton chico ${c?.estado === 'cancelada' ? 'rojo' : ''}" data-accion="cancelada" id="btn-cancelada">${
         c?.estado === 'cancelada' ? 'Marcada como cancelada' : 'Marcar como cancelada'
@@ -875,6 +928,8 @@ function vistaAjustes() {
 /* ---------- pintado ---------- */
 function render() {
   $('#fecha-hoy').textContent = fechaBonita(hoyISO());
+  const nombreDriver = $('#nombre-driver');
+  if (nombreDriver) nombreDriver.textContent = (S.ajustes.nombre || '').trim();
   const v = S.vista;
   $('#vista').innerHTML =
     v === 'inicio' ? vistaInicio() : v === 'calendario' ? vistaCalendario() : v === 'carreras' ? vistaCarreras() : v === 'agregar' ? vistaAgregar() : v === 'sincro' ? vistaSincro() : vistaAjustes();
@@ -1126,6 +1181,13 @@ async function accion(nombre, datos) {
       document.querySelector(`[data-accion="pago"][data-pago="${datos.pago}"]`).classList.add('activo');
       break;
     }
+    case 'estrella': {
+      const n = Number(datos.n) || 5;
+      S.estrellasForm = n;
+      const picker = document.querySelector('#f-estrellas-picker');
+      if (picker) [...picker.querySelectorAll('.estrella-btn')].forEach((b, i) => b.classList.toggle('llena', i < n));
+      break;
+    }
     case 'cancelada': {
       const b = $('#btn-cancelada');
       const activo = b.classList.toggle('rojo');
@@ -1227,7 +1289,7 @@ function guardarDesdeFormulario(base) {
     comision: base?.comision ?? null,
     origenDato: base?.origenDato ?? 'a mano',
     idPlanilla: base?.idPlanilla ?? null,
-    estrellas: base?.estrellas ?? null,
+    estrellas: S.estrellasForm ?? base?.estrellas ?? 5,
     notas: $('#f-notas').value.trim(),
     fotos: base?.fotos ?? [],
     creadaEn: base?.creadaEn ?? new Date().toISOString(),
@@ -1320,7 +1382,8 @@ async function sincronizar() {
     if (!filas || filas.length < 2) throw new Error('La planilla vino vacía.');
     const cab = filas[0].map((c) => c.trim().toLowerCase());
     const pos = (n, d) => (cab.indexOf(n) >= 0 ? cab.indexOf(n) : d);
-    const ix = { id: pos('id', 0), fecha: pos('fecha', 1), hora: pos('hora', 2), so: pos('sector_origen', 3), sd: pos('sector_destino', 4), tarifa: pos('tarifa', 5), comision: pos('comision', 6), pagado: pos('pagado', 7), estado: pos('estado', 8), estrellas: pos('estrellas', 9), fuente: pos('fuente', 10) };
+    const ix = { id: pos('id', 0), fecha: pos('fecha', 1), hora: pos('hora', 2), so: pos('sector_origen', 3), sd: pos('sector_destino', 4), tarifa: pos('tarifa', 5), comision: pos('comision', 6), pagado: pos('pagado', 7), estado: pos('estado', 8), estrellas: pos('estrellas', 9), fuente: pos('fuente', 10), pasajero: cab.indexOf('pasajero') };
+    const leer = (f, i) => (i >= 0 ? String(f[i] ?? '').trim() : '');
 
     const porPlanilla = new Map(S.carreras.filter((c) => c.idPlanilla).map((c) => [c.idPlanilla, c]));
     let nuevas = 0, actualizadas = 0, iguales = 0, conflictos = 0;
@@ -1331,6 +1394,8 @@ async function sincronizar() {
       if (!idP || !fecha) continue;
       const hora = /^\d{1,2}:\d{2}$/.test((f[ix.hora] || '').trim()) ? f[ix.hora].trim().padStart(5, '0') : '00:00';
       const cancelada = (f[ix.estado] || '').trim().toLowerCase() === 'cancelada';
+      const nombreP = leer(f, ix.pasajero);
+      const estP = aNumero(f[ix.estrellas]);
       const datos = {
         fechaHora: `${fecha}T${hora}:00`,
         origen: (f[ix.so] || '').trim(),
@@ -1338,12 +1403,15 @@ async function sincronizar() {
         tarifa: cancelada ? 0 : aNumero(f[ix.tarifa]) ?? 0,
         comision: aNumero(f[ix.comision]),
         estado: cancelada ? 'cancelada' : 'terminada',
-        estrellas: aNumero(f[ix.estrellas]),
       };
+      // El nombre y las estrellas solo se pisan si la planilla trae algo.
+      if (nombreP) datos.pasajero = nombreP;
+      if (Number.isFinite(estP) && estP >= 1 && estP <= 5) datos.estrellas = Math.round(estP);
       const existente = porPlanilla.get(idP);
       if (!existente) {
         await guardarCarrera({
-          id: nuevoId(), jornadaId: null, ...datos, pasajero: '', pago: null, propina: 0, km: null, minutos: null,
+          id: nuevoId(), jornadaId: null, ...datos, pasajero: nombreP, pago: null, propina: 0, km: null, minutos: null,
+          estrellas: datos.estrellas ?? (nombreP ? 5 : null),
           horaInicio: null, horaFin: null, canceladaPor: null,
           origenDato: (f[ix.fuente] || '').trim().toLowerCase() === 'driver' ? 'driver' : 'dictado',
           idPlanilla: idP, notas: '', fotos: [], creadaEn: new Date().toISOString(), editadaEn: null,
@@ -1400,6 +1468,11 @@ async function iniciar() {
   S.ajustes = { ...S.ajustes, ...(ajustes || {}) };
   S.jornadas = jornadas;
   S.carreras = carreras;
+
+  // Los que ya tienen nombre de pasajero y no tenían nota quedan con 5 estrellas.
+  for (const c of S.carreras.filter((x) => (x.pasajero || '').trim() && estrellasDe(x) === null)) {
+    await guardarCarrera({ ...c, estrellas: 5 });
+  }
 
   await aplicarSetup();
   render();
