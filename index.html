@@ -988,13 +988,15 @@ async function sincronizar() {
 
     S.ajustes = { ...S.ajustes, ultimaSync: new Date().toISOString() };
     await DB.guardarAjustes(S.ajustes);
-    caja.innerHTML = `<section class="tarjeta">
+    const resumen = `<section class="tarjeta">
       <h3 class="exito">Listo</h3>
       <p class="suave chico"><strong style="color:var(--tinta)">${nuevas}</strong> carreras nuevas · <strong style="color:var(--tinta)">${actualizadas}</strong> actualizadas · <strong style="color:var(--tinta)">${iguales}</strong> ya estaban al día</p>
       ${conflictos ? `<p class="suave chico" style="color:var(--amarillo)">${conflictos} con cambios tuyos en el teléfono: esas no se tocan.</p>` : ''}
       <p class="suave mini" style="margin-top:8px">En total la planilla trae ${filas.length - 1} carreras.</p>
     </section>`;
     render();
+    const caja2 = $('#resultado-sincro');
+    if (caja2) caja2.innerHTML = resumen;
   } catch (e) {
     caja.innerHTML = `<section class="tarjeta"><h3 style="color:#fca5a5">No se pudo sincronizar</h3>
       <p class="suave chico">${esc(e.message || 'Error de red')}</p>
