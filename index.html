@@ -191,8 +191,9 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
     <script>
 /* Mis Carreras · Etapa 1 — app sin build, funciona offline */
 
-const FEED_URL =
-  'https://docs.google.com/spreadsheets/d/1bMARf7O-tjJE4qJ1lMhrcW9QQDvZ7_yAOu-ZlfagY8M/gviz/tq?tqx=out:csv&headers=1&sheet=Para%20la%20app';
+/* La dirección de sincronización NO vive en el código: se pega una vez en Ajustes
+   y queda guardada solo en este teléfono. Sin esa dirección, la app funciona
+   con los datos locales y no baja nada de internet. */
 
 const ESTADO_INICIAL = {
   vista: 'inicio',
@@ -536,6 +537,16 @@ function formCarrera(c) {
 }
 
 function vistaSincro() {
+  const tiene = !!(S.ajustes.syncUrl || '').trim();
+  if (!tiene) {
+    return `
+  <section class="tarjeta">
+    <h2>Sincronizar con la planilla</h2>
+    <p class="suave chico">Todavía no está configurada la conexión con la planilla. Por ahora la app guarda todo en este teléfono y funciona igual.</p>
+    <p class="suave mini" style="margin-top:10px">Para activarla, pega en <strong style="color:var(--tinta)">Ajustes → Dirección de sincronización</strong> el link con la clave que te pasaron. Esa clave va solo en tu teléfono.</p>
+    <button class="boton grande" style="margin-top:14px" data-vista="ajustes">Ir a Ajustes</button>
+  </section>`;
+  }
   return `
   <section class="tarjeta">
     <h2>Sincronizar con la planilla</h2>
@@ -557,12 +568,18 @@ function vistaAjustes() {
       <div><label class="etiqueta">Comisión de InDrive (%)</label><input class="campo numeros" type="number" inputmode="decimal" step="0.1" id="a-comision" value="${S.ajustes.comisionPct}" /></div>
       <button class="boton chico ${S.ajustes.montosNetos ? 'activo' : ''}" data-accion="toggle-netos">Mis montos vienen netos: <strong>${S.ajustes.montosNetos ? 'Sí' : 'No'}</strong></button>
       <p class="suave mini">Si está en “Sí”, la app no vuelve a descontar la comisión, porque InDrive ya te paga el neto.</p>
+      <div><label class="etiqueta">Dirección de sincronización (con su clave)</label><input class="campo" id="a-sync" type="password" autocomplete="off" spellcheck="false" placeholder="Pega aquí el link que te pasaron" value="${esc(S.ajustes.syncUrl || '')}" /></div>
+      <p class="suave mini">Es un link largo que termina en una clave. Sin él la app no baja nada de internet y trabaja solo con lo que tienes en el teléfono.</p>
       <button class="boton verde" data-accion="guardar-ajustes">Guardar ajustes</button>
     </div>
   </section>
   <section class="tarjeta">
-    <h3>La planilla</h3>
-    <p class="suave mini" style="word-break:break-all">${esc(FEED_URL)}</p>
+    <h3>Conexión con la planilla</h3>
+    <p class="suave chico">${
+      (S.ajustes.syncUrl || '').trim()
+        ? 'Configurada en este teléfono. La clave no se muestra ni se guarda en ningún otro lado.'
+        : 'Todavía no configurada. La app trabaja solo con los datos del teléfono.'
+    }</p>
   </section>
   <section class="tarjeta">
     <h3 style="color:#fca5a5">Zona peligrosa</h3>
@@ -792,7 +809,8 @@ async function accion(nombre, datos) {
     case 'guardar-ajustes': {
       const nombre = $('#a-nombre').value.trim() || 'Denni';
       const comisionPct = aNumero($('#a-comision').value) ?? 12.6;
-      S.ajustes = { ...S.ajustes, nombre, comisionPct };
+      const syncUrl = ($('#a-sync')?.value || '').trim();
+      S.ajustes = { ...S.ajustes, nombre, comisionPct, syncUrl };
       await DB.guardarAjustes(S.ajustes);
       avisar('Ajustes guardados');
       render();
@@ -905,14 +923,29 @@ function parseCSV(texto) {
 async function sincronizar() {
   const caja = $('#resultado-sincro');
   const boton = $('#btn-sincro');
+  const url = (S.ajustes.syncUrl || '').trim();
+  if (!url) {
+    caja.innerHTML = `<section class="tarjeta"><h3 style="color:var(--amarillo)">Falta configurar</h3>
+      <p class="suave chico">Pega la dirección con clave en Ajustes y vuelve a intentar.</p></section>`;
+    return;
+  }
   boton.disabled = true;
   boton.textContent = 'Bajando la planilla…';
   caja.innerHTML = '';
   try {
-    const res = await fetch(FEED_URL + '&_=' + Date.now(), { cache: 'no-store' });
-    if (!res.ok) throw new Error('La planilla respondió ' + res.status);
-    const filas = parseCSV(await res.text());
-    if (filas.length < 2) throw new Error('La planilla vino vacía.');
+    const res = await fetch(url + (url.includes('?') ? '&' : '?') + '_=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('El servidor respondió ' + res.status);
+    const texto = await res.text();
+    let filas;
+    try {
+      const datos = JSON.parse(texto);
+      if (!datos || datos.ok === false) throw new Error(datos?.error || 'La clave no sirve o la planilla no respondió.');
+      filas = [datos.cabecera, ...datos.filas];
+    } catch (e) {
+      if (texto.trim().startsWith('{') || texto.trim().startsWith('[')) throw e;
+      filas = parseCSV(texto);
+    }
+    if (!filas || filas.length < 2) throw new Error('La planilla vino vacía.');
     const cab = filas[0].map((c) => c.trim().toLowerCase());
     const pos = (n, d) => (cab.indexOf(n) >= 0 ? cab.indexOf(n) : d);
     const ix = { id: pos('id', 0), fecha: pos('fecha', 1), hora: pos('hora', 2), so: pos('sector_origen', 3), sd: pos('sector_destino', 4), tarifa: pos('tarifa', 5), comision: pos('comision', 6), pagado: pos('pagado', 7), estado: pos('estado', 8), estrellas: pos('estrellas', 9), fuente: pos('fuente', 10) };

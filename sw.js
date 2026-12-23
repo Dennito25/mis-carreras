@@ -1,4 +1,4 @@
-const CACHE = 'mis-carreras-v1';
+const CACHE = 'mis-carreras-v2';
 const BASE = self.registration.scope;
 
 self.addEventListener('install', (evento) => {
@@ -24,6 +24,20 @@ self.addEventListener('fetch', (evento) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  const esNavegacion = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('index.html');
+  if (esNavegacion) {
+    evento.respondWith(
+      fetch(req)
+        .then((res) => {
+          const copia = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copia));
+          return res;
+        })
+        .catch(() => caches.match(req).then((hit) => hit || caches.match(BASE + 'index.html'))),
+    );
+    return;
+  }
 
   evento.respondWith(
     caches.match(req).then((hit) => {
