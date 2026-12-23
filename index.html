@@ -11,62 +11,68 @@
     <title>Mis Carreras</title>
     <style>
 :root {
-  --noche: #0b1220;
-  --panel: #131d2e;
-  --panel2: #1b2739;
-  --turquesa: #2dd4bf;
-  --naranja: #fb923c;
-  --fucsia: #e879f9;
-  --amarillo: #fde047;
-  --tinta: #e8eef7;
-  --suave: #94a3b8;
+  --tinta: #10203a;
+  --tinta2: #5a6b85;
+  --linea: #e3ebf6;
+  --papel: #ffffff;
+  --fondo: #f2f7ff;
+  --turquesa: #0fb9a6;
+  --turquesa-suave: #e3fbf7;
+  --naranja: #f97316;
+  --naranja-suave: #fff1e4;
+  --fucsia: #d63bd6;
+  --fucsia-suave: #fdeafd;
+  --amarillo: #f5b800;
+  --amarillo-suave: #fff8dc;
+  --rojo: #e11d48;
   --alto: env(safe-area-inset-bottom, 0px);
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-
 html, body { height: 100%; }
 
 body {
   margin: 0;
-  background: var(--noche);
+  background: var(--fondo);
+  background-image: radial-gradient(120% 60% at 0% 0%, #e6fbf6 0%, rgba(230, 251, 246, 0) 55%),
+    radial-gradient(110% 50% at 100% 0%, #fff1e6 0%, rgba(255, 241, 230, 0) 50%);
   color: var(--tinta);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 16px;
-  padding-bottom: calc(78px + var(--alto));
+  padding-bottom: calc(84px + var(--alto));
   overscroll-behavior-y: none;
 }
 
 .cabecera {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 16px 18px 10px;
-  background: rgba(11, 18, 32, 0.96);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  padding: 16px 18px 12px;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--linea);
 }
-.cabecera h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
+.cabecera h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; color: var(--tinta); }
+.cabecera h1::after { content: ""; display: inline-block; width: 9px; height: 9px; margin-left: 8px; border-radius: 50%; background: var(--naranja); vertical-align: 4px; }
 
-.contenido { padding: 14px 14px 24px; max-width: 520px; margin: 0 auto; }
+.contenido { padding: 14px 14px 26px; max-width: 520px; margin: 0 auto; }
 
 .tarjeta {
-  background: var(--panel);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 22px;
+  background: var(--papel);
+  border: 1px solid var(--linea);
+  border-radius: 24px;
   padding: 18px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 12px 26px rgba(16, 32, 58, 0.07);
   margin-bottom: 14px;
 }
-.tarjeta h2, .tarjeta h3 { margin: 0 0 6px; font-size: 17px; }
+.tarjeta h2, .tarjeta h3 { margin: 0 0 6px; font-size: 17px; color: var(--tinta); }
 .tarjeta p { margin: 6px 0; }
 
-.suave { color: var(--suave); }
+.tarjeta.estado.servicio { background: linear-gradient(160deg, #e6fbf7 0%, #ffffff 62%); border-color: #b8efe6; }
+.tarjeta.estado.pausa { background: linear-gradient(160deg, #fff8dc 0%, #ffffff 62%); border-color: #fbe89a; }
+.tarjeta.estado.fuera { background: linear-gradient(160deg, #eef4ff 0%, #ffffff 62%); border-color: #d8e4f8; }
+
+.suave { color: var(--tinta2); }
 .chico { font-size: 13px; }
 .mini { font-size: 12px; }
 .numeros { font-variant-numeric: tabular-nums; }
@@ -76,89 +82,90 @@ body {
 .grilla2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .grilla3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 
-.estado { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
-.punto { width: 10px; height: 10px; border-radius: 50%; background: #64748b; }
-.punto.servicio { background: #34d399; animation: latir 1.6s infinite; }
+.tarjeta .estado { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.punto { width: 11px; height: 11px; border-radius: 50%; background: #9aa8bd; }
+.punto.servicio { background: var(--turquesa); animation: latir 1.6s infinite; }
 .punto.pausa { background: var(--amarillo); }
-@keyframes latir { 50% { opacity: 0.35; } }
+@keyframes latir { 50% { opacity: 0.3; } }
 
-.reloj { font-size: 46px; font-weight: 700; letter-spacing: -0.02em; margin: 10px 0 2px; font-variant-numeric: tabular-nums; }
+.reloj { font-size: 52px; font-weight: 800; letter-spacing: -0.03em; margin: 8px 0 2px; font-variant-numeric: tabular-nums; color: var(--tinta); }
 
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 .boton {
   display: flex; align-items: center; justify-content: center; gap: 8px;
-  width: 100%; min-height: 54px; border-radius: 16px;
-  font-weight: 650; transition: transform 0.06s ease, filter 0.15s ease;
-  background: var(--panel2); color: var(--tinta); padding: 0 14px;
+  width: 100%; min-height: 54px; border-radius: 18px; padding: 0 14px;
+  font-weight: 750; transition: transform 0.06s ease, filter 0.15s ease;
+  background: #eef3fb; color: var(--tinta);
 }
-.boton:active { transform: scale(0.985); filter: brightness(1.1); }
-.boton:disabled { opacity: 0.45; }
-.boton.grande { min-height: 74px; font-size: 18px; border-radius: 20px; }
-.boton.verde { background: var(--turquesa); color: var(--noche); }
-.boton.amarillo { background: var(--amarillo); color: var(--noche); }
-.boton.naranja { background: var(--naranja); color: var(--noche); }
-.boton.rojo { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
-.boton.rojo-fuerte { background: #ef4444; color: #fff; }
-.boton.chico { min-height: 44px; font-size: 14px; border-radius: 12px; }
-.boton.activo { background: var(--turquesa); color: var(--noche); }
+.boton:active { transform: scale(0.985); filter: brightness(0.97); }
+.boton:disabled { opacity: 0.5; }
+.boton.grande { min-height: 76px; font-size: 19px; border-radius: 22px; }
+.boton.verde { background: linear-gradient(135deg, #2ee0c8, var(--turquesa)); color: #04302b; box-shadow: 0 10px 20px rgba(15, 185, 166, 0.28); }
+.boton.amarillo { background: linear-gradient(135deg, #ffd84d, var(--amarillo)); color: #3d2c00; box-shadow: 0 10px 20px rgba(245, 184, 0, 0.26); }
+.boton.naranja { background: linear-gradient(135deg, #ffa04d, var(--naranja)); color: #4a1d00; box-shadow: 0 12px 24px rgba(249, 115, 22, 0.3); }
+.boton.rojo { background: #ffe9ee; color: var(--rojo); }
+.boton.rojo-fuerte { background: var(--rojo); color: #fff; }
+.boton.chico { min-height: 46px; font-size: 14px; border-radius: 14px; }
+.boton.activo { background: linear-gradient(135deg, #2ee0c8, var(--turquesa)); color: #04302b; }
 
 .campo {
-  width: 100%; min-height: 52px; border-radius: 14px; padding: 12px 14px;
-  background: var(--panel2); border: 1px solid rgba(255, 255, 255, 0.1);
-  color: var(--tinta); outline: none;
+  width: 100%; min-height: 54px; border-radius: 16px; padding: 12px 14px;
+  background: #f7faff; border: 1.5px solid var(--linea); color: var(--tinta); outline: none;
 }
-.campo:focus { border-color: rgba(45, 212, 191, 0.6); }
-.campo::placeholder { color: rgba(148, 163, 184, 0.65); }
-label.etiqueta { display: block; font-size: 13px; color: var(--suave); margin-bottom: 6px; }
-textarea.campo { min-height: 68px; resize: vertical; }
+.campo:focus { border-color: var(--turquesa); background: #fff; }
+.campo::placeholder { color: #9fb0c8; }
+label.etiqueta { display: block; font-size: 13px; font-weight: 650; color: var(--tinta2); margin-bottom: 6px; }
+textarea.campo { min-height: 70px; resize: vertical; }
 
-.tarjeta-cifra { background: var(--panel); border-radius: 18px; padding: 12px; text-align: center; border: 1px solid rgba(255, 255, 255, 0.06); }
-.tarjeta-cifra .valor { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.tarjeta-cifra .rotulo { font-size: 11px; color: var(--suave); }
+.tarjeta-cifra { background: var(--papel); border-radius: 20px; padding: 13px 8px; text-align: center; border: 1px solid var(--linea); box-shadow: 0 8px 18px rgba(16, 32, 58, 0.06); }
+.tarjeta-cifra:nth-child(1) { background: var(--turquesa-suave); border-color: #bff3ea; }
+.tarjeta-cifra:nth-child(2) { background: var(--naranja-suave); border-color: #ffd9b8; }
+.tarjeta-cifra:nth-child(3) { background: var(--fucsia-suave); border-color: #f6c8f6; }
+.tarjeta-cifra .valor { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--tinta); }
+.tarjeta-cifra .rotulo { font-size: 11px; color: var(--tinta2); }
 
 .lista { list-style: none; margin: 0; padding: 0; }
-.lista li + li { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.lista li + li { border-top: 1px solid var(--linea); }
 .item { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 12px 0; width: 100%; text-align: left; }
-.item .ruta { font-size: 14px; margin-top: 2px; }
-.item .ruta .flecha { color: var(--suave); }
-.item .plata { font-weight: 700; color: var(--turquesa); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.item .plata.cancelada { color: var(--suave); text-decoration: line-through; }
-.pastilla { display: inline-block; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--suave); background: rgba(255, 255, 255, 0.06); border-radius: 999px; padding: 2px 8px; }
+.item .ruta { font-size: 14px; margin-top: 2px; color: var(--tinta); }
+.item .ruta .flecha { color: var(--turquesa); font-weight: 700; }
+.item .plata { font-weight: 800; color: var(--turquesa); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.item .plata.cancelada { color: #9aa8bd; text-decoration: line-through; }
+.pastilla { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #6b4bd6; background: #f0ecff; border-radius: 999px; padding: 2px 8px; }
 
 .barra {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
   display: flex; justify-content: space-around;
   padding: 8px 6px calc(8px + var(--alto));
-  background: rgba(19, 29, 46, 0.97);
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, 0.96);
+  border-top: 1px solid var(--linea);
+  backdrop-filter: blur(10px);
 }
-.barra button { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--suave); flex: 1; padding: 4px 0; border-radius: 12px; }
-.barra button span { font-size: 20px; line-height: 1.1; }
-.barra button.activo { color: var(--turquesa); font-weight: 700; }
+.barra button { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #8c9cb5; flex: 1; padding: 4px 0; border-radius: 14px; }
+.barra button .ico { display: block; height: 24px; }
+.barra button .ico svg { display: block; width: 24px; height: 24px; }
+.barra button.activo { color: var(--turquesa); font-weight: 800; }
+.barra button:nth-child(3).activo { color: var(--naranja); }
 
-.capa { position: fixed; inset: 0; z-index: 50; background: rgba(4, 8, 16, 0.75); display: flex; align-items: flex-end; justify-content: center; }
-.capa .hoja { width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; background: var(--panel); border-radius: 24px 24px 0 0; padding: 18px 16px calc(24px + var(--alto)); }
+.capa { position: fixed; inset: 0; z-index: 50; background: rgba(16, 32, 58, 0.45); display: flex; align-items: flex-end; justify-content: center; }
+.capa .hoja { width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; background: var(--papel); border-radius: 26px 26px 0 0; padding: 20px 16px calc(24px + var(--alto)); }
 .capa.completa { align-items: stretch; }
 .capa.completa .hoja { border-radius: 0; max-height: none; height: 100%; }
 .oculto { display: none !important; }
 
 .aviso {
-  position: fixed; left: 14px; right: 14px; bottom: calc(88px + var(--alto)); z-index: 60;
+  position: fixed; left: 14px; right: 14px; bottom: calc(94px + var(--alto)); z-index: 60;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  background: var(--panel2); border-radius: 14px; padding: 12px 14px; font-size: 14px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  background: #fff; border-left: 6px solid var(--turquesa); border-radius: 16px; padding: 13px 15px; font-size: 14px;
+  box-shadow: 0 14px 30px rgba(16, 32, 58, 0.16); color: var(--tinta);
 }
-.aviso button { color: var(--turquesa); font-weight: 700; }
+.aviso button { color: var(--fucsia); font-weight: 800; }
 
-.cifra-grande { font-size: 34px; font-weight: 700; color: var(--turquesa); font-variant-numeric: tabular-nums; }
-.aviso-caja { background: rgba(253, 224, 71, 0.08); border: 1px solid rgba(253, 224, 71, 0.25); border-radius: 14px; padding: 12px; font-size: 13px; color: #fde68a; }
-.error { color: #fca5a5; font-size: 14px; }
+.cifra-grande { font-size: 40px; font-weight: 800; color: var(--turquesa); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.aviso-caja { background: var(--amarillo-suave); border: 1px solid #fbe89a; border-radius: 16px; padding: 12px; font-size: 13px; color: #6b4f00; }
+.error { color: var(--rojo); font-size: 14px; font-weight: 600; }
 .exito { color: var(--turquesa); }
-hr.separador { border: 0; border-top: 1px solid rgba(255, 255, 255, 0.08); margin: 14px 0; }
-
-.barra button .ico { display: block; height: 22px; }
-.barra button .ico svg { display: block; width: 22px; height: 22px; }
+hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 
 </style>
   </head>
@@ -171,11 +178,11 @@ hr.separador { border: 0; border-top: 1px solid rgba(255, 255, 255, 0.08); margi
     <main id="vista" class="contenido"></main>
 
     <nav class="barra">
-      <button data-vista="inicio" class="activo"><span class="ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span>Inicio</button>
-      <button data-vista="carreras"><span class="ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span>Carreras</button>
-      <button data-vista="agregar"><span class="ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span>Agregar</button>
-      <button data-vista="sincro"><span class="ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span>Sincro</button>
-      <button data-vista="ajustes"><span class="ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span>Ajustes</button>
+      <button data-vista="inicio" class="activo"><span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.8 12 3.5l9 7.3"/><path d="M5.5 9.6V20.5h13V9.6"/><path d="M10 20.5v-5h4v5"/></svg></span>Inicio</button>
+      <button data-vista="carreras"><span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>Carreras</button>
+      <button data-vista="agregar"><span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="9" stroke-width="1.6"/><path d="M12 8v8M8 12h8"/></svg></span>Agregar</button>
+      <button data-vista="sincro"><span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-4.5L4 9"/><path d="M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14 4.5L20 15"/><path d="M20 19v-4h-4"/></svg></span>Sincro</button>
+      <button data-vista="ajustes"><span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.64 1.7 1.7 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.36 9v0a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"/></svg></span>Ajustes</button>
     </nav>
 
     <div id="capa" class="capa oculto"></div>
@@ -327,7 +334,7 @@ function resumenDe(carreras, jornada) {
     comision,
     gastos,
     neto,
-    porHora: horas > 0 ? neto / horas : 0,
+    porHora: horas >= 10 / 60 ? neto / horas : null,
     horas,
     km,
     cantidad: pagadas.length,
@@ -371,7 +378,7 @@ function vistaInicio() {
   const color = estado === 'servicio' ? 'var(--turquesa)' : estado === 'pausa' ? 'var(--amarillo)' : 'var(--suave)';
 
   return `
-  <section class="tarjeta">
+  <section class="tarjeta estado ${estado}">
     <div class="estado" style="color:${color}"><span class="punto ${estado}"></span>${titulo}</div>
     <div class="reloj" id="reloj">${j ? cronometro(msTrabajado(j, ahora)) : '00:00:00'}</div>
     <div class="suave chico">${
@@ -395,7 +402,7 @@ function vistaInicio() {
   <div class="grilla3" style="margin-bottom:14px">
     <div class="tarjeta-cifra"><div class="valor">${r.cantidad}</div><div class="rotulo">carreras hoy</div></div>
     <div class="tarjeta-cifra"><div class="valor">${pesos(r.neto)}</div><div class="rotulo">neto hoy</div></div>
-    <div class="tarjeta-cifra"><div class="valor">${pesos(r.porHora)}</div><div class="rotulo">por hora</div></div>
+    <div class="tarjeta-cifra"><div class="valor">${r.porHora === null ? '—' : pesos(r.porHora)}</div><div class="rotulo">por hora</div></div>
   </div>
 
   <button class="boton grande naranja" data-accion="ir" data-vista="agregar">+ Agregar carrera</button>
@@ -620,7 +627,7 @@ function pintarCapa() {
       <div class="tarjeta" style="margin-top:14px">
         <div class="suave chico">Ganancia neta</div>
         <div class="cifra-grande">${pesos(r.neto)}</div>
-        <div class="suave chico">${pesos(r.porHora)} por hora · ${r.km > 0 ? numero(r.km) + ' km' : 'sin km'}</div>
+        <div class="suave chico">${r.porHora === null ? '—' : pesos(r.porHora)} por hora · ${r.km > 0 ? numero(r.km) + ' km' : 'sin km'}</div>
       </div>
       <div class="grilla2">
         <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${duracion(msTrabajado(jornada))}</div></div>
