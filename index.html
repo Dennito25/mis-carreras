@@ -816,25 +816,68 @@ function vistaCalendario() {
 function detalleDia(iso) {
   const d = datosPorDia().get(iso);
   const enPlanilla = diaEnPlanilla(iso);
-  const gastosDia = enPlanilla && enPlanilla.gastos ? enPlanilla.gastos : d ? d.gastos : 0;
-  const horasDia = enPlanilla && enPlanilla.horas ? enPlanilla.horas * 3600000 : d && d.ms ? d.ms : 0;
-  const kmDia = enPlanilla && enPlanilla.km ? enPlanilla.km : d && d.km ? d.km : 0;
   const carreras = (d ? d.carreras : []).slice().sort((a, b) => (a.fechaHora < b.fechaHora ? 1 : -1));
-  const neto = d ? d.neto : 0;
+  const pagadas = carreras.filter((c) => c.estado !== 'cancelada');
+  const bruto = pagadas.reduce((s, c) => s + (Number(c.tarifa) || 0) + (Number(c.propina) || 0), 0);
+
+  // Comisión: la de las carreras si viene, si no la de la planilla (Jornadas), si no el %.
+  const pct = aNumero(S.ajustes.comisionPct) || 0;
+  const comCarreras = pagadas.reduce((s, c) => s + (Number(c.comision) || 0), 0);
+  const comPlanilla = enPlanilla ? Math.abs(Number(enPlanilla.gastos) || 0) : 0;
+  const comision = comCarreras > 0 ? comCarreras : comPlanilla > 0 ? comPlanilla : (bruto * pct) / 100;
+  const comisionEstimada = !(comCarreras > 0) && !(comPlanilla > 0);
+
+  // Km del día: los de las carreras si están, si no el tablero, si no la tabla.
+  const conKm = pagadas.filter((c) => Number(c.km) > 0 || c.kmFuente === 'real' || c.kmFuente === 'estimado');
+  let km = conKm.reduce((s, c) => s + (Number(c.km) || 0), 0);
+  let kmFuente = conKm.length ? 'carreras' : null;
+  if (!(km > 0) && enPlanilla && Number(enPlanilla.km) > 0) {
+    km = Number(enPlanilla.km);
+    kmFuente = 'tablero';
+  }
+  if (!(km > 0)) {
+    km = pagadas.reduce((s, c) => s + kmDesdeTarifa((Number(c.tarifa) || 0) + (Number(c.propina) || 0)), 0);
+    kmFuente = km > 0 ? 'tabla' : null;
+  }
+
+  const rend = aNumero(S.ajustes.rendimiento);
+  const precio = aNumero(S.ajustes.precioLitro);
+  const costoKm = rend > 0 && precio > 0 ? precio / rend : null;
+  const bencina = costoKm !== null && km > 0 ? km * costoKm : null;
+  const neto = bruto - comision - (bencina || 0);
+
+  const mins = pagadas.map((c) => minutosDe(c.fechaHora)).filter((m) => m !== null);
+  let horas = mins.length ? (Math.max(...mins) - Math.min(...mins)) / 60 : 0;
+  if (!(horas > 0) && enPlanilla && Number(enPlanilla.horas) > 0) horas = Number(enPlanilla.horas);
+  const porHora = horas >= 10 / 60 ? neto / horas : null;
+  const valor = (t) => `<span class="texto">${t}</span>`;
+
+  const detallesBencina = [];
+  if (km > 0) detallesBencina.push(`${numero(km)} km`);
+  if (precio > 0) detallesBencina.push(pesos(precio) + ' el litro');
+  if (rend > 0) detallesBencina.push(`${numero(rend)} km por litro`);
+
   return `<div class="hoja">
     <div class="fila"><h2>${capitalizar(fechaLarga(iso))}</h2>
       <button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-dia">Cerrar</button></div>
     <div class="tarjeta" style="margin-top:12px">
-      <div class="suave chico">Ganancia neta</div>
+      <div class="suave chico">Te queda el día, después de comisión y bencina</div>
       <div class="cifra-grande">${pesos(neto)}</div>
-      <div class="suave chico">${d && d.cantidad ? `${d.cantidad} carrera${d.cantidad === 1 ? '' : 's'}${d.canceladas ? ` · ${d.canceladas} cancelada${d.canceladas === 1 ? '' : 's'}` : ''}` : 'Sin carreras este día'}</div>
+      <div class="suave chico">${porHora === null ? '' : `${pesos(porHora)} por hora · `}${pagadas.length} carrera${pagadas.length === 1 ? '' : 's'}${carreras.length - pagadas.length ? ` · ${carreras.length - pagadas.length} cancelada${carreras.length - pagadas.length === 1 ? '' : 's'}` : ''}${horas > 0 ? ` · ${duracion(horas * 3600000)}` : ''}</div>
     </div>
     <div class="grilla2">
-      <div class="tarjeta-cifra"><div class="rotulo">Bruto</div><div class="valor">${pesos(d ? d.bruto : 0)}</div></div>
-      <div class="tarjeta-cifra"><div class="rotulo">Gastos</div><div class="valor">${gastosDia ? pesos(gastosDia) : '—'}</div></div>
-      <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${horasDia ? duracion(horasDia) : '—'}</div></div>
-      <div class="tarjeta-cifra"><div class="rotulo">Km</div><div class="valor">${kmDia ? numero(kmDia) : '—'}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Bruto</div><div class="valor">${pesos(bruto)}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Comisión${comisionEstimada ? ` ${numero(pct)}%` : ''}</div><div class="valor">${bruto > 0 ? '−' + pesos(comision) : pesos(0)}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Bencina</div><div class="valor">${bencina === null ? valor('falta el dato') : '−' + pesos(bencina)}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Km</div><div class="valor">${km > 0 ? numero(km) : valor('sin km')}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${horas > 0 ? duracion(horas * 3600000) : valor('sin horas')}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Por hora</div><div class="valor">${porHora === null ? valor('falta el dato') : pesos(porHora)}</div></div>
     </div>
+    <p class="suave mini" style="margin-top:10px">${
+      bencina === null
+        ? 'La bencina queda sin calcular: falta el km del día o los datos del auto (rinde y precio del litro, en Ganancia real).'
+        : `Bencina: ${numero(km)} km × ${pesos(precio)} el litro ÷ ${numero(rend)} km por litro.`
+    } La comisión ${comisionEstimada ? `es una estimación al ${numero(pct)}%` : 'viene de la planilla'}.</p>
     <button class="boton grande naranja" style="margin-top:14px" data-accion="agregar-dia" data-dia="${iso}">+ Agregar carrera</button>
     ${carreras.length ? `<section class="tarjeta" style="padding:6px 16px;margin-top:12px"><ul class="lista">${carreras.map(filaCarrera).join('')}</ul></section>` : `<p class="suave chico centro" style="margin-top:14px">Este día no tiene carreras guardadas.</p>`}
     <button class="boton" style="margin-top:14px" data-accion="cerrar-dia">Volver al calendario</button>
