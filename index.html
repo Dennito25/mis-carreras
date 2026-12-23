@@ -396,9 +396,7 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 .aviso-nota strong { font-size: 12px; color: var(--tinta2); }
 .aviso-nota span { overflow-wrap: anywhere; }
 .aviso-nota.rojo { background: #fde8e6; border-color: #f3bdb6; }
-.fila-nota { display: flex; align-items: center; gap: 8px; }
-.fila-nota strong { flex: 1; }
-.acciones-nota { display: flex; gap: 6px; margin-left: auto; }
+.acciones-nota { display: flex; gap: 8px; margin-top: 4px; justify-content: flex-end; }
 .acciones-nota .boton { width: auto; padding: 0 12px; font-size: 12.5px; min-height: 34px; }
 .aviso-nota .campo { margin-top: 4px; min-height: 62px; }
 :root[data-tema="oscuro"] .aviso-nota.rojo { background: #3a1512; border-color: #6b241d; }
@@ -1437,14 +1435,12 @@ function bloqueNota(c, notaPlanilla) {
     </div>`;
   }
   return `<div class="aviso-nota">
-    <div class="fila-nota">
-      <strong>📝 Nota de la planilla</strong>
-      <span class="acciones-nota">
-        <button class="boton chico" data-accion="nota-editar" data-id="${c.id}">✏️ Corregir</button>
-        <button class="boton chico" data-accion="nota-borrar" data-id="${c.id}">🗑️ Quitar</button>
-      </span>
-    </div>
+    <strong>📝 Nota de la planilla</strong>
     <span>${esc(notaPlanilla)}</span>
+    <div class="acciones-nota">
+      <button class="boton chico" data-accion="nota-editar" data-id="${c.id}">✏️ Corregir</button>
+      <button class="boton chico" data-accion="nota-borrar" data-id="${c.id}">🗑️ Quitar</button>
+    </div>
   </div>`;
 }
 
