@@ -1,0 +1,992 @@
+<!doctype html>
+<html lang="es-CL">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1220" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icono-192.png" />
+    <link rel="apple-touch-icon" href="icono-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Mis Carreras</title>
+    <style>
+:root {
+  --noche: #0b1220;
+  --panel: #131d2e;
+  --panel2: #1b2739;
+  --turquesa: #2dd4bf;
+  --naranja: #fb923c;
+  --fucsia: #e879f9;
+  --amarillo: #fde047;
+  --tinta: #e8eef7;
+  --suave: #94a3b8;
+  --alto: env(safe-area-inset-bottom, 0px);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--noche);
+  color: var(--tinta);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  padding-bottom: calc(78px + var(--alto));
+  overscroll-behavior-y: none;
+}
+
+.cabecera {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 18px 10px;
+  background: rgba(11, 18, 32, 0.96);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.cabecera h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
+
+.contenido { padding: 14px 14px 24px; max-width: 520px; margin: 0 auto; }
+
+.tarjeta {
+  background: var(--panel);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 22px;
+  padding: 18px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  margin-bottom: 14px;
+}
+.tarjeta h2, .tarjeta h3 { margin: 0 0 6px; font-size: 17px; }
+.tarjeta p { margin: 6px 0; }
+
+.suave { color: var(--suave); }
+.chico { font-size: 13px; }
+.mini { font-size: 12px; }
+.numeros { font-variant-numeric: tabular-nums; }
+.centro { text-align: center; }
+.fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.columna { display: flex; flex-direction: column; gap: 10px; }
+.grilla2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grilla3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+
+.estado { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.punto { width: 10px; height: 10px; border-radius: 50%; background: #64748b; }
+.punto.servicio { background: #34d399; animation: latir 1.6s infinite; }
+.punto.pausa { background: var(--amarillo); }
+@keyframes latir { 50% { opacity: 0.35; } }
+
+.reloj { font-size: 46px; font-weight: 700; letter-spacing: -0.02em; margin: 10px 0 2px; font-variant-numeric: tabular-nums; }
+
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+.boton {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; min-height: 54px; border-radius: 16px;
+  font-weight: 650; transition: transform 0.06s ease, filter 0.15s ease;
+  background: var(--panel2); color: var(--tinta); padding: 0 14px;
+}
+.boton:active { transform: scale(0.985); filter: brightness(1.1); }
+.boton:disabled { opacity: 0.45; }
+.boton.grande { min-height: 74px; font-size: 18px; border-radius: 20px; }
+.boton.verde { background: var(--turquesa); color: var(--noche); }
+.boton.amarillo { background: var(--amarillo); color: var(--noche); }
+.boton.naranja { background: var(--naranja); color: var(--noche); }
+.boton.rojo { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+.boton.rojo-fuerte { background: #ef4444; color: #fff; }
+.boton.chico { min-height: 44px; font-size: 14px; border-radius: 12px; }
+.boton.activo { background: var(--turquesa); color: var(--noche); }
+
+.campo {
+  width: 100%; min-height: 52px; border-radius: 14px; padding: 12px 14px;
+  background: var(--panel2); border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--tinta); outline: none;
+}
+.campo:focus { border-color: rgba(45, 212, 191, 0.6); }
+.campo::placeholder { color: rgba(148, 163, 184, 0.65); }
+label.etiqueta { display: block; font-size: 13px; color: var(--suave); margin-bottom: 6px; }
+textarea.campo { min-height: 68px; resize: vertical; }
+
+.tarjeta-cifra { background: var(--panel); border-radius: 18px; padding: 12px; text-align: center; border: 1px solid rgba(255, 255, 255, 0.06); }
+.tarjeta-cifra .valor { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tarjeta-cifra .rotulo { font-size: 11px; color: var(--suave); }
+
+.lista { list-style: none; margin: 0; padding: 0; }
+.lista li + li { border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.item { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 12px 0; width: 100%; text-align: left; }
+.item .ruta { font-size: 14px; margin-top: 2px; }
+.item .ruta .flecha { color: var(--suave); }
+.item .plata { font-weight: 700; color: var(--turquesa); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.item .plata.cancelada { color: var(--suave); text-decoration: line-through; }
+.pastilla { display: inline-block; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--suave); background: rgba(255, 255, 255, 0.06); border-radius: 999px; padding: 2px 8px; }
+
+.barra {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  display: flex; justify-content: space-around;
+  padding: 8px 6px calc(8px + var(--alto));
+  background: rgba(19, 29, 46, 0.97);
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(8px);
+}
+.barra button { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--suave); flex: 1; padding: 4px 0; border-radius: 12px; }
+.barra button span { font-size: 20px; line-height: 1.1; }
+.barra button.activo { color: var(--turquesa); font-weight: 700; }
+
+.capa { position: fixed; inset: 0; z-index: 50; background: rgba(4, 8, 16, 0.75); display: flex; align-items: flex-end; justify-content: center; }
+.capa .hoja { width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; background: var(--panel); border-radius: 24px 24px 0 0; padding: 18px 16px calc(24px + var(--alto)); }
+.capa.completa { align-items: stretch; }
+.capa.completa .hoja { border-radius: 0; max-height: none; height: 100%; }
+.oculto { display: none !important; }
+
+.aviso {
+  position: fixed; left: 14px; right: 14px; bottom: calc(88px + var(--alto)); z-index: 60;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--panel2); border-radius: 14px; padding: 12px 14px; font-size: 14px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+.aviso button { color: var(--turquesa); font-weight: 700; }
+
+.cifra-grande { font-size: 34px; font-weight: 700; color: var(--turquesa); font-variant-numeric: tabular-nums; }
+.aviso-caja { background: rgba(253, 224, 71, 0.08); border: 1px solid rgba(253, 224, 71, 0.25); border-radius: 14px; padding: 12px; font-size: 13px; color: #fde68a; }
+.error { color: #fca5a5; font-size: 14px; }
+.exito { color: var(--turquesa); }
+hr.separador { border: 0; border-top: 1px solid rgba(255, 255, 255, 0.08); margin: 14px 0; }
+
+.barra button .ico { display: block; height: 22px; }
+.barra button .ico svg { display: block; width: 22px; height: 22px; }
+
+</style>
+  </head>
+  <body>
+    <header class="cabecera">
+      <h1>Mis Carreras</h1>
+      <span id="fecha-hoy" class="suave chico"></span>
+    </header>
+
+    <main id="vista" class="contenido"></main>
+
+    <nav class="barra">
+      <button data-vista="inicio" class="activo"><span class="ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span>Inicio</button>
+      <button data-vista="carreras"><span class="ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span>Carreras</button>
+      <button data-vista="agregar"><span class="ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span>Agregar</button>
+      <button data-vista="sincro"><span class="ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span>Sincro</button>
+      <button data-vista="ajustes"><span class="ico"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span>Ajustes</button>
+    </nav>
+
+    <div id="capa" class="capa oculto"></div>
+    <div id="aviso" class="aviso oculto"></div>
+
+    <script>
+/* Mis Carreras · Etapa 1 — app sin build, funciona offline */
+
+const FEED_URL =
+  'https://docs.google.com/spreadsheets/d/1bMARf7O-tjJE4qJ1lMhrcW9QQDvZ7_yAOu-ZlfagY8M/gviz/tq?tqx=out:csv&headers=1&sheet=Para%20la%20app';
+
+const ESTADO_INICIAL = {
+  vista: 'inicio',
+  ajustes: { nombre: 'Denni', comisionPct: 12.6, montosNetos: true, ultimaSync: null },
+  jornadas: [],
+  carreras: [],
+  filtro: 'hoy',
+  busqueda: '',
+  editando: null,
+  resumen: null,
+  modalKm: null,
+  confirmarBorrado: false,
+};
+
+let S = { ...ESTADO_INICIAL };
+let relojTimer = null;
+
+/* ---------- utilidades ---------- */
+const $ = (sel) => document.querySelector(sel);
+const esc = (t) =>
+  String(t ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+const nuevoId = () =>
+  crypto.randomUUID ? crypto.randomUUID() : 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+const pesosFmt = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
+const pesos = (n) => pesosFmt.format(Math.round(Number(n) || 0));
+const numero = (n, d = 1) =>
+  new Intl.NumberFormat('es-CL', { maximumFractionDigits: d }).format(Number(n) || 0);
+
+function hoyISO() {
+  const d = new Date();
+  const p = (x) => String(x).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+const fechaDe = (iso) => String(iso).slice(0, 10);
+function horaDe(iso) {
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+function fechaBonita(iso) {
+  const d = new Date(String(iso).length === 10 ? iso + 'T12:00:00' : iso);
+  return d.toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+function fechaLarga(iso) {
+  const d = new Date(String(iso).length === 10 ? iso + 'T12:00:00' : iso);
+  return d.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+function duracion(ms) {
+  const min = Math.floor(Math.max(0, ms) / 60000);
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h === 0 ? `${m} min` : `${h} h ${String(m).padStart(2, '0')} min`;
+}
+function cronometro(ms) {
+  const s = Math.floor(Math.max(0, ms) / 1000);
+  const p = (x) => String(x).padStart(2, '0');
+  return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
+}
+function aNumero(v) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(String(v).replace(/\s/g, '').replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+}
+
+/* ---------- base de datos ---------- */
+const DB = {
+  abrir() {
+    return new Promise((res, rej) => {
+      const req = indexedDB.open('mis-carreras', 1);
+      req.onupgradeneeded = () => {
+        const bd = req.result;
+        if (!bd.objectStoreNames.contains('jornadas')) bd.createObjectStore('jornadas', { keyPath: 'id' });
+        if (!bd.objectStoreNames.contains('carreras')) bd.createObjectStore('carreras', { keyPath: 'id' });
+        if (!bd.objectStoreNames.contains('fotos')) bd.createObjectStore('fotos', { keyPath: 'id' });
+        if (!bd.objectStoreNames.contains('ajustes')) bd.createObjectStore('ajustes');
+      };
+      req.onsuccess = () => res(req.result);
+      req.onerror = () => rej(req.error);
+    });
+  },
+  async pedir(almacen, modo, fn) {
+    const bd = await this.abrir();
+    return new Promise((res, rej) => {
+      const t = bd.transaction(almacen, modo);
+      const r = fn(t.objectStore(almacen));
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  },
+  todos(almacen) {
+    return this.pedir(almacen, 'readonly', (s) => s.getAll());
+  },
+  guardar(almacen, valor) {
+    return this.pedir(almacen, 'readwrite', (s) => s.put(valor));
+  },
+  borrar(almacen, clave) {
+    return this.pedir(almacen, 'readwrite', (s) => s.delete(clave));
+  },
+  leerAjustes() {
+    return this.pedir('ajustes', 'readonly', (s) => s.get('todo'));
+  },
+  guardarAjustes(a) {
+    return this.pedir('ajustes', 'readwrite', (s) => s.put(a, 'todo'));
+  },
+  limpiarTodo() {
+    return Promise.all(['jornadas', 'carreras', 'fotos', 'ajustes'].map((a) => this.pedir(a, 'readwrite', (s) => s.clear())));
+  },
+};
+
+/* ---------- cuentas ---------- */
+function msTrabajado(j, ahora = Date.now()) {
+  const fin = j.fin ? new Date(j.fin).getTime() : ahora;
+  let total = fin - new Date(j.inicio).getTime();
+  for (const p of j.pausas) total -= (p.fin ? new Date(p.fin).getTime() : ahora) - new Date(p.inicio).getTime();
+  return Math.max(0, total);
+}
+function msPausado(j, ahora = Date.now()) {
+  let total = 0;
+  for (const p of j.pausas) total += (p.fin ? new Date(p.fin).getTime() : ahora) - new Date(p.inicio).getTime();
+  return Math.max(0, total);
+}
+function activa() {
+  return S.jornadas.find((j) => j.estado === 'servicio' || j.estado === 'pausa') || null;
+}
+function resumenDe(carreras, jornada) {
+  const pagadas = carreras.filter((c) => c.estado !== 'cancelada');
+  const bruto = pagadas.reduce((s, c) => s + (c.tarifa || 0) + (c.propina || 0), 0);
+  const comision = pagadas.reduce((s, c) => s + (c.comision || 0), 0);
+  const gastos = 0;
+  const neto = S.ajustes.montosNetos ? bruto : bruto - comision - gastos;
+  const horas = jornada ? msTrabajado(jornada) / 3600000 : 0;
+  const km = jornada && jornada.kmInicio !== null && jornada.kmFin !== null ? Math.max(0, jornada.kmFin - jornada.kmInicio) : 0;
+  return {
+    bruto,
+    comision,
+    gastos,
+    neto,
+    porHora: horas > 0 ? neto / horas : 0,
+    horas,
+    km,
+    cantidad: pagadas.length,
+    canceladas: carreras.length - pagadas.length,
+  };
+}
+
+/* ---------- guardado ---------- */
+async function guardarJornada(j) {
+  await DB.guardar('jornadas', j);
+  S.jornadas = [...S.jornadas.filter((x) => x.id !== j.id), j];
+}
+async function guardarCarrera(c) {
+  await DB.guardar('carreras', c);
+  S.carreras = [...S.carreras.filter((x) => x.id !== c.id), c];
+}
+
+/* ---------- avisos ---------- */
+let avisoTimer = null;
+function avisar(texto, accion, etiqueta = 'Deshacer') {
+  const caja = $('#aviso');
+  caja.innerHTML = `<span>${esc(texto)}</span>${accion ? `<button id="aviso-accion">${esc(etiqueta)}</button>` : ''}`;
+  caja.classList.remove('oculto');
+  if (accion) $('#aviso-accion').onclick = () => { accion(); caja.classList.add('oculto'); };
+  clearTimeout(avisoTimer);
+  avisoTimer = setTimeout(() => caja.classList.add('oculto'), accion ? 6000 : 2600);
+}
+
+/* ---------- vistas ---------- */
+function vistaInicio() {
+  const j = activa();
+  const ahora = Date.now();
+  const carrerasHoy = S.carreras.filter((c) => fechaDe(c.fechaHora) === hoyISO());
+  const r = resumenDe(carrerasHoy, j);
+  const delTurno = j ? carrerasHoy.filter((c) => c.jornadaId === j.id) : [];
+  const cerradas = S.jornadas.filter((x) => x.estado === 'cerrada').sort((a, b) => (a.inicio < b.inicio ? 1 : -1));
+  const ultima = cerradas[0];
+
+  const estado = j ? j.estado : 'fuera';
+  const titulo = estado === 'servicio' ? 'En servicio' : estado === 'pausa' ? 'En pausa' : 'Fuera de servicio';
+  const color = estado === 'servicio' ? 'var(--turquesa)' : estado === 'pausa' ? 'var(--amarillo)' : 'var(--suave)';
+
+  return `
+  <section class="tarjeta">
+    <div class="estado" style="color:${color}"><span class="punto ${estado}"></span>${titulo}</div>
+    <div class="reloj" id="reloj">${j ? cronometro(msTrabajado(j, ahora)) : '00:00:00'}</div>
+    <div class="suave chico">${
+      j
+        ? `Desde las ${horaDe(j.inicio)}${j.pausas.length ? ' · ' + duracion(msPausado(j, ahora)) + ' en pausa' : ''}`
+        : 'Aprieta el botón cuando salgas a trabajar'
+    }</div>
+    <div class="columna" style="margin-top:16px">
+      ${
+        !j
+          ? `<button class="boton grande verde" data-accion="abrir-km" data-modo="iniciar">Iniciar servicio</button>`
+          : j.estado === 'servicio'
+            ? `<button class="boton grande amarillo" data-accion="pausar">Pausar servicio</button>
+               <button class="boton" data-accion="abrir-km" data-modo="terminar">Terminar servicio</button>`
+            : `<button class="boton grande verde" data-accion="reanudar">Reanudar servicio</button>
+               <button class="boton" data-accion="abrir-km" data-modo="terminar">Terminar servicio</button>`
+      }
+    </div>
+  </section>
+
+  <div class="grilla3" style="margin-bottom:14px">
+    <div class="tarjeta-cifra"><div class="valor">${r.cantidad}</div><div class="rotulo">carreras hoy</div></div>
+    <div class="tarjeta-cifra"><div class="valor">${pesos(r.neto)}</div><div class="rotulo">neto hoy</div></div>
+    <div class="tarjeta-cifra"><div class="valor">${pesos(r.porHora)}</div><div class="rotulo">por hora</div></div>
+  </div>
+
+  <button class="boton grande naranja" data-accion="ir" data-vista="agregar">+ Agregar carrera</button>
+
+  ${
+    j
+      ? `<section class="tarjeta" style="margin-top:14px">
+           <div class="fila"><h2>Carreras de este turno</h2><span class="suave chico">${delTurno.length}</span></div>
+           ${
+             delTurno.length === 0
+               ? '<p class="suave chico">Todavía no hay carreras en este turno.</p>'
+               : `<ul class="lista">${delTurno
+                   .slice()
+                   .sort((a, b) => (a.fechaHora < b.fechaHora ? 1 : -1))
+                   .slice(0, 6)
+                   .map(filaCarrera)
+                   .join('')}</ul>`
+           }
+         </section>`
+      : ''
+  }
+
+  ${
+    !j && ultima
+      ? `<section class="tarjeta">
+           <h2>Último turno</h2>
+           <p class="suave chico">${fechaBonita(ultima.fecha)} · ${duracion(msTrabajado(ultima))} · ${
+             ultima.kmInicio !== null && ultima.kmFin !== null ? numero(ultima.kmFin - ultima.kmInicio) + ' km' : 'sin km'
+           }</p>
+         </section>`
+      : ''
+  }`;
+}
+
+function filaCarrera(c) {
+  const cancelada = c.estado === 'cancelada';
+  return `<li>
+    <button class="item" data-accion="editar" data-id="${c.id}">
+      <span style="min-width:0">
+        <span class="fila" style="gap:6px;justify-content:flex-start">
+          <span class="numeros suave chico">${horaDe(c.fechaHora)}</span>
+          <span class="pastilla">${esc(c.origenDato === 'driver' ? 'InDrive' : c.origenDato)}</span>
+        </span>
+        <span class="ruta" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+          ${esc(c.origen || 'sin origen')} <span class="flecha">→</span> ${esc(c.destino || 'sin destino')}
+        </span>
+      </span>
+      <span class="plata ${cancelada ? 'cancelada' : ''}">${pesos(c.tarifa)}</span>
+    </button>
+  </li>`;
+}
+
+function vistaCarreras() {
+  const hoy = hoyISO();
+  const hace7 = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
+  const lista = S.carreras
+    .filter((c) => {
+      const f = fechaDe(c.fechaHora);
+      if (S.filtro === 'hoy' && f !== hoy) return false;
+      if (S.filtro === 'semana' && f < hace7) return false;
+      return true;
+    })
+    .filter((c) => {
+      const t = S.busqueda.toLowerCase().trim();
+      if (!t) return true;
+      return `${c.origen} ${c.destino} ${c.pasajero}`.toLowerCase().includes(t);
+    })
+    .sort((a, b) => (a.fechaHora < b.fechaHora ? 1 : -1));
+  const total = lista.filter((c) => c.estado !== 'cancelada').reduce((s, c) => s + c.tarifa + c.propina, 0);
+
+  return `
+  <div class="grilla3" style="margin-bottom:12px">
+    ${['hoy', 'semana', 'todas']
+      .map(
+        (f) =>
+          `<button class="boton chico ${S.filtro === f ? 'activo' : ''}" data-accion="filtro" data-filtro="${f}">${
+            f === 'hoy' ? 'Hoy' : f === 'semana' ? '7 días' : 'Todas'
+          }</button>`,
+      )
+      .join('')}
+  </div>
+  <input class="campo" id="busqueda" placeholder="Buscar por sector o pasajero" value="${esc(S.busqueda)}" />
+  <div class="fila suave chico" style="margin:12px 2px"><span>${lista.length} carreras</span><span class="numeros" style="color:var(--tinta);font-weight:700">${pesos(total)}</span></div>
+  ${
+    lista.length === 0
+      ? `<section class="tarjeta centro"><p class="suave">No hay carreras en esta vista.</p>
+           <button class="boton naranja" style="margin-top:12px" data-accion="ir" data-vista="agregar">+ Agregar carrera</button></section>`
+      : `<section class="tarjeta" style="padding:6px 16px"><ul class="lista">${lista.map(filaCarrera).join('')}</ul></section>`
+  }`;
+}
+
+function vistaAgregar() {
+  return formCarrera(null);
+}
+
+function formCarrera(c) {
+  const ahora = new Date();
+  const p = (x) => String(x).padStart(2, '0');
+  const valorLocal = `${ahora.getFullYear()}-${p(ahora.getMonth() + 1)}-${p(ahora.getDate())}T${p(ahora.getHours())}:${p(ahora.getMinutes())}`;
+  return `
+  <section class="tarjeta">
+    <div class="fila"><h2>${c ? 'Editar carrera' : 'Nueva carrera'}</h2>
+      ${c ? '<button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-edicion">Cerrar</button>' : ''}</div>
+    <div class="columna" style="margin-top:12px">
+      <div><label class="etiqueta">Hora</label><input class="campo" type="datetime-local" id="f-hora" value="${c ? c.fechaHora.slice(0, 16) : valorLocal}" /></div>
+      <div><label class="etiqueta">Desde (sector)</label><input class="campo" id="f-origen" value="${esc(c?.origen ?? '')}" placeholder="Cancha Rayada" /></div>
+      <div><label class="etiqueta">Hasta (sector)</label><input class="campo" id="f-destino" value="${esc(c?.destino ?? '')}" placeholder="Mercado Agro" /></div>
+      <div class="grilla2">
+        <div><label class="etiqueta">Tarifa</label><input class="campo numeros" type="number" inputmode="numeric" id="f-tarifa" value="${c ? Math.round(c.tarifa) : ''}" placeholder="1800" /></div>
+        <div><label class="etiqueta">Propina</label><input class="campo numeros" type="number" inputmode="numeric" id="f-propina" value="${c && c.propina ? Math.round(c.propina) : ''}" placeholder="0" /></div>
+      </div>
+      <div><label class="etiqueta">Pagó con</label>
+        <div class="grilla2">
+          <button class="boton chico ${c?.pago === 'efectivo' ? 'activo' : ''}" data-accion="pago" data-pago="efectivo">Efectivo</button>
+          <button class="boton chico ${c?.pago === 'transferencia' ? 'activo' : ''}" data-accion="pago" data-pago="transferencia">Transferencia</button>
+        </div>
+      </div>
+      <div class="grilla2">
+        <div><label class="etiqueta">Km</label><input class="campo numeros" type="number" inputmode="decimal" id="f-km" value="${c?.km ?? ''}" placeholder="opcional" /></div>
+        <div><label class="etiqueta">Minutos</label><input class="campo numeros" type="number" inputmode="numeric" id="f-min" value="${c?.minutos ?? ''}" placeholder="opcional" /></div>
+      </div>
+      <div><label class="etiqueta">Pasajero</label><input class="campo" id="f-pasajero" value="${esc(c?.pasajero ?? '')}" placeholder="Nombre o apodo (opcional)" /></div>
+      <div><label class="etiqueta">Notas</label><textarea class="campo" id="f-notas" placeholder="Lo que quieras recordar">${esc(c?.notas ?? '')}</textarea></div>
+      <button class="boton chico ${c?.estado === 'cancelada' ? 'rojo' : ''}" data-accion="cancelada" id="btn-cancelada">${
+        c?.estado === 'cancelada' ? 'Marcada como cancelada' : 'Marcar como cancelada'
+      }</button>
+      <button class="boton grande verde" data-accion="guardar-carrera" data-id="${c?.id ?? ''}">Guardar carrera</button>
+      ${c ? `<button class="boton rojo" data-accion="borrar-carrera" data-id="${c.id}">Borrar carrera</button>` : ''}
+    </div>
+  </section>`;
+}
+
+function vistaSincro() {
+  return `
+  <section class="tarjeta">
+    <h2>Sincronizar con la planilla</h2>
+    <p class="suave chico">Baja lo que dictaste y lo que yo cargué del driver. No trae nombres ni direcciones: solo fecha, hora, sector, tarifa y comisión.</p>
+    <p class="suave chico" style="margin-top:10px">Última sincronización: <span style="color:var(--tinta)">${
+      S.ajustes.ultimaSync ? new Date(S.ajustes.ultimaSync).toLocaleString('es-CL') : 'nunca'
+    }</span></p>
+    <button class="boton grande verde" style="margin-top:14px" id="btn-sincro">Sincronizar ahora</button>
+  </section>
+  <div id="resultado-sincro"></div>`;
+}
+
+function vistaAjustes() {
+  return `
+  <section class="tarjeta">
+    <h2>Ajustes</h2>
+    <div class="columna" style="margin-top:12px">
+      <div><label class="etiqueta">Tu nombre</label><input class="campo" id="a-nombre" value="${esc(S.ajustes.nombre)}" /></div>
+      <div><label class="etiqueta">Comisión de InDrive (%)</label><input class="campo numeros" type="number" inputmode="decimal" step="0.1" id="a-comision" value="${S.ajustes.comisionPct}" /></div>
+      <button class="boton chico ${S.ajustes.montosNetos ? 'activo' : ''}" data-accion="toggle-netos">Mis montos vienen netos: <strong>${S.ajustes.montosNetos ? 'Sí' : 'No'}</strong></button>
+      <p class="suave mini">Si está en “Sí”, la app no vuelve a descontar la comisión, porque InDrive ya te paga el neto.</p>
+      <button class="boton verde" data-accion="guardar-ajustes">Guardar ajustes</button>
+    </div>
+  </section>
+  <section class="tarjeta">
+    <h3>La planilla</h3>
+    <p class="suave mini" style="word-break:break-all">${esc(FEED_URL)}</p>
+  </section>
+  <section class="tarjeta">
+    <h3 style="color:#fca5a5">Zona peligrosa</h3>
+    <p class="suave chico">Borra todas las carreras y turnos guardados en este teléfono. No se puede deshacer.</p>
+    ${
+      S.confirmarBorrado
+        ? `<div class="columna" style="margin-top:12px">
+             <button class="boton rojo-fuerte" data-accion="borrar-todo">Sí, borrar todo</button>
+             <button class="boton" data-accion="cancelar-borrado">Mejor no</button>
+           </div>`
+        : `<button class="boton rojo" style="margin-top:12px" data-accion="pedir-borrado">Borrar todos los datos</button>`
+    }
+  </section>
+  <p class="suave mini centro">Mis Carreras · Etapa 1</p>`;
+}
+
+/* ---------- pintado ---------- */
+function render() {
+  $('#fecha-hoy').textContent = fechaBonita(hoyISO());
+  const v = S.vista;
+  $('#vista').innerHTML =
+    v === 'inicio' ? vistaInicio() : v === 'carreras' ? vistaCarreras() : v === 'agregar' ? vistaAgregar() : v === 'sincro' ? vistaSincro() : vistaAjustes();
+  document.querySelectorAll('.barra button').forEach((b) => b.classList.toggle('activo', b.dataset.vista === v));
+  conectar();
+  pintarCapa();
+}
+
+function pintarCapa() {
+  const capa = $('#capa');
+  if (S.modalKm) {
+    const j = activa();
+    const modo = S.modalKm;
+    capa.className = 'capa';
+    capa.innerHTML = `<div class="hoja">
+      <h2>${modo === 'iniciar' ? 'Kilometraje al iniciar' : 'Kilometraje al terminar'}</h2>
+      <p class="suave chico">${modo === 'terminar' && j?.kmInicio !== null ? `El turno empezó en ${numero(j.kmInicio)} km.` : 'Escribe el número del tablero o sácale una foto.'}</p>
+      <input class="campo numeros" type="number" inputmode="numeric" id="km-valor" placeholder="${modo === 'terminar' && j?.kmInicio !== null ? j.kmInicio : 'Ej: 128450'}" style="margin-top:12px;font-size:22px" />
+      <div class="grilla2" style="margin-top:10px">
+        <label class="boton chico" style="cursor:pointer">Tomar foto<input type="file" accept="image/*" capture="environment" id="km-foto" class="oculto" /></label>
+        <button class="boton chico" data-accion="cerrar-km">Cancelar</button>
+      </div>
+      <div id="km-foto-vista"></div>
+      <div id="km-error"></div>
+      <button class="boton grande verde" style="margin-top:14px" data-accion="confirmar-km">${modo === 'iniciar' ? 'Empezar el turno' : 'Cerrar el turno'}</button>
+    </div>`;
+    const input = $('#km-valor');
+    input.focus();
+    $('#km-foto').onchange = async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const idFoto = await comprimirYGuardar(f);
+      S.fotoKm = idFoto;
+      $('#km-foto-vista').innerHTML = `<p class="suave chico" style="margin-top:10px">Foto guardada como respaldo</p>`;
+    };
+  } else if (S.resumen) {
+    const { jornada, carreras } = S.resumen;
+    const r = resumenDe(carreras, jornada);
+    capa.className = 'capa completa';
+    capa.innerHTML = `<div class="hoja">
+      <h2>Turno cerrado</h2>
+      <p class="suave chico">${fechaLarga(jornada.fecha)}</p>
+      <div class="tarjeta" style="margin-top:14px">
+        <div class="suave chico">Ganancia neta</div>
+        <div class="cifra-grande">${pesos(r.neto)}</div>
+        <div class="suave chico">${pesos(r.porHora)} por hora · ${r.km > 0 ? numero(r.km) + ' km' : 'sin km'}</div>
+      </div>
+      <div class="grilla2">
+        <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${duracion(msTrabajado(jornada))}</div></div>
+        <div class="tarjeta-cifra"><div class="rotulo">Pausas</div><div class="valor">${duracion(msPausado(jornada))}</div></div>
+        <div class="tarjeta-cifra"><div class="rotulo">Carreras</div><div class="valor">${r.cantidad}</div></div>
+        <div class="tarjeta-cifra"><div class="rotulo">Canceladas</div><div class="valor">${r.canceladas}</div></div>
+        <div class="tarjeta-cifra"><div class="rotulo">Bruto</div><div class="valor">${pesos(r.bruto)}</div></div>
+        <div class="tarjeta-cifra"><div class="rotulo">Comisión</div><div class="valor">${pesos(r.comision)}</div></div>
+        <div class="tarjeta-cifra"><div class="rotulo">Gastos</div><div class="valor">${pesos(r.gastos)}</div></div>
+        <div class="tarjeta-cifra"><div class="rotulo">Km</div><div class="valor">${r.km > 0 ? numero(r.km) : '—'}</div></div>
+      </div>
+      <p class="suave mini" style="margin-top:12px">Tus montos vienen netos de la app, así que la comisión se muestra como dato y no se descuenta otra vez.</p>
+      <button class="boton grande verde" style="margin-top:16px" data-accion="cerrar-resumen">Listo</button>
+    </div>`;
+  } else if (S.editando) {
+    const c = S.carreras.find((x) => x.id === S.editando);
+    capa.className = 'capa completa';
+    capa.innerHTML = `<div class="hoja">${formCarrera(c)}</div>`;
+  } else {
+    capa.className = 'capa oculto';
+    capa.innerHTML = '';
+  }
+  conectar();
+}
+
+async function comprimirYGuardar(archivo) {
+  let blob = archivo;
+  try {
+    const bmp = await createImageBitmap(archivo);
+    const escala = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bmp.width * escala);
+    canvas.height = Math.round(bmp.height * escala);
+    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    blob = (await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.72))) || archivo;
+  } catch {}
+  const idFoto = nuevoId();
+  await DB.guardar('fotos', { id: idFoto, blob, creadaEn: new Date().toISOString() });
+  return idFoto;
+}
+
+/* ---------- eventos ---------- */
+function conectar() {
+  document.querySelectorAll('.barra button').forEach((b) => {
+    b.onclick = () => {
+      S.vista = b.dataset.vista;
+      S.editando = null;
+      render();
+    };
+  });
+  const buscar = $('#busqueda');
+  if (buscar) buscar.oninput = (e) => { S.busqueda = e.target.value; render(); $('#busqueda').focus(); };
+
+  const btnSincro = $('#btn-sincro');
+  if (btnSincro) btnSincro.onclick = sincronizar;
+
+  document.querySelectorAll('[data-accion]').forEach((b) => {
+    b.onclick = () => accion(b.dataset.accion, b.dataset);
+  });
+}
+
+async function accion(nombre, datos) {
+  switch (nombre) {
+    case 'ir':
+      S.vista = datos.vista;
+      render();
+      break;
+    case 'filtro':
+      S.filtro = datos.filtro;
+      render();
+      break;
+    case 'abrir-km':
+      S.modalKm = datos.modo;
+      S.fotoKm = null;
+      pintarCapa();
+      break;
+    case 'cerrar-km':
+      S.modalKm = null;
+      pintarCapa();
+      break;
+    case 'confirmar-km': {
+      const valor = aNumero($('#km-valor').value);
+      const j = activa();
+      if (S.modalKm === 'terminar' && j && j.kmInicio !== null && valor !== null && valor < j.kmInicio) {
+        $('#km-error').innerHTML = `<p class="error" style="margin-top:10px">El km de término (${numero(valor)}) es menor que el de inicio (${numero(j.kmInicio)}). Revisa el número.</p>`;
+        return;
+      }
+      if (S.modalKm === 'iniciar') await iniciarServicio(valor, S.fotoKm ?? null);
+      else await terminarServicio(valor, S.fotoKm ?? null);
+      break;
+    }
+    case 'pausar': {
+      const j = activa();
+      if (!j) return;
+      await guardarJornada({ ...j, estado: 'pausa', pausas: [...j.pausas, { inicio: new Date().toISOString(), fin: null }] });
+      avisar('En pausa. El reloj del trabajo se detuvo.');
+      render();
+      break;
+    }
+    case 'reanudar': {
+      const j = activa();
+      if (!j) return;
+      const pausas = j.pausas.map((p, i) => (i === j.pausas.length - 1 && !p.fin ? { ...p, fin: new Date().toISOString() } : p));
+      await guardarJornada({ ...j, estado: 'servicio', pausas });
+      avisar('De vuelta al servicio.');
+      render();
+      break;
+    }
+    case 'editar':
+      S.editando = datos.id;
+      pintarCapa();
+      break;
+    case 'cerrar-edicion':
+      S.editando = null;
+      render();
+      break;
+    case 'pago': {
+      const botones = document.querySelectorAll('[data-accion="pago"]');
+      botones.forEach((b) => b.classList.remove('activo'));
+      document.querySelector(`[data-accion="pago"][data-pago="${datos.pago}"]`).classList.add('activo');
+      break;
+    }
+    case 'cancelada': {
+      const b = $('#btn-cancelada');
+      const activo = b.classList.toggle('rojo');
+      b.textContent = activo ? 'Marcada como cancelada' : 'Marcar como cancelada';
+      break;
+    }
+    case 'guardar-carrera': {
+      const c = guardarDesdeFormulario(datos.id ? S.carreras.find((x) => x.id === datos.id) : null);
+      if (!c) return;
+      await guardarCarrera(c);
+      S.editando = null;
+      avisar('Carrera guardada');
+      S.vista = 'carreras';
+      render();
+      break;
+    }
+    case 'borrar-carrera': {
+      const c = S.carreras.find((x) => x.id === datos.id);
+      if (!c) return;
+      await DB.borrar('carreras', c.id);
+      S.carreras = S.carreras.filter((x) => x.id !== c.id);
+      S.editando = null;
+      render();
+      avisar('Carrera borrada', async () => {
+        await DB.guardar('carreras', c);
+        S.carreras = [...S.carreras, c];
+        render();
+      });
+      break;
+    }
+    case 'cerrar-resumen':
+      S.resumen = null;
+      S.vista = 'inicio';
+      render();
+      break;
+    case 'toggle-netos':
+      S.ajustes = { ...S.ajustes, montosNetos: !S.ajustes.montosNetos };
+      render();
+      break;
+    case 'guardar-ajustes': {
+      const nombre = $('#a-nombre').value.trim() || 'Denni';
+      const comisionPct = aNumero($('#a-comision').value) ?? 12.6;
+      S.ajustes = { ...S.ajustes, nombre, comisionPct };
+      await DB.guardarAjustes(S.ajustes);
+      avisar('Ajustes guardados');
+      render();
+      break;
+    }
+    case 'pedir-borrado':
+      S.confirmarBorrado = true;
+      render();
+      break;
+    case 'cancelar-borrado':
+      S.confirmarBorrado = false;
+      render();
+      break;
+    case 'borrar-todo':
+      await DB.limpiarTodo();
+      S = { ...ESTADO_INICIAL, vista: 'inicio' };
+      avisar('Todo borrado. La app quedó como nueva.');
+      render();
+      break;
+  }
+}
+
+function guardarDesdeFormulario(base) {
+  const hora = $('#f-hora').value;
+  const origen = $('#f-origen').value.trim();
+  const destino = $('#f-destino').value.trim();
+  const cancelada = $('#btn-cancelada').classList.contains('rojo');
+  const tarifa = aNumero($('#f-tarifa').value);
+  if (!origen && !destino) { avisar('Falta el sector de origen o de destino.'); return null; }
+  if (!cancelada && tarifa === null) { avisar('Falta la tarifa de la carrera.'); return null; }
+  const pagoActivo = document.querySelector('[data-accion="pago"].activo');
+  const j = activa();
+  return {
+    id: base?.id ?? nuevoId(),
+    jornadaId: base?.jornadaId ?? j?.id ?? null,
+    fechaHora: hora.length === 16 ? hora + ':00' : new Date().toISOString(),
+    origen,
+    destino,
+    pasajero: $('#f-pasajero').value.trim(),
+    tarifa: cancelada ? 0 : tarifa ?? 0,
+    pago: pagoActivo ? pagoActivo.dataset.pago : null,
+    propina: cancelada ? 0 : aNumero($('#f-propina').value) ?? 0,
+    km: aNumero($('#f-km').value),
+    minutos: aNumero($('#f-min').value),
+    horaInicio: null,
+    horaFin: null,
+    estado: cancelada ? 'cancelada' : 'terminada',
+    canceladaPor: null,
+    comision: base?.comision ?? null,
+    origenDato: base?.origenDato ?? 'a mano',
+    idPlanilla: base?.idPlanilla ?? null,
+    estrellas: base?.estrellas ?? null,
+    notas: $('#f-notas').value.trim(),
+    fotos: base?.fotos ?? [],
+    creadaEn: base?.creadaEn ?? new Date().toISOString(),
+    editadaEn: base ? new Date().toISOString() : null,
+  };
+}
+
+async function iniciarServicio(km, foto) {
+  const j = {
+    id: nuevoId(),
+    fecha: hoyISO(),
+    inicio: new Date().toISOString(),
+    fin: null,
+    pausas: [],
+    estado: 'servicio',
+    kmInicio: km,
+    kmFin: null,
+    fotoInicio: foto,
+    fotoFin: null,
+    notas: '',
+  };
+  await guardarJornada(j);
+  S.modalKm = null;
+  avisar('Servicio iniciado. ¡Buen turno!');
+  render();
+}
+
+async function terminarServicio(kmFin, foto) {
+  const j = activa();
+  if (!j) return;
+  const pausas = j.pausas.map((p) => (p.fin ? p : { ...p, fin: new Date().toISOString() }));
+  const cerrada = { ...j, estado: 'cerrada', fin: new Date().toISOString(), kmFin, fotoFin: foto, pausas };
+  await guardarJornada(cerrada);
+  S.modalKm = null;
+  S.resumen = { jornada: cerrada, carreras: S.carreras.filter((c) => c.jornadaId === cerrada.id) };
+  render();
+}
+
+/* ---------- sincronizar ---------- */
+function parseCSV(texto) {
+  const filas = [];
+  let fila = [], campo = '', comillas = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    if (comillas) {
+      if (c === '"') {
+        if (texto[i + 1] === '"') { campo += '"'; i++; } else comillas = false;
+      } else campo += c;
+    } else if (c === '"') comillas = true;
+    else if (c === ',') { fila.push(campo); campo = ''; }
+    else if (c === '\n') { fila.push(campo); filas.push(fila); fila = []; campo = ''; }
+    else if (c !== '\r') campo += c;
+  }
+  if (campo || fila.length) { fila.push(campo); filas.push(fila); }
+  return filas.filter((f) => f.some((x) => String(x).trim() !== ''));
+}
+
+async function sincronizar() {
+  const caja = $('#resultado-sincro');
+  const boton = $('#btn-sincro');
+  boton.disabled = true;
+  boton.textContent = 'Bajando la planilla…';
+  caja.innerHTML = '';
+  try {
+    const res = await fetch(FEED_URL + '&_=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('La planilla respondió ' + res.status);
+    const filas = parseCSV(await res.text());
+    if (filas.length < 2) throw new Error('La planilla vino vacía.');
+    const cab = filas[0].map((c) => c.trim().toLowerCase());
+    const pos = (n, d) => (cab.indexOf(n) >= 0 ? cab.indexOf(n) : d);
+    const ix = { id: pos('id', 0), fecha: pos('fecha', 1), hora: pos('hora', 2), so: pos('sector_origen', 3), sd: pos('sector_destino', 4), tarifa: pos('tarifa', 5), comision: pos('comision', 6), pagado: pos('pagado', 7), estado: pos('estado', 8), estrellas: pos('estrellas', 9), fuente: pos('fuente', 10) };
+
+    const porPlanilla = new Map(S.carreras.filter((c) => c.idPlanilla).map((c) => [c.idPlanilla, c]));
+    let nuevas = 0, actualizadas = 0, iguales = 0, conflictos = 0;
+
+    for (const f of filas.slice(1)) {
+      const idP = (f[ix.id] || '').trim();
+      const fecha = (f[ix.fecha] || '').trim();
+      if (!idP || !fecha) continue;
+      const hora = /^\d{1,2}:\d{2}$/.test((f[ix.hora] || '').trim()) ? f[ix.hora].trim().padStart(5, '0') : '00:00';
+      const cancelada = (f[ix.estado] || '').trim().toLowerCase() === 'cancelada';
+      const datos = {
+        fechaHora: `${fecha}T${hora}:00`,
+        origen: (f[ix.so] || '').trim(),
+        destino: (f[ix.sd] || '').trim(),
+        tarifa: cancelada ? 0 : aNumero(f[ix.tarifa]) ?? 0,
+        comision: aNumero(f[ix.comision]),
+        estado: cancelada ? 'cancelada' : 'terminada',
+        estrellas: aNumero(f[ix.estrellas]),
+      };
+      const existente = porPlanilla.get(idP);
+      if (!existente) {
+        await guardarCarrera({
+          id: nuevoId(), jornadaId: null, ...datos, pasajero: '', pago: null, propina: 0, km: null, minutos: null,
+          horaInicio: null, horaFin: null, canceladaPor: null,
+          origenDato: (f[ix.fuente] || '').trim().toLowerCase() === 'driver' ? 'driver' : 'dictado',
+          idPlanilla: idP, notas: '', fotos: [], creadaEn: new Date().toISOString(), editadaEn: null,
+        });
+        nuevas++;
+      } else if (existente.editadaEn) {
+        conflictos++;
+      } else {
+        const cambios = Object.entries(datos).some(([k, v]) => existente[k] !== v);
+        if (cambios) { await guardarCarrera({ ...existente, ...datos }); actualizadas++; }
+        else iguales++;
+      }
+    }
+
+    S.ajustes = { ...S.ajustes, ultimaSync: new Date().toISOString() };
+    await DB.guardarAjustes(S.ajustes);
+    caja.innerHTML = `<section class="tarjeta">
+      <h3 class="exito">Listo</h3>
+      <p class="suave chico"><strong style="color:var(--tinta)">${nuevas}</strong> carreras nuevas · <strong style="color:var(--tinta)">${actualizadas}</strong> actualizadas · <strong style="color:var(--tinta)">${iguales}</strong> ya estaban al día</p>
+      ${conflictos ? `<p class="suave chico" style="color:var(--amarillo)">${conflictos} con cambios tuyos en el teléfono: esas no se tocan.</p>` : ''}
+      <p class="suave mini" style="margin-top:8px">En total la planilla trae ${filas.length - 1} carreras.</p>
+    </section>`;
+    render();
+  } catch (e) {
+    caja.innerHTML = `<section class="tarjeta"><h3 style="color:#fca5a5">No se pudo sincronizar</h3>
+      <p class="suave chico">${esc(e.message || 'Error de red')}</p>
+      <p class="suave mini">Revisa que tengas internet. La app sigue funcionando con lo que ya tiene.</p></section>`;
+  } finally {
+    const b = $('#btn-sincro');
+    if (b) { b.disabled = false; b.textContent = 'Sincronizar ahora'; }
+  }
+}
+
+/* ---------- arranque ---------- */
+async function iniciar() {
+  render();
+  const [ajustes, jornadas, carreras] = await Promise.all([DB.leerAjustes(), DB.todos('jornadas'), DB.todos('carreras')]);
+  S.ajustes = { ...S.ajustes, ...(ajustes || {}) };
+  S.jornadas = jornadas;
+  S.carreras = carreras;
+  render();
+  clearInterval(relojTimer);
+  relojTimer = setInterval(() => {
+    const j = activa();
+    const reloj = $('#reloj');
+    if (j && reloj) reloj.textContent = cronometro(msTrabajado(j));
+  }, 1000);
+}
+
+iniciar();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+
+</script>
+  </body>
+</html>
