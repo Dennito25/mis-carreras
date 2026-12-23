@@ -946,22 +946,33 @@ function gananciaReal(filtro) {
     if (!porDia.has(fecha)) porDia.set(fecha, []);
     porDia.get(fecha).push(c);
   }
+  let kmCarreras = 0;
   let kmTablero = 0;
   let kmEstimado = 0;
+  const kmDePlanilla = (c) => c.kmFuente === 'real' || c.kmFuente === 'estimado' || c.kmFuente === 'planilla';
+  const tieneKm = (c) => Number(c.km) > 0 || kmDePlanilla(c);
   for (const [fecha, lista] of porDia) {
+    const conKm = lista.filter(tieneKm);
+    if (conKm.length > 0) {
+      // Hay km anotado en las carreras (de la planilla o escrito a mano): manda eso.
+      for (const c of lista) {
+        if (tieneKm(c)) kmCarreras += Number(c.km) || 0;
+        else kmEstimado += kmDesdeTarifa((Number(c.tarifa) || 0) + (Number(c.propina) || 0));
+      }
+      continue;
+    }
     const dia = diaEnPlanilla(fecha);
     const kmDia = dia ? Number(dia.km) || 0 : 0;
     if (kmDia > 0) {
+      // Ese dia no tiene km por carrera, pero si el tablero del turno.
       kmTablero += kmDia;
       continue;
     }
     for (const c of lista) {
-      const k = Number(c.km);
-      if (k > 0) kmTablero += k;
-      else kmEstimado += kmDesdeTarifa((Number(c.tarifa) || 0) + (Number(c.propina) || 0));
+      kmEstimado += kmDesdeTarifa((Number(c.tarifa) || 0) + (Number(c.propina) || 0));
     }
   }
-  const km = kmTablero + kmEstimado;
+  const km = kmCarreras + kmTablero + kmEstimado;
   const rend = aNumero(S.ajustes.rendimiento);
   const precio = aNumero(S.ajustes.precioLitro);
   const costoKm = rend > 0 && precio > 0 ? precio / rend : null;
@@ -971,6 +982,7 @@ function gananciaReal(filtro) {
     neto,
     horas,
     km,
+    kmCarreras,
     kmTablero,
     kmEstimado,
     costoKm,
@@ -1019,13 +1031,15 @@ function hojaGanancia() {
     </div>
     ${faltaCombustible ? '' : bloqueCombustible}
     <p class="suave mini" style="margin-top:12px">${
-      g.kmEstimado > 0 && g.kmTablero > 0
-        ? `Los km son ${numero(g.kmTablero)} del tablero y ${numero(g.kmEstimado)} estimados con tu tabla de valores.`
-        : g.kmEstimado > 0
-          ? `Los km (${numero(g.kmEstimado)}) son estimados con tu tabla de valores, porque esas jornadas no tienen tablero anotado.`
-          : g.kmTablero > 0
-            ? `Los km salen del tablero anotado.`
-            : 'No hay km anotados ni carreras para estimarlos en este período.'
+      g.km > 0
+        ? `Los km salen de ${[
+            g.kmCarreras > 0 ? `${numero(g.kmCarreras)} anotados en las carreras` : '',
+            g.kmTablero > 0 ? `${numero(g.kmTablero)} del tablero del turno` : '',
+            g.kmEstimado > 0 ? `${numero(g.kmEstimado)} estimados con tu tabla` : '',
+          ]
+            .filter(Boolean)
+            .join(' + ')}.`
+        : 'No hay km anotados ni carreras para estimarlos en este período.'
     } La comisión de InDrive no se descuenta otra vez, porque tus montos ya vienen netos.</p>
     <button class="boton" style="margin-top:14px" data-accion="cerrar-ganancia">Volver</button>
   </div>`;
@@ -1267,7 +1281,8 @@ function formCarrera(c) {
         </div>
       </div>
       <div class="grilla2">
-        <div><label class="etiqueta">Km</label><input class="campo numeros" type="number" inputmode="decimal" id="f-km" value="${c?.km ?? ''}" placeholder="opcional" /></div>
+        <div><label class="etiqueta">Km</label><input class="campo numeros" type="number" inputmode="decimal" id="f-km" value="${c?.km ?? ''}" placeholder="opcional" />
+          ${c?.km && c?.kmFuente === 'estimado' ? '<p class="suave mini" style="margin:4px 0 0">Estimado con tu tabla</p>' : c?.km ? '<p class="suave mini" style="margin:4px 0 0">De la planilla</p>' : ''}</div>
         <div><label class="etiqueta">Minutos</label><input class="campo numeros" type="number" inputmode="numeric" id="f-min" value="${c?.minutos ?? ''}" placeholder="opcional" /></div>
       </div>
       <div><label class="etiqueta">Notas</label><textarea class="campo" id="f-notas" placeholder="Lo que quieras recordar">${esc(c?.notas ?? '')}</textarea></div>
@@ -1846,7 +1861,7 @@ async function sincronizar() {
     if (!filas || filas.length < 2) throw new Error('La planilla vino vacía.');
     const cab = filas[0].map((c) => c.trim().toLowerCase());
     const pos = (n, d) => (cab.indexOf(n) >= 0 ? cab.indexOf(n) : d);
-    const ix = { id: pos('id', 0), fecha: pos('fecha', 1), hora: pos('hora', 2), so: pos('sector_origen', 3), sd: pos('sector_destino', 4), tarifa: pos('tarifa', 5), comision: pos('comision', 6), pagado: pos('pagado', 7), estado: pos('estado', 8), estrellas: pos('estrellas', 9), fuente: pos('fuente', 10), pasajero: cab.indexOf('pasajero'), comentario: cab.indexOf('comentario') };
+    const ix = { id: pos('id', 0), fecha: pos('fecha', 1), hora: pos('hora', 2), so: pos('sector_origen', 3), sd: pos('sector_destino', 4), tarifa: pos('tarifa', 5), comision: pos('comision', 6), pagado: pos('pagado', 7), estado: pos('estado', 8), estrellas: pos('estrellas', 9), fuente: pos('fuente', 10), pasajero: cab.indexOf('pasajero'), comentario: cab.indexOf('comentario'), km: cab.indexOf('km'), kmOrigen: cab.indexOf('km_origen') };
     const leer = (f, i) => (i >= 0 ? String(f[i] ?? '').trim() : '');
 
     const porPlanilla = new Map(S.carreras.filter((c) => c.idPlanilla).map((c) => [c.idPlanilla, c]));
@@ -1873,10 +1888,18 @@ async function sincronizar() {
       if (nombreP) datos.pasajero = nombreP;
       if (Number.isFinite(estP) && estP >= 1 && estP <= 5) datos.estrellas = Math.round(estP);
       if (comentarioP) datos.notas = comentarioP;
+      // Km de la planilla: manda sobre lo que tenga el telefono.
+      const kmP = aNumero(leer(f, ix.km));
+      const origenKm = leer(f, ix.kmOrigen).toLowerCase();
+      // Si la planilla trae el km (aunque sea 0) manda sobre lo que tenga el telefono.
+      if (kmP !== null && (kmP > 0 || origenKm === 'real' || origenKm === 'estimado')) {
+        datos.km = kmP;
+        datos.kmFuente = origenKm || 'planilla';
+      }
       const existente = porPlanilla.get(idP);
       if (!existente) {
         await guardarCarrera({
-          id: nuevoId(), jornadaId: null, ...datos, pasajero: nombreP, pago: null, propina: 0, km: null, minutos: null,
+          id: nuevoId(), jornadaId: null, ...datos, pasajero: nombreP, pago: null, propina: 0, km: datos.km ?? null, kmFuente: datos.kmFuente ?? null, minutos: null,
           estrellas: datos.estrellas ?? (nombreP ? 5 : null),
           horaInicio: null, horaFin: null, canceladaPor: null,
           origenDato: (f[ix.fuente] || '').trim().toLowerCase() === 'driver' ? 'driver' : 'dictado',
