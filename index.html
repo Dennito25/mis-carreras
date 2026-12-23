@@ -157,6 +157,8 @@ textarea.campo { min-height: 70px; resize: vertical; }
 .lista li.cancelada-fila { position: relative; }
 .lista li.cancelada-fila::before { content: ''; position: absolute; left: -9px; top: 5px; bottom: 5px; width: 3px; border-radius: 3px; background: #e98aa1; }
 .etiqueta-cancelada { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.01em; color: #b3365a; background: #fde8ee; border-radius: 999px; padding: 2px 7px; }
+.fecha-corta { font-size: 12px; white-space: nowrap; }
+.fecha-corta::before { content: '·'; margin-right: 5px; opacity: 0.65; }
 .pastilla { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #6b4bd6; background: #f0ecff; border-radius: 999px; padding: 2px 8px; }
 
 .barra {
@@ -472,6 +474,11 @@ function fechaLarga(iso) {
   const d = new Date(String(iso).length === 10 ? iso + 'T12:00:00' : iso);
   return d.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
 }
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+function fechaCorta(iso) {
+  const d = new Date(String(iso).length === 10 ? iso + 'T12:00:00' : iso);
+  return `${d.getDate()} ${MESES_CORTOS[d.getMonth()]}`;
+}
 function capitalizar(t) {
   const s = String(t || '');
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -775,7 +782,7 @@ function filaEstrellas(n) {
   return `<span class="estrellas" aria-label="${n} de 5 estrellas">${html}</span>`;
 }
 
-function filaCarrera(c) {
+function filaCarrera(c, conFecha) {
   const cancelada = c.estado === 'cancelada';
   const nombre = (c.pasajero || '').trim();
   const est = estrellasDe(c);
@@ -786,6 +793,7 @@ function filaCarrera(c) {
         ${nombre ? `<span class="pasajero">${esc(nombre)}</span>` : ''}
         <span class="fila" style="gap:6px;justify-content:flex-start;flex-wrap:wrap">
           <span class="numeros suave chico">${horaDe(c.fechaHora)}</span>
+          ${conFecha ? `<span class="numeros suave chico fecha-corta">${fechaCorta(c.fechaHora)}</span>` : ''}
           ${cancelada ? '<span class="etiqueta-cancelada">Cancelada</span>' : ''}
           <span class="pastilla">${esc(c.origenDato === 'driver' ? 'InDrive' : c.origenDato)}</span>
           ${est ? filaEstrellas(est) : ''}
@@ -1314,7 +1322,7 @@ function vistaCarreras() {
     lista.length === 0
       ? `<section class="tarjeta centro"><p class="suave">No hay carreras en esta vista.</p>
            <button class="boton naranja" style="margin-top:12px" data-accion="ir" data-vista="agregar">+ Agregar carrera</button></section>`
-      : `<section class="tarjeta" style="padding:6px 16px"><ul class="lista">${lista.map(filaCarrera).join('')}</ul></section>`
+      : `<section class="tarjeta" style="padding:6px 16px"><ul class="lista">${lista.map((c) => filaCarrera(c, S.filtro !== 'hoy')).join('')}</ul></section>`
   }`;
 }
 
