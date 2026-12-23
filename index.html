@@ -9,8 +9,7 @@
     <link rel="apple-touch-icon" href="icono-192.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>Mis Carreras</title>
-    <style>
-:root {
+    <style>\n:root {
   --tinta: #10203a;
   --tinta2: #5a6b85;
   --linea: #e3ebf6;
@@ -166,8 +165,7 @@ textarea.campo { min-height: 70px; resize: vertical; }
 .error { color: var(--rojo); font-size: 14px; font-weight: 600; }
 .exito { color: var(--turquesa); }
 hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
-
-</style>
+\n</style>
   </head>
   <body>
     <header class="cabecera">
@@ -188,8 +186,7 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
     <div id="capa" class="capa oculto"></div>
     <div id="aviso" class="aviso oculto"></div>
 
-    <script>
-/* Mis Carreras · Etapa 1 — app sin build, funciona offline */
+    <script>\n/* Mis Carreras · Etapa 1 — app sin build, funciona offline */
 
 /* El servidor de sincronización (Apps Script) NO entrega nada sin la clave.
    La clave NO vive en el código: llega en el link #setup=<clave> y queda
@@ -1020,6 +1017,20 @@ async function sincronizar() {
 }
 
 /* ---------- arranque ---------- */
+async function aplicarSetup() {
+  const conectar = (location.hash || '').match(/setup=([^&]+)/);
+  if (!conectar) return;
+  const clave = decodeURIComponent(conectar[1]).trim();
+  if (!clave) return;
+  S.ajustes = { ...S.ajustes, clave, syncUrl: '' };
+  await DB.guardarAjustes(S.ajustes);
+  history.replaceState(null, '', location.pathname + location.search);
+  render();
+  avisar('Sincronización configurada ✓', null, 'Deshacer', 6000);
+}
+
+window.addEventListener('hashchange', () => { aplicarSetup(); });
+
 async function iniciar() {
   render();
   const [ajustes, jornadas, carreras] = await Promise.all([DB.leerAjustes(), DB.todos('jornadas'), DB.todos('carreras')]);
@@ -1027,18 +1038,7 @@ async function iniciar() {
   S.jornadas = jornadas;
   S.carreras = carreras;
 
-  const conectar = (location.hash || '').match(/setup=([^&]+)/);
-  if (conectar) {
-    const clave = decodeURIComponent(conectar[1]).trim();
-    if (clave) {
-      S.ajustes = { ...S.ajustes, clave, syncUrl: '' };
-      await DB.guardarAjustes(S.ajustes);
-      history.replaceState(null, '', location.pathname + location.search);
-      render();
-      avisar('Sincronización configurada ✓', null, 'Deshacer', 6000);
-    }
-  }
-
+  await aplicarSetup();
   render();
   clearInterval(relojTimer);
   relojTimer = setInterval(() => {
@@ -1053,7 +1053,6 @@ iniciar();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
-
-</script>
+\n</script>
   </body>
 </html>
