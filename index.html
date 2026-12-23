@@ -414,6 +414,7 @@ const ESTADO_INICIAL = {
   filtroG: 'todas',
   sinConexion: false,
   respaldoCuando: null,
+  pendientes: false,
 };
 
 let S = { ...ESTADO_INICIAL };
@@ -708,7 +709,8 @@ function vistaInicio() {
     <div class="tarjeta-cifra"><div class="valor">${r.porHora === null ? '—' : pesos(r.porHora)}</div><div class="rotulo">por hora</div></div>
   </div>
 
-  <button class="boton" style="margin-bottom:12px" data-accion="abrir-ganancia">💰 Ganancia real, con la bencina descontada</button>
+  <button class="boton" style="margin-bottom:10px" data-accion="abrir-ganancia">💰 Ganancia real, con la bencina descontada</button>
+  <button class="boton" style="margin-bottom:12px" data-accion="abrir-pendientes">📋 Qué falta completar${pendientes().total ? ` (${pendientes().total})` : ''}</button>
 
   <button class="boton grande naranja" data-accion="ir" data-vista="agregar">+ Agregar carrera</button>
 
@@ -1420,7 +1422,7 @@ function render() {
     if (S.sinConexion) {
       avisoRespaldo.className = 'aviso-respaldo';
       avisoRespaldo.textContent = cuando
-        ? `Mostrando los datos del ${cuando}. No hay conexión.`
+        ? `Mostrando los datos del ${cuando} · sin conexión`
         : 'No hay conexión y todavía no hay respaldo guardado.';
     } else {
       avisoRespaldo.className = 'aviso-respaldo oculto';
@@ -1526,6 +1528,9 @@ function pintarCapa() {
     const c = S.carreras.find((x) => x.id === S.editando);
     capa.className = 'capa completa';
     capa.innerHTML = `<div class="hoja">${formCarrera(c)}</div>`;
+  } else if (S.pendientes) {
+    capa.className = 'capa completa';
+    capa.innerHTML = hojaPendientes();
   } else if (S.ganancia) {
     capa.className = 'capa completa';
     capa.innerHTML = hojaGanancia();
@@ -1633,6 +1638,26 @@ async function accion(nombre, datos) {
       S.sectores = false;
       pintarCapa();
       break;
+    case 'abrir-pendientes':
+      S.pendientes = true;
+      pintarCapa();
+      break;
+    case 'cerrar-pendientes':
+      S.pendientes = false;
+      pintarCapa();
+      break;
+    case 'completar-carrera':
+      S.pendientes = false;
+      S.editando = datos.id;
+      pintarCapa();
+      break;
+    case 'reintentar-envios': {
+      const r = await reintentarEnvios();
+      avisar(r.ok ? `${r.ok} de ${r.total} enviadas a la planilla` : 'No se pudo mandar ninguna. Revisa la conexión.');
+      pintarCapa();
+      render();
+      break;
+    }
     case 'abrir-ganancia':
       S.ganancia = true;
       pintarCapa();
@@ -1758,13 +1783,24 @@ async function accion(nombre, datos) {
       break;
     }
     case 'guardar-carrera': {
-      const c = guardarDesdeFormulario(datos.id ? S.carreras.find((x) => x.id === datos.id) : null);
+      const previa = datos.id ? S.carreras.find((x) => x.id === datos.id) : null;
+      const c = guardarDesdeFormulario(previa);
       if (!c) return;
       await guardarCarrera(c);
       S.editando = null;
       const veniaDeDia = S.fechaNueva || S.diaDetalle;
       S.fechaNueva = null;
-      avisar('Carrera guardada');
+      let aviso = 'Carrera guardada';
+      if (urlSync() && c.estado !== 'cancelada') {
+        const cambioValor = !previa || Number(previa.tarifa) !== Number(c.tarifa) || Number(previa.km || 0) !== Number(c.km || 0);
+        const accionEsc = c.idPlanilla ? 'corregir' : 'alta';
+        if (accionEsc === 'alta' || cambioValor) {
+          const mando = await enviarCarrera(c, accionEsc);
+          if (!mando) aviso = 'Guardada en el teléfono. No se pudo mandar a la planilla; se reintenta solo.';
+          else if (accionEsc === 'alta') aviso = 'Carrera guardada y anotada en la planilla';
+        }
+      }
+      avisar(aviso);
       S.vista = veniaDeDia ? 'calendario' : 'carreras';
       render();
       if (S.diaDetalle) pintarCapa();
@@ -1891,6 +1927,96 @@ async function terminarServicio(kmFin, foto) {
   render();
 }
 
+/* ---------- escribir en la planilla ---------- */
+async function enviarPlanilla(accion, c) {
+  const url = urlSync();
+  if (!url) return { ok: false, error: 'Falta configurar la sincronización' };
+  const cuerpo = JSON.stringify({
+    clave: (S.ajustes.clave || '').trim(),
+    accion,
+    carrera: {
+      id: c.idPlanilla || c.id,
+      fecha: fechaDe(c.fechaHora),
+      hora: horaDe(c.fechaHora),
+      origen: c.origen || '',
+      destino: c.destino || '',
+      pasajero: c.pasajero || '',
+      valor: Number(c.tarifa) || 0,
+      km: c.km === null || c.km === undefined || c.km === '' ? '' : Number(c.km),
+      estrellas: c.estrellas || '',
+      comentario: c.notas || '',
+    },
+  });
+  try {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: cuerpo });
+    const texto = await res.text();
+    try {
+      return JSON.parse(texto);
+    } catch (e) {
+      return { ok: false, error: 'Respuesta rara del servidor' };
+    }
+  } catch (e) {
+    return { ok: false, error: e.message || 'Sin conexión' };
+  }
+}
+
+async function enviarCarrera(c, accion) {
+  const r = await enviarPlanilla(accion, c);
+  if (r && r.ok) {
+    await guardarCarrera({ ...c, idPlanilla: c.idPlanilla || r.id, pendienteEnvio: false, enviadaEn: new Date().toISOString() });
+    return true;
+  }
+  await guardarCarrera({ ...c, pendienteEnvio: true });
+  return false;
+}
+
+async function reintentarEnvios() {
+  const pend = S.carreras.filter((c) => c.pendienteEnvio);
+  let ok = 0;
+  for (const c of pend) {
+    if (await enviarCarrera(c, c.idPlanilla ? 'corregir' : 'alta')) ok++;
+  }
+  return { total: pend.length, ok };
+}
+
+/* ---------- que falta completar ---------- */
+function pendientes() {
+  const sinValor = S.carreras.filter((c) => c.tarifa === null || c.tarifa === undefined);
+  const sinCerrar = S.carreras.filter((c) => c.estado !== 'terminada' && c.estado !== 'cancelada');
+  const jornadasSinKm = S.jornadas.filter((j) => j.estado === 'cerrada' && (j.kmInicio === null || j.kmInicio === undefined || j.kmFin === null || j.kmFin === undefined));
+  const sinEnviar = S.carreras.filter((c) => c.pendienteEnvio);
+  return { sinValor, sinCerrar, jornadasSinKm, sinEnviar, total: sinValor.length + sinCerrar.length + jornadasSinKm.length + sinEnviar.length };
+}
+
+function hojaPendientes() {
+  const p = pendientes();
+  const filaCarreraP = (c) => `<li class="hora-fila">
+      <div class="hora-cab">
+        <span class="hora-nombre">${esc(c.pasajero || 'Sin nombre')} · ${fechaBonita(fechaDe(c.fechaHora))}</span>
+        <button class="boton chico" style="width:auto;padding:0 12px;min-height:38px" data-accion="completar-carrera" data-id="${c.id}">Completar</button>
+      </div>
+      <div class="sector-datos suave mini">${esc(c.origen || 'sin sector')} → ${esc(c.destino || 'sin destino')}${c.estado === 'cancelada' ? ' · cancelada' : ''}</div>
+    </li>`;
+  const bloque = (titulo, lista, textoVacio, pintar) => `<section class="tarjeta" style="padding:10px 14px;margin-bottom:12px">
+      <div class="fila"><h3 style="margin:6px 0 2px">${titulo}</h3><span class="suave chico">${lista.length}</span></div>
+      ${lista.length ? `<ul class="lista sectores">${lista.map(pintar).join('')}</ul>` : `<p class="suave mini" style="margin:8px 0 4px">${textoVacio}</p>`}
+    </section>`;
+  return `<div class="hoja">
+    <div class="fila"><h2>Qué falta completar</h2>
+      <button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-pendientes">Cerrar</button></div>
+    <p class="suave chico" style="margin-top:6px">${p.total === 0 ? 'No falta nada: está todo completo.' : `Hay ${p.total} cosa${p.total === 1 ? '' : 's'} por completar.`}</p>
+    ${bloque('Carreras sin valor', p.sinValor, 'Todas tienen valor.', filaCarreraP)}
+    ${bloque('Carreras sin cerrar', p.sinCerrar, 'Todas están cerradas.', filaCarreraP)}
+    ${bloque('Jornadas sin km', p.jornadasSinKm, 'Todas las jornadas tienen tablero.', (j) => `<li class="hora-fila">
+        <div class="hora-cab"><span class="hora-nombre">${fechaBonita(j.fecha)}</span><span class="sector-datos suave mini">sin tablero</span></div>
+        <div class="sector-datos suave mini">Se completa anotando el km en la planilla, pestaña Jornadas.</div>
+      </li>`)}
+    ${bloque('Sin mandar a la planilla', p.sinEnviar, 'Todo lo del teléfono ya está en la planilla.', filaCarreraP)}
+    ${p.sinEnviar.length ? `<button class="boton verde" style="margin-top:2px" data-accion="reintentar-envios">Reintentar los ${p.sinEnviar.length} envíos</button>` : ''}
+    <button class="boton" style="margin-top:14px" data-accion="cerrar-pendientes">Volver</button>
+  </div>`;
+}
+
 /* ---------- respaldo en el telefono ---------- */
 const CLAVE_RESPALDO = 'mis-carreras-respaldo';
 function leerRespaldo() {
@@ -1993,7 +2119,7 @@ async function sincronizar(silencioso = false) {
         fechaHora: `${fecha}T${hora}:00`,
         origen: (f[ix.so] || '').trim(),
         destino: (f[ix.sd] || '').trim(),
-        tarifa: cancelada ? 0 : aNumero(f[ix.tarifa]) ?? 0,
+        tarifa: cancelada ? 0 : String(f[ix.tarifa] ?? '').trim() === '' ? null : aNumero(f[ix.tarifa]) ?? 0,
         comision: aNumero(f[ix.comision]),
         estado: cancelada ? 'cancelada' : 'terminada',
       };
@@ -2040,6 +2166,7 @@ async function sincronizar(silencioso = false) {
     S.sinConexion = false;
     S.respaldoCuando = null;
     guardarRespaldo();
+    if (S.carreras.some((c) => c.pendienteEnvio)) reintentarEnvios().catch(() => {});
     const resumen = `<section class="tarjeta">
       <h3 class="exito">Listo</h3>
       <p class="suave chico"><strong style="color:var(--tinta)">${nuevas}</strong> carreras nuevas · <strong style="color:var(--tinta)">${actualizadas}</strong> actualizadas · <strong style="color:var(--tinta)">${iguales}</strong> ya estaban al día</p>
