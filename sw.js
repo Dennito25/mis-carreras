@@ -1,4 +1,4 @@
-const CACHE = 'mis-carreras-v5';
+const CACHE = 'mis-carreras-v6';
 const BASE = self.registration.scope;
 
 self.addEventListener('install', (evento) => {
@@ -28,7 +28,7 @@ self.addEventListener('fetch', (evento) => {
   const esNavegacion = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('index.html');
   if (esNavegacion) {
     evento.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'reload' })
         .then((res) => {
           const copia = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copia));

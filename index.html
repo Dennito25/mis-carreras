@@ -9,7 +9,8 @@
     <link rel="apple-touch-icon" href="icono-192.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>Mis Carreras</title>
-    <style>\n:root {
+    <style>
+:root {
   --tinta: #10203a;
   --tinta2: #5a6b85;
   --linea: #e3ebf6;
@@ -165,7 +166,8 @@ textarea.campo { min-height: 70px; resize: vertical; }
 .error { color: var(--rojo); font-size: 14px; font-weight: 600; }
 .exito { color: var(--turquesa); }
 hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
-\n</style>
+
+</style>
   </head>
   <body>
     <header class="cabecera">
@@ -186,7 +188,8 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
     <div id="capa" class="capa oculto"></div>
     <div id="aviso" class="aviso oculto"></div>
 
-    <script>\n/* Mis Carreras · Etapa 1 — app sin build, funciona offline */
+    <script>
+/* Mis Carreras · Etapa 1 — app sin build, funciona offline */
 
 /* El servidor de sincronización (Apps Script) NO entrega nada sin la clave.
    La clave NO vive en el código: llega en el link #setup=<clave> y queda
@@ -1053,6 +1056,7 @@ iniciar();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
-\n</script>
+
+</script>
   </body>
 </html>
