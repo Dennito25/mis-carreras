@@ -886,7 +886,7 @@ function vistaSincro() {
   return `
   <section class="tarjeta">
     <h2>Sincronizar con la planilla</h2>
-    <p class="suave chico">Baja lo que dictaste y lo que yo cargué del driver: fecha, hora, sector, tarifa y el nombre del pasajero. Las direcciones nunca salen de la planilla.</p>
+    <p class="suave chico">Baja lo que dictaste y lo que yo cargué del driver: fecha, hora, sector, tarifa, el nombre del pasajero y sus estrellas. Las direcciones nunca salen de la planilla.</p>
     <p class="suave chico" style="margin-top:10px">Última sincronización: <span style="color:var(--tinta)">${
       S.ajustes.ultimaSync ? new Date(S.ajustes.ultimaSync).toLocaleString('es-CL') : 'nunca'
     }</span></p>
@@ -1426,7 +1426,13 @@ async function sincronizar() {
         });
         nuevas++;
       } else if (existente.editadaEn) {
-        conflictos++;
+        // La carrera se editó en el teléfono: no se pisan sus datos, pero el nombre y
+        // las estrellas mandan desde la planilla (solo si la planilla trae algo).
+        const parche = {};
+        if (datos.pasajero && datos.pasajero !== existente.pasajero) parche.pasajero = datos.pasajero;
+        if (datos.estrellas !== undefined && datos.estrellas !== existente.estrellas) parche.estrellas = datos.estrellas;
+        if (Object.keys(parche).length) { await guardarCarrera({ ...existente, ...parche }); actualizadas++; }
+        else conflictos++;
       } else {
         const cambios = Object.entries(datos).some(([k, v]) => existente[k] !== v);
         if (cambios) { await guardarCarrera({ ...existente, ...datos }); actualizadas++; }
