@@ -119,6 +119,7 @@ body {
 }
 .tira-turno .punto { width: 8px; height: 8px; flex: 0 0 auto; }
 .tira-turno .tira-texto { flex: 0 1 auto; margin-right: auto; min-width: 0; font-size: 12.5px; font-weight: 650; color: var(--tinta2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tira-turno .tira-der { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .tira-turno .reloj-mini { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--tinta); letter-spacing: -0.01em; }
 .tira-turno .boton.tira-btn { width: auto; min-height: 30px; font-size: 12px; padding: 0 8px; border-radius: 10px; flex: 0 0 auto; }
 .tira-turno.servicio { border-color: #b8efe6; }
@@ -737,12 +738,12 @@ function vistaInicio() {
       !j
         ? `<button class="boton chico tira-btn" data-accion="abrir-km" data-modo="iniciar">Iniciar</button>`
         : j.estado === 'servicio'
-          ? `<span class="reloj-mini" id="reloj">${cronometro(msTrabajado(j, ahora))}</span>
+          ? `<span class="tira-der"><span class="reloj-mini" id="reloj">${cronometro(msTrabajado(j, ahora))}</span>
              <button class="boton chico tira-btn" data-accion="pausar">Pausar</button>
-             <button class="boton chico tira-btn" data-accion="abrir-km" data-modo="terminar">Terminar</button>`
-          : `<span class="reloj-mini" id="reloj">${cronometro(msTrabajado(j, ahora))}</span>
+             <button class="boton chico tira-btn" data-accion="abrir-km" data-modo="terminar">Terminar</button></span>`
+          : `<span class="tira-der"><span class="reloj-mini" id="reloj">${cronometro(msTrabajado(j, ahora))}</span>
              <button class="boton chico tira-btn" data-accion="reanudar">Reanudar</button>
-             <button class="boton chico tira-btn" data-accion="abrir-km" data-modo="terminar">Terminar</button>`
+             <button class="boton chico tira-btn" data-accion="abrir-km" data-modo="terminar">Terminar</button></span>`
     }
   </section>
 
