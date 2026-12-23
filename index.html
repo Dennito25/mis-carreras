@@ -141,9 +141,9 @@ textarea.campo { min-height: 70px; resize: vertical; }
   border-top: 1px solid var(--linea);
   backdrop-filter: blur(10px);
 }
-.barra button { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #8c9cb5; flex: 1; padding: 4px 0; border-radius: 14px; }
-.barra button .ico { display: block; height: 24px; }
-.barra button .ico svg { display: block; width: 24px; height: 24px; }
+.barra button { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 9.5px; letter-spacing: -0.02em; color: #8c9cb5; flex: 1; padding: 4px 0; border-radius: 14px; }
+.barra button .ico { display: block; height: 22px; }
+.barra button .ico svg { display: block; width: 22px; height: 22px; }
 .barra button.activo { color: var(--turquesa); font-weight: 800; }
 .barra button:nth-child(3).activo { color: var(--naranja); }
 
@@ -167,18 +167,82 @@ textarea.campo { min-height: 70px; resize: vertical; }
 .exito { color: var(--turquesa); }
 hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 
+/* ---------- tema oscuro ---------- */
+:root[data-tema="oscuro"] {
+  --tinta: #eaf2ff;
+  --tinta2: #9db0cc;
+  --linea: #24354f;
+  --papel: #16233a;
+  --fondo: #0b1424;
+  --turquesa-suave: #10322f;
+  --naranja-suave: #35210f;
+  --fucsia-suave: #33132f;
+  --amarillo-suave: #332a09;
+  color-scheme: dark;
+}
+:root[data-tema="oscuro"] body {
+  background-image: radial-gradient(120% 60% at 0% 0%, #0d2b2b 0%, rgba(13, 43, 43, 0) 55%),
+    radial-gradient(110% 50% at 100% 0%, #2a1a0d 0%, rgba(42, 26, 13, 0) 50%);
+}
+:root[data-tema="oscuro"] .cabecera { background: rgba(15, 25, 42, 0.9); }
+:root[data-tema="oscuro"] .barra { background: rgba(15, 25, 42, 0.96); }
+:root[data-tema="oscuro"] .barra button { color: #6f83a3; }
+:root[data-tema="oscuro"] .aviso { background: #16233a; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45); }
+:root[data-tema="oscuro"] .item, :root[data-tema="oscuro"] .campo { color: var(--tinta); }
+
+/* botón de tema en la cabecera */
+.cabecera .derecha { display: flex; align-items: center; gap: 8px; }
+#btn-tema {
+  display: flex; align-items: center; gap: 6px;
+  border: 1px solid var(--linea); background: var(--papel); color: var(--tinta);
+  border-radius: 999px; padding: 6px 11px 6px 9px; font-size: 12px; font-weight: 700;
+  box-shadow: 0 2px 8px rgba(16, 32, 58, 0.06);
+}
+#btn-tema svg { width: 18px; height: 18px; display: block; }
+
+/* ---------- calendario ---------- */
+.cal-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.cal-cabecera .mes { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; text-transform: capitalize; }
+.cal-flecha { width: 42px; height: 42px; border-radius: 14px; border: 1px solid var(--linea); background: var(--papel); color: var(--tinta); font-size: 18px; font-weight: 800; }
+.cal-semana { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-bottom: 5px; }
+.cal-semana span { text-align: center; font-size: 11px; font-weight: 700; color: var(--tinta2); }
+.cal-grilla { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.cal-dia {
+  position: relative; aspect-ratio: 1 / 1; border-radius: 13px; border: 1px solid var(--linea);
+  background: var(--papel); color: var(--tinta); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 2px; padding: 2px; font-variant-numeric: tabular-nums;
+}
+.cal-dia .n { font-size: 13px; font-weight: 700; }
+.cal-dia .m { font-size: 10px; font-weight: 800; letter-spacing: -0.02em; }
+.cal-dia.vacio { opacity: 0.25; pointer-events: none; }
+.cal-dia.hoy { outline: 2px solid var(--naranja); outline-offset: -2px; }
+.cal-dia.n1 { background: var(--turquesa-suave); border-color: transparent; }
+.cal-dia.n2 { background: #9ceadd; border-color: transparent; }
+.cal-dia.n3 { background: #3fd0bb; border-color: transparent; color: #04302b; }
+.cal-dia.n4 { background: var(--turquesa); border-color: transparent; color: #04302b; }
+.cal-dia.n5 { background: var(--naranja); border-color: transparent; color: #2b1200; }
+.cal-dia.cero .m { color: var(--tinta2); }
+.cal-resumen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.cal-resumen .tarjeta-cifra { padding: 10px 8px; }
+.cal-resumen .valor { font-size: 15px; }
+.cal-swipe { touch-action: pan-y; }
+
 </style>
   </head>
   <body>
     <header class="cabecera">
       <h1>Mis Carreras</h1>
-      <span id="fecha-hoy" class="suave chico"></span>
+      <div class="derecha">
+        <span id="fecha-hoy" class="suave chico"></span>
+        <button id="btn-tema" aria-label="Día o noche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg><span id="btn-tema-texto">Auto</span></button>
+      </div>
     </header>
 
     <main id="vista" class="contenido"></main>
 
     <nav class="barra">
       <button data-vista="inicio" class="activo"><span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.8 12 3.5l9 7.3"/><path d="M5.5 9.6V20.5h13V9.6"/><path d="M10 20.5v-5h4v5"/></svg></span>Inicio</button>
+      <button data-vista="calendario"><span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M7.6 14h2.2M14.2 14h2.2M7.6 17.4h2.2"/></svg></span>Calendario</button>
       <button data-vista="carreras"><span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>Carreras</button>
       <button data-vista="agregar"><span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="9" stroke-width="1.6"/><path d="M12 8v8M8 12h8"/></svg></span>Agregar</button>
       <button data-vista="sincro"><span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-4.5L4 9"/><path d="M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14 4.5L20 15"/><path d="M20 19v-4h-4"/></svg></span>Sincro</button>
@@ -200,7 +264,11 @@ const SYNC_ENDPOINT =
 
 const ESTADO_INICIAL = {
   vista: 'inicio',
-  ajustes: { nombre: 'Denni', comisionPct: 12.6, montosNetos: true, ultimaSync: null, clave: '', syncUrl: '' },
+  ajustes: { nombre: 'Denni', comisionPct: 12.6, montosNetos: true, ultimaSync: null, clave: '', syncUrl: '', tema: 'auto' },
+  mes: null,
+  diaDetalle: null,
+  modalTema: false,
+  fechaNueva: null,
   jornadas: [],
   carreras: [],
   filtro: 'hoy',
@@ -367,6 +435,96 @@ function avisar(texto, accion, etiqueta = 'Deshacer', ms = null) {
   avisoTimer = setTimeout(() => caja.classList.add('oculto'), ms ?? (accion ? 6000 : 2600));
 }
 
+/* ---------- tema día / noche ---------- */
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const DIAS_CORTOS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+
+function temaEfectivo() {
+  const modo = S.ajustes.tema || 'auto';
+  if (modo === 'claro' || modo === 'oscuro') return modo;
+  const h = new Date().getHours();
+  return h >= 20 || h < 7 ? 'oscuro' : 'claro';
+}
+function aplicarTema() {
+  const modo = S.ajustes.tema || 'auto';
+  const real = temaEfectivo();
+  document.documentElement.dataset.tema = real;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', real === 'oscuro' ? '#0b1424' : '#f2f7ff');
+  const txt = $('#btn-tema-texto');
+  if (txt) txt.textContent = modo === 'auto' ? 'Auto' : modo === 'claro' ? 'Día' : 'Noche';
+  const btn = $('#btn-tema');
+  if (btn) {
+    btn.innerHTML =
+      real === 'oscuro'
+        ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.4A8.6 8.6 0 0 1 9.6 3.5 8.8 8.8 0 1 0 20.5 14.4Z"/></svg><span id="btn-tema-texto">${modo === 'auto' ? 'Auto' : 'Noche'}</span>`
+        : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg><span id="btn-tema-texto">${modo === 'auto' ? 'Auto' : 'Día'}</span>`;
+  }
+}
+
+/* ---------- calendario ---------- */
+function mesActual() {
+  if (S.mes) return S.mes;
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+function nombreMes(mes) {
+  const [a, m] = mes.split('-');
+  return `${MESES[Number(m) - 1]} ${a}`;
+}
+function moverMes(delta) {
+  const [a, m] = mesActual().split('-').map(Number);
+  const d = new Date(a, m - 1 + delta, 1);
+  S.mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+function diasDelMes() {
+  const [a, m] = mesActual().split('-').map(Number);
+  return new Date(a, m, 0).getDate();
+}
+function datosPorDia() {
+  const mapa = new Map();
+  const asegurar = (f) => {
+    let d = mapa.get(f);
+    if (!d) {
+      d = { fecha: f, bruto: 0, comision: 0, neto: 0, gastos: 0, cantidad: 0, canceladas: 0, km: 0, ms: 0, carreras: [] };
+      mapa.set(f, d);
+    }
+    return d;
+  };
+  for (const c of S.carreras) {
+    const d = asegurar(fechaDe(c.fechaHora));
+    d.carreras.push(c);
+    if (c.estado === 'cancelada') { d.canceladas++; continue; }
+    d.bruto += (c.tarifa || 0) + (c.propina || 0);
+    d.comision += c.comision || 0;
+    d.cantidad++;
+    if (c.km) d.km += Number(c.km) || 0;
+    if (c.minutos) d.ms += (Number(c.minutos) || 0) * 60000;
+  }
+  for (const j of S.jornadas) {
+    const d = asegurar(fechaDe(j.inicio));
+    if (j.kmInicio !== null && j.kmInicio !== undefined && j.kmFin !== null && j.kmFin !== undefined) {
+      d.km = Math.max(d.km, Math.max(0, j.kmFin - j.kmInicio));
+    }
+    d.ms = Math.max(d.ms, msTrabajado(j));
+  }
+  for (const d of mapa.values()) d.neto = S.ajustes.montosNetos ? d.bruto : d.bruto - d.comision - d.gastos;
+  return mapa;
+}
+function nivelColor(neto) {
+  if (!neto) return 'cero';
+  if (neto < 8000) return 'n1';
+  if (neto < 15000) return 'n2';
+  if (neto < 25000) return 'n3';
+  if (neto < 35000) return 'n4';
+  return 'n5';
+}
+function milesCorto(n) {
+  const v = Math.round(Number(n) || 0);
+  if (!v) return '';
+  return v >= 1000 ? Math.round(v / 1000) + 'k' : String(v);
+}
+
 /* ---------- vistas ---------- */
 function vistaInicio() {
   const j = activa();
@@ -459,6 +617,77 @@ function filaCarrera(c) {
   </li>`;
 }
 
+function vistaCalendario() {
+  const mes = mesActual();
+  const porDia = datosPorDia();
+  const [anio, m] = mes.split('-').map(Number);
+  const primero = new Date(anio, m - 1, 1);
+  const desfase = (primero.getDay() + 6) % 7; // lunes = 0
+  const total = diasDelMes();
+  const hoy = hoyISO();
+
+  const celdas = [];
+  for (let i = 0; i < desfase; i++) celdas.push('<div class="cal-dia vacio"></div>');
+  for (let dia = 1; dia <= total; dia++) {
+    const iso = `${mes}-${String(dia).padStart(2, '0')}`;
+    const d = porDia.get(iso);
+    const neto = d ? d.neto : 0;
+    celdas.push(`<button class="cal-dia ${nivelColor(neto)} ${iso === hoy ? 'hoy' : ''}" data-accion="ver-dia" data-dia="${iso}">
+      <span class="n">${dia}</span>
+      <span class="m">${neto ? milesCorto(neto) : '$0'}</span>
+    </button>`);
+  }
+
+  const delMes = [...porDia.values()].filter((d) => d.fecha.startsWith(mes) && d.cantidad > 0);
+  const totalMes = delMes.reduce((s, d) => s + d.neto, 0);
+  const mejor = delMes.length ? delMes.reduce((a, b) => (b.neto > a.neto ? b : a)) : null;
+  const peor = delMes.length ? delMes.reduce((a, b) => (b.neto < a.neto ? b : a)) : null;
+
+  return `
+  <div class="cal-swipe" id="cal-swipe">
+    <div class="cal-cabecera">
+      <button class="cal-flecha" data-accion="mes-ant" aria-label="Mes anterior">‹</button>
+      <div class="mes">${nombreMes(mes)}</div>
+      <button class="cal-flecha" data-accion="mes-sig" aria-label="Mes siguiente">›</button>
+    </div>
+    <div class="cal-semana">${DIAS_CORTOS.map((d) => `<span>${d}</span>`).join('')}</div>
+    <div class="cal-grilla">${celdas.join('')}</div>
+  </div>
+  <section class="tarjeta" style="margin-top:14px">
+    <div class="fila"><span class="suave chico">Total del mes</span><span class="numeros" style="font-weight:800;font-size:19px;color:var(--tinta)">${pesos(totalMes)}</span></div>
+    <div class="cal-resumen">
+      <div class="tarjeta-cifra"><div class="rotulo">Mejor día</div><div class="valor">${mejor ? pesos(mejor.neto) : '—'}</div><div class="suave mini">${mejor ? fechaBonita(mejor.fecha) : ''}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Peor día</div><div class="valor">${peor ? pesos(peor.neto) : '—'}</div><div class="suave mini">${peor ? fechaBonita(peor.fecha) : ''}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Días con trabajo</div><div class="valor">${delMes.length}</div><div class="suave mini">de ${total}</div></div>
+    </div>
+  </section>
+  <p class="suave mini centro" style="margin-top:10px">Toca un día para ver el detalle. Desliza para cambiar de mes.</p>`;
+}
+
+function detalleDia(iso) {
+  const d = datosPorDia().get(iso);
+  const carreras = (d ? d.carreras : []).slice().sort((a, b) => (a.fechaHora < b.fechaHora ? 1 : -1));
+  const neto = d ? d.neto : 0;
+  return `<div class="hoja">
+    <div class="fila"><h2 style="text-transform:capitalize">${fechaLarga(iso)}</h2>
+      <button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-dia">Cerrar</button></div>
+    <div class="tarjeta" style="margin-top:12px">
+      <div class="suave chico">Ganancia neta</div>
+      <div class="cifra-grande">${pesos(neto)}</div>
+      <div class="suave chico">${d && d.cantidad ? `${d.cantidad} carrera${d.cantidad === 1 ? '' : 's'}${d.canceladas ? ` · ${d.canceladas} cancelada${d.canceladas === 1 ? '' : 's'}` : ''}` : 'Sin carreras este día'}</div>
+    </div>
+    <div class="grilla2">
+      <div class="tarjeta-cifra"><div class="rotulo">Bruto</div><div class="valor">${pesos(d ? d.bruto : 0)}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Gastos</div><div class="valor">${pesos(d ? d.gastos : 0)}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${d && d.ms ? duracion(d.ms) : '—'}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Km</div><div class="valor">${d && d.km ? numero(d.km) : '—'}</div></div>
+    </div>
+    <button class="boton grande naranja" style="margin-top:14px" data-accion="agregar-dia" data-dia="${iso}">+ Agregar carrera</button>
+    ${carreras.length ? `<section class="tarjeta" style="padding:6px 16px;margin-top:12px"><ul class="lista">${carreras.map(filaCarrera).join('')}</ul></section>` : `<p class="suave chico centro" style="margin-top:14px">Este día no tiene carreras guardadas.</p>`}
+    <button class="boton" style="margin-top:14px" data-accion="cerrar-dia">Volver al calendario</button>
+  </div>`;
+}
+
 function vistaCarreras() {
   const hoy = hoyISO();
   const hace7 = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
@@ -505,7 +734,8 @@ function vistaAgregar() {
 function formCarrera(c) {
   const ahora = new Date();
   const p = (x) => String(x).padStart(2, '0');
-  const valorLocal = `${ahora.getFullYear()}-${p(ahora.getMonth() + 1)}-${p(ahora.getDate())}T${p(ahora.getHours())}:${p(ahora.getMinutes())}`;
+  const base = S.fechaNueva ? new Date(S.fechaNueva + 'T' + p(ahora.getHours()) + ':' + p(ahora.getMinutes())) : ahora;
+  const valorLocal = `${base.getFullYear()}-${p(base.getMonth() + 1)}-${p(base.getDate())}T${p(base.getHours())}:${p(base.getMinutes())}`;
   return `
   <section class="tarjeta">
     <div class="fila"><h2>${c ? 'Editar carrera' : 'Nueva carrera'}</h2>
@@ -573,6 +803,7 @@ function vistaAjustes() {
       <p class="suave mini">Si está en “Sí”, la app no vuelve a descontar la comisión, porque InDrive ya te paga el neto.</p>
       <div><label class="etiqueta">Clave de sincronización</label><input class="campo" id="a-clave" type="password" autocomplete="off" spellcheck="false" placeholder="Se configura sola con el link" value="${esc(S.ajustes.clave || '')}" /></div>
       <p class="suave mini">Normalmente no hay que tocar esto: la clave se guarda sola al abrir el link que te pasaron. Sin clave, la app trabaja solo con lo que tienes en el teléfono.</p>
+      <button class="boton" data-accion="abrir-tema">Día o noche: <strong>${S.ajustes.tema === 'auto' ? 'Automático' : S.ajustes.tema === 'claro' ? 'Siempre claro' : 'Siempre oscuro'}</strong></button>
       <button class="boton verde" data-accion="guardar-ajustes">Guardar ajustes</button>
     </div>
   </section>
@@ -604,7 +835,8 @@ function render() {
   $('#fecha-hoy').textContent = fechaBonita(hoyISO());
   const v = S.vista;
   $('#vista').innerHTML =
-    v === 'inicio' ? vistaInicio() : v === 'carreras' ? vistaCarreras() : v === 'agregar' ? vistaAgregar() : v === 'sincro' ? vistaSincro() : vistaAjustes();
+    v === 'inicio' ? vistaInicio() : v === 'calendario' ? vistaCalendario() : v === 'carreras' ? vistaCarreras() : v === 'agregar' ? vistaAgregar() : v === 'sincro' ? vistaSincro() : vistaAjustes();
+  aplicarTema();
   document.querySelectorAll('.barra button').forEach((b) => b.classList.toggle('activo', b.dataset.vista === v));
   conectar();
   pintarCapa();
@@ -662,6 +894,29 @@ function pintarCapa() {
       <p class="suave mini" style="margin-top:12px">Tus montos vienen netos de la app, así que la comisión se muestra como dato y no se descuenta otra vez.</p>
       <button class="boton grande verde" style="margin-top:16px" data-accion="cerrar-resumen">Listo</button>
     </div>`;
+  } else if (S.diaDetalle) {
+    capa.className = 'capa completa';
+    capa.innerHTML = detalleDia(S.diaDetalle);
+  } else if (S.modalTema) {
+    capa.className = 'capa';
+    const modo = S.ajustes.tema || 'auto';
+    const opcion = (v, titulo, detalle, icono) =>
+      `<button class="boton ${modo === v ? 'activo' : ''}" data-accion="tema" data-tema="${v}" style="justify-content:flex-start;text-align:left;padding:14px 16px">
+         <span style="display:flex;align-items:center;gap:12px">
+           <span style="width:26px;height:26px;display:block">${icono}</span>
+           <span><strong style="display:block;font-size:16px">${titulo}</strong><span class="suave mini">${detalle}</span></span>
+         </span>
+       </button>`;
+    capa.innerHTML = `<div class="hoja">
+      <h2>Día o noche</h2>
+      <p class="suave chico">Elige cómo se ve la app. Se acuerda para siempre en este teléfono.</p>
+      <div class="columna" style="margin-top:14px">
+        ${opcion('auto', 'Automático', 'De día claro y de noche oscuro (20:00 a 07:00)', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"/><circle cx="17.5" cy="6.5" r="2.4"/></svg>')}
+        ${opcion('claro', 'Siempre claro', 'Para trabajar con sol', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>')}
+        ${opcion('oscuro', 'Siempre oscuro', 'Para trabajar de noche', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.4A8.6 8.6 0 0 1 9.6 3.5 8.8 8.8 0 1 0 20.5 14.4Z"/></svg>')}
+        <button class="boton" data-accion="cerrar-tema">Listo</button>
+      </div>
+    </div>`;
   } else if (S.editando) {
     const c = S.carreras.find((x) => x.id === S.editando);
     capa.className = 'capa completa';
@@ -695,11 +950,33 @@ function conectar() {
     b.onclick = () => {
       S.vista = b.dataset.vista;
       S.editando = null;
+      S.fechaNueva = null;
+      S.diaDetalle = null;
+      S.modalTema = false;
       render();
     };
   });
   const buscar = $('#busqueda');
   if (buscar) buscar.oninput = (e) => { S.busqueda = e.target.value; render(); $('#busqueda').focus(); };
+
+  const btnTema = $('#btn-tema');
+  if (btnTema) btnTema.onclick = () => { S.modalTema = true; pintarCapa(); };
+
+  const zona = $('#cal-swipe');
+  if (zona) {
+    let x0 = null, y0 = null;
+    zona.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+    zona.addEventListener('touchend', (e) => {
+      if (x0 === null) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - x0, dy = t.clientY - y0;
+      x0 = null;
+      if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+        moverMes(dx < 0 ? 1 : -1);
+        render();
+      }
+    }, { passive: true });
+  }
 
   const btnSincro = $('#btn-sincro');
   if (btnSincro) btnSincro.onclick = sincronizar;
@@ -718,6 +995,45 @@ async function accion(nombre, datos) {
     case 'filtro':
       S.filtro = datos.filtro;
       render();
+      break;
+    case 'mes-ant':
+      moverMes(-1);
+      render();
+      break;
+    case 'mes-sig':
+      moverMes(1);
+      render();
+      break;
+    case 'ver-dia':
+      S.diaDetalle = datos.dia;
+      pintarCapa();
+      break;
+    case 'cerrar-dia':
+      S.diaDetalle = null;
+      pintarCapa();
+      break;
+    case 'agregar-dia':
+      S.diaDetalle = null;
+      S.editando = null;
+      S.fechaNueva = datos.dia;
+      S.vista = 'agregar';
+      render();
+      break;
+    case 'abrir-tema':
+      S.modalTema = true;
+      pintarCapa();
+      break;
+    case 'cerrar-tema':
+      S.modalTema = false;
+      pintarCapa();
+      break;
+    case 'tema':
+      S.ajustes = { ...S.ajustes, tema: datos.tema };
+      await DB.guardarAjustes(S.ajustes);
+      S.modalTema = false;
+      aplicarTema();
+      render();
+      avisar('Listo: ' + (datos.tema === 'auto' ? 'automático' : datos.tema === 'claro' ? 'siempre claro' : 'siempre oscuro'));
       break;
     case 'abrir-km':
       S.modalKm = datos.modo;
@@ -760,6 +1076,10 @@ async function accion(nombre, datos) {
       S.editando = datos.id;
       pintarCapa();
       break;
+    case 'volver-dia':
+      S.editando = null;
+      pintarCapa();
+      break;
     case 'cerrar-edicion':
       S.editando = null;
       render();
@@ -781,8 +1101,11 @@ async function accion(nombre, datos) {
       if (!c) return;
       await guardarCarrera(c);
       S.editando = null;
+      const veniaDeDia = S.fechaNueva;
+      S.fechaNueva = null;
       avisar('Carrera guardada');
-      S.vista = 'carreras';
+      S.vista = veniaDeDia ? 'calendario' : 'carreras';
+      if (veniaDeDia) S.diaDetalle = null;
       render();
       break;
     }
@@ -793,6 +1116,7 @@ async function accion(nombre, datos) {
       S.carreras = S.carreras.filter((x) => x.id !== c.id);
       S.editando = null;
       render();
+      if (S.diaDetalle) pintarCapa();
       avisar('Carrera borrada', async () => {
         await DB.guardar('carreras', c);
         S.carreras = [...S.carreras, c];
@@ -1048,6 +1372,7 @@ async function iniciar() {
     const j = activa();
     const reloj = $('#reloj');
     if (j && reloj) reloj.textContent = cronometro(msTrabajado(j));
+    if ((S.ajustes.tema || 'auto') === 'auto' && document.documentElement.dataset.tema !== temaEfectivo()) aplicarTema();
   }, 1000);
 }
 
