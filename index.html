@@ -113,14 +113,14 @@ body {
 
 /* el turno, en una tira fina: no tiene que dominar la pantalla ni tocarse sin querer */
 .tira-turno {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; row-gap: 6px;
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; row-gap: 5px;
   padding: 7px 10px; margin: 0 0 12px; border-radius: 14px;
   background: var(--papel); border: 1px solid var(--linea);
 }
 .tira-turno .punto { width: 8px; height: 8px; flex: 0 0 auto; }
 .tira-turno .tira-texto { flex: 1 1 auto; min-width: 0; font-size: 12.5px; font-weight: 650; color: var(--tinta2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tira-turno .reloj-mini { font-size: 13.5px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--tinta); letter-spacing: -0.01em; }
-.tira-turno .boton.tira-btn { width: auto; min-height: 32px; font-size: 12.5px; padding: 0 11px; border-radius: 10px; flex: 0 0 auto; }
+.tira-turno .reloj-mini { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--tinta); letter-spacing: -0.01em; }
+.tira-turno .boton.tira-btn { width: auto; min-height: 30px; font-size: 12px; padding: 0 8px; border-radius: 10px; flex: 0 0 auto; }
 .tira-turno.servicio { border-color: #b8efe6; }
 .tira-turno.pausa { border-color: #fbe89a; }
 :root[data-tema="oscuro"] .tira-turno { background: var(--superficie); border-color: #2b3f5c; }
