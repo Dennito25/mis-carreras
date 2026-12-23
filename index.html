@@ -5,9 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0b1220" />
     <link rel="manifest" href="manifest.webmanifest" />
-    <link rel="icon" href="icono-192.png" />
-    <link rel="apple-touch-icon" href="icono-192.png" />
+    <meta name="description" content="Mis Carreras: tus carreras y tus ganancias, en una sola app." />
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icono-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Mis Carreras" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Mis Carreras" />
+    <meta property="og:title" content="Mis Carreras" />
+    <meta property="og:description" content="Tus carreras y tus ganancias, en una sola app." />
+    <meta property="og:url" content="https://dennito25.github.io/mis-carreras/" />
+    <meta property="og:image" content="https://dennito25.github.io/mis-carreras/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Logo de Mis Carreras" />
+    <meta property="og:locale" content="es_CL" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Mis Carreras" />
+    <meta name="twitter:description" content="Tus carreras y tus ganancias, en una sola app." />
+    <meta name="twitter:image" content="https://dennito25.github.io/mis-carreras/og-image.png" />
     <title>Mis Carreras</title>
     <style>
 :root {
@@ -893,14 +912,32 @@ function botonesFiltroG() {
     .join('');
 }
 function gananciaReal(filtro) {
-  const carreras = carrerasDe(filtro).filter((c) => c.estado !== 'cancelada');
+  const todas = carrerasDe(filtro).filter((c) => c.estado !== 'cancelada');
+  const dias = diasDe(filtro);
+  const diasKm = dias.filter((d) => Number(d.km) > 0);
+  const conKmCarrera = todas.filter((c) => Number(c.km) > 0);
+  let carreras = todas;
+  let km = 0;
+  let fuenteKm = null;
+  let parcial = null;
+  if (diasKm.length > 0) {
+    km = diasKm.reduce((s, d) => s + (Number(d.km) || 0), 0);
+    fuenteKm = 'planilla';
+    if (diasKm.length < dias.length) {
+      const fechas = new Set(diasKm.map((d) => d.fecha));
+      carreras = todas.filter((c) => fechas.has(fechaDe(c.fechaHora)));
+      parcial = { conKm: diasKm.length, total: dias.length, tipo: 'dias' };
+    }
+  } else if (conKmCarrera.length > 0) {
+    km = conKmCarrera.reduce((s, c) => s + (Number(c.km) || 0), 0);
+    fuenteKm = 'carreras';
+    if (conKmCarrera.length < todas.length) {
+      carreras = conKmCarrera;
+      parcial = { conKm: conKmCarrera.length, total: todas.length, tipo: 'carreras' };
+    }
+  }
   const neto = carreras.reduce((s, c) => s + (Number(c.tarifa) || 0) + (Number(c.propina) || 0), 0);
   const horas = horasDeCarreras(carreras);
-  const dias = diasDe(filtro);
-  const kmPlanilla = dias.reduce((s, d) => s + (Number(d.km) || 0), 0);
-  const kmCarreras = carreras.reduce((s, c) => s + (Number(c.km) || 0), 0);
-  const km = kmPlanilla > 0 ? kmPlanilla : kmCarreras;
-  const fuenteKm = kmPlanilla > 0 ? 'planilla' : kmCarreras > 0 ? 'carreras' : null;
   const rend = aNumero(S.ajustes.rendimiento);
   const precio = aNumero(S.ajustes.precioLitro);
   const costoKm = rend > 0 && precio > 0 ? precio / rend : null;
@@ -911,6 +948,7 @@ function gananciaReal(filtro) {
     horas,
     km,
     fuenteKm,
+    parcial,
     costoKm,
     bencina,
     real,
@@ -918,7 +956,7 @@ function gananciaReal(filtro) {
     porHora: horas >= 10 / 60 ? neto / horas : null,
     realPorHora: real !== null && horas >= 10 / 60 ? real / horas : null,
     realPorKm: real !== null && km > 0 ? real / km : null,
-    diasConKm: dias.filter((d) => Number(d.km) > 0).length,
+    diasConKm: diasKm.length,
     diasTotal: dias.length,
   };
 }
@@ -932,6 +970,7 @@ function hojaGanancia() {
       <button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-ganancia">Cerrar</button></div>
     <p class="suave chico" style="margin-top:6px">Lo que te entra menos la bencina. Así comparas una noche con otra sin engañarte.</p>
     <div class="grilla3" style="margin:12px 0">${botonesFiltroG()}</div>
+    ${g.parcial ? `<div class="aviso-caja" style="margin-bottom:12px">Solo miro ${g.parcial.tipo === 'dias' ? `los ${g.parcial.conKm} de ${g.parcial.total} días que tienen tablero anotado` : `las ${g.parcial.conKm} de ${g.parcial.total} carreras que tienen km`}. Cuando anotes el km de más días, esto se pone completo.</div>` : ''}
     <div class="tarjeta" style="margin-bottom:12px">
       <div class="suave chico">Te queda libre · ${ETIQUETA_FILTRO(f)}</div>
       <div class="cifra-grande">${g.real === null ? '—' : pesos(g.real)}</div>
@@ -957,7 +996,7 @@ function hojaGanancia() {
     </section>
     <p class="suave mini" style="margin-top:12px">${
       g.km > 0
-        ? `Los km salen ${g.fuenteKm === 'planilla' ? `de las jornadas de la planilla (${g.diasConKm} de ${g.diasTotal} días con tablero anotado)` : 'de las carreras que tienen km'}.`
+        ? `Los km salen ${g.fuenteKm === 'planilla' ? `del tablero anotado en la planilla` : 'de las carreras que tienen km'}.`
         : 'Todavía no hay km anotados: sin km no puedo calcular la bencina.'
     } La comisión de InDrive no se descuenta otra vez, porque tus montos ya vienen netos.</p>
     <button class="boton" style="margin-top:14px" data-accion="cerrar-ganancia">Volver</button>
