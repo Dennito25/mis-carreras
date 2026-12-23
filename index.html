@@ -388,6 +388,15 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
   #btn-tema { padding: 6px 9px 6px 7px; font-size: 11.5px; }
 }
 
+/* nota del pasajero: la que queda anotada en la planilla */
+.marca-nota { font-size: 11px; line-height: 1; opacity: 0.85; }
+.ficha-pasajero { background: var(--amarillo-suave); border: 1px solid #f4e3a1; padding: 11px 13px; margin: 0 0 10px; }
+.nota-pasajero { margin: 8px 0 0; font-size: 13px; line-height: 1.38; color: var(--tinta); white-space: pre-wrap; overflow-wrap: anywhere; }
+.aviso-nota { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: var(--amarillo-suave); border: 1px solid #f4e3a1; font-size: 13px; line-height: 1.38; color: var(--tinta); }
+.aviso-nota strong { font-size: 12px; color: var(--tinta2); }
+.aviso-nota span { overflow-wrap: anywhere; }
+:root[data-tema="oscuro"] .ficha-pasajero, :root[data-tema="oscuro"] .aviso-nota { background: #332a09; border-color: #5c4a12; }
+
 </style>
   </head>
   <body>
@@ -806,6 +815,7 @@ function filaCarrera(c, conFecha) {
         ${nombre ? `<span class="pasajero">${esc(nombre)}</span>` : ''}
         <span class="fila" style="gap:6px;justify-content:flex-start;flex-wrap:wrap">
           <span class="numeros suave chico">${horaDe(c.fechaHora)}</span>
+          ${(c.notas || '').trim() ? '<span class="marca-nota" title="Tiene nota">📝</span>' : ''}
           ${conFecha ? `<span class="numeros suave chico fecha-corta">${fechaCorta(c.fechaHora)}</span>` : ''}
           ${cancelada ? '<span class="etiqueta-cancelada">Cancelada</span>' : ''}
           <span class="pastilla">${esc(c.origenDato === 'driver' ? 'InDrive' : c.origenDato)}</span>
@@ -1308,6 +1318,41 @@ function vistaCarreras() {
   const total = lista.filter((c) => c.estado !== 'cancelada').reduce((s, c) => s + c.tarifa + c.propina, 0);
   const g = sumaDias(S.filtro, lista);
 
+  // Si esta buscando a alguien, primero la ficha de esa persona: cuantas carreras
+  // lleva, como viene de estrellas y la nota que quedo anotada.
+  const buscado = S.busqueda.toLowerCase().trim();
+  const fichas = [];
+  if (buscado) {
+    const vistos = new Map();
+    for (const c of lista) {
+      const n = (c.pasajero || '').trim();
+      if (!n || !n.toLowerCase().includes(buscado)) continue;
+      const k = n.toLowerCase();
+      if (!vistos.has(k)) vistos.set(k, { nombre: n, carreras: [], notas: [] });
+      const f = vistos.get(k);
+      f.carreras.push(c);
+      if ((c.notas || '').trim()) f.notas.push(c.notas.trim());
+    }
+    for (const f of vistos.values()) fichas.push(f);
+    fichas.sort((a, b) => (a.carreras[0].fechaHora < b.carreras[0].fechaHora ? 1 : -1));
+  }
+  const fichaHtml = fichas
+    .slice(0, 3)
+    .map((f) => {
+      const ult = f.carreras[0];
+      const est = estrellasDe(ult);
+      const nota = f.notas[0] || '';
+      return `<section class="tarjeta ficha-pasajero">
+      <div class="fila" style="align-items:center;gap:8px">
+        <strong style="font-size:15px">${esc(f.nombre)}</strong>
+        ${est ? filaEstrellas(est) : ''}
+        <span class="suave mini" style="margin-left:auto;white-space:nowrap">${f.carreras.length} carrera${f.carreras.length === 1 ? '' : 's'} · ${fechaCorta(ult.fechaHora)}</span>
+      </div>
+      ${nota ? `<p class="nota-pasajero">📝 ${esc(nota)}</p>` : '<p class="suave mini" style="margin:6px 0 0">Sin nota anotada.</p>'}
+    </section>`;
+    })
+    .join('');
+
   return `
   <div class="grilla3" style="margin-bottom:12px">
     ${['hoy', 'semana', 'todas']
@@ -1320,6 +1365,7 @@ function vistaCarreras() {
       .join('')}
   </div>
   <input class="campo" id="busqueda" placeholder="Buscar por sector o pasajero" value="${esc(S.busqueda)}" />
+  ${fichaHtml ? `<div style="margin-top:12px">${fichaHtml}</div>` : ''}
   <div class="fila suave chico" style="margin:12px 2px"><span>${lista.length} carreras</span><span class="numeros" style="color:var(--tinta);font-weight:700">${pesos(total)}</span></div>
   <div class="grilla3" style="margin:0 0 10px">
     <div class="tarjeta-cifra"><div class="rotulo">Gastos</div><div class="valor">${g.conGastos ? pesos(g.gastos) : '—'}</div></div>
@@ -1350,10 +1396,12 @@ function formCarrera(c) {
   const valorLocal = `${base.getFullYear()}-${p(base.getMonth() + 1)}-${p(base.getDate())}T${p(base.getHours())}:${p(base.getMinutes())}`;
   const estrellasValor = (c ? estrellasDe(c) : null) ?? 5;
   S.estrellasForm = estrellasValor;
+  const notaPlanilla = (c?.notas || '').trim();
   return `
   <section class="tarjeta">
     <div class="fila"><h2>${c ? 'Editar carrera' : 'Nueva carrera'}</h2>
       ${c ? '<button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-edicion">Cerrar</button>' : ''}</div>
+    ${notaPlanilla ? `<div class="aviso-nota"><strong>📝 Nota de la planilla</strong><span>${esc(notaPlanilla)}</span></div>` : ''}
     <div class="columna" style="margin-top:12px">
       <div><label class="etiqueta">Hora</label><input class="campo" type="datetime-local" id="f-hora" value="${c ? c.fechaHora.slice(0, 16) : valorLocal}" /></div>
       <div><label class="etiqueta">Pasajero</label><input class="campo" id="f-pasajero" value="${esc(c?.pasajero ?? '')}" placeholder="Nombre o apodo (opcional)" /></div>
@@ -1382,7 +1430,7 @@ function formCarrera(c) {
           ${c?.km && c?.kmFuente === 'estimado' ? '<p class="suave mini" style="margin:4px 0 0">Estimado con tu tabla</p>' : c?.km ? '<p class="suave mini" style="margin:4px 0 0">De la planilla</p>' : ''}</div>
         <div><label class="etiqueta">Minutos</label><input class="campo numeros" type="number" inputmode="numeric" id="f-min" value="${c?.minutos ?? ''}" placeholder="opcional" /></div>
       </div>
-      <div><label class="etiqueta">Notas</label><textarea class="campo" id="f-notas" placeholder="Lo que quieras recordar">${esc(c?.notas ?? '')}</textarea></div>
+      <div><label class="etiqueta">${notaPlanilla ? 'Nota tuya, aparte de la de la planilla' : 'Notas'}</label><textarea class="campo" id="f-notas" placeholder="${notaPlanilla ? 'Opcional' : 'Lo que quieras recordar'}">${esc(notaPlanilla ? '' : c?.notas ?? '')}</textarea></div>
       <button class="boton chico ${c?.estado === 'cancelada' ? 'rojo' : ''}" data-accion="cancelada" id="btn-cancelada">${
         c?.estado === 'cancelada' ? 'Marcada como cancelada' : 'Marcar como cancelada'
       }</button>
@@ -1935,7 +1983,7 @@ function guardarDesdeFormulario(base) {
     origenDato: base?.origenDato ?? 'a mano',
     idPlanilla: base?.idPlanilla ?? null,
     estrellas: S.estrellasForm ?? base?.estrellas ?? 5,
-    notas: $('#f-notas').value.trim(),
+    notas: $('#f-notas').value.trim() || (base?.notas || '').trim(),
     fotos: base?.fotos ?? [],
     creadaEn: base?.creadaEn ?? new Date().toISOString(),
     editadaEn: base ? new Date().toISOString() : null,
