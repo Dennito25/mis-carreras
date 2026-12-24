@@ -604,7 +604,16 @@ function activa() {
 function resumenDe(carreras, jornada) {
   const pagadas = carreras.filter((c) => c.estado !== 'cancelada');
   const bruto = pagadas.reduce((s, c) => s + (c.tarifa || 0) + (c.propina || 0), 0);
-  const comision = pagadas.reduce((s, c) => s + (c.comision || 0), 0);
+  // La comisión, en orden: la de las carreras, la que quedó anotada en la planilla
+  // (Jornadas) o, si no hay ninguna, la estimación con el %.
+  const comCarreras = pagadas.reduce((s, c) => s + (Number(c.comision) || 0), 0);
+  let comision = comCarreras;
+  if (!(comision > 0)) {
+    const f = pagadas.length ? fechaDe(pagadas[0].fechaHora) : hoyISO();
+    const diaP = diaEnPlanilla(f);
+    const comPlanilla = diaP ? Math.abs(Number(diaP.gastos) || 0) : 0;
+    comision = comPlanilla > 0 ? comPlanilla : (bruto * (aNumero(S.ajustes.comisionPct) || 0)) / 100;
+  }
   const gastos = 0;
   const neto = S.ajustes.montosNetos ? bruto : bruto - comision - gastos;
   const horas = jornada ? msTrabajado(jornada) / 3600000 : 0;
@@ -2569,6 +2578,14 @@ async function iniciar() {
   S.ajustes = { ...S.ajustes, ...(ajustes || {}) };
   S.jornadas = jornadas;
   S.carreras = carreras;
+
+  // Los montos de InDrive vienen BRUTOS: el 23-dic las 6 carreras sumaron 13.580 y la
+  // comision real fue 1.712,44. La app venia asumiendo que ya venian netos y mostraba
+  // el bruto como "neto hoy". Se corrige una sola vez; el interruptor queda en Ajustes.
+  if (S.ajustes.montosNetos === true) {
+    S.ajustes = { ...S.ajustes, montosNetos: false };
+    await DB.guardarAjustes(S.ajustes);
+  }
 
   // El precio de la bencina quedo guardado en 1.658 (el default viejo). Denni carga
   // a 1.657 desde el 23-dic: si sigue en el default, se corrige solo una vez.
