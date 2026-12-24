@@ -1264,6 +1264,8 @@ function diasReales() {
   const costoKm = rend > 0 && precio > 0 ? precio / rend : null;
   const salida = [];
   for (const dia of diasPlanilla()) {
+    // Solo los días con jornada anotada en la planilla (salida y término).
+    if (!(Number(dia.horasReloj) > 0)) continue;
     const fecha = dia.fecha;
     const d = mapa.get(fecha);
     const pagadas = (d ? d.carreras : []).filter((c) => c.estado !== 'cancelada');
@@ -1450,8 +1452,8 @@ function hojaSemana() {
         metrica === 'carrera'
           ? `Plata por hora arriba del auto, <strong>sin contar el tiempo de espera</strong>. Por eso los días con pocas carreras largas salen mejor de lo que son. Los minutos se estiman con tu promedio real (${numero(VEL_CARRERA)} km/h en 50 carreras con hora de subida y bajada). Toca un día para ver sus carreras. ${usados.length} día${usados.length === 1 ? '' : 's'} con carreras en el rango.`
           : metrica === 'hora'
-            ? 'Plata por hora trabajada (de la salida al término del turno). Toca un día para ver sus jornadas. ' + usados.length + ' jornada' + (usados.length === 1 ? '' : 's') + ' en el rango.'
-            : 'Plata que queda por jornada, promedio de ese día. Toca un día para ver sus jornadas. ' + usados.length + ' jornada' + (usados.length === 1 ? '' : 's') + ' en el rango.'
+            ? 'Plata por hora trabajada (de la salida al término del turno). Toca un día para ver sus jornadas. ' + usados.length + ' día' + (usados.length === 1 ? '' : 's') + ' con jornada en el rango.'
+            : 'Plata que queda por jornada, promedio de ese día. Toca un día para ver sus jornadas. ' + usados.length + ' día' + (usados.length === 1 ? '' : 's') + ' con jornada en el rango.'
       }</p>
     </section>
     ${
