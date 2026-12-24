@@ -405,6 +405,10 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 :root[data-tema="oscuro"] .aviso-nota .campo { border-color: #5c4a12; }
 :root[data-tema="oscuro"] .ficha-pasajero, :root[data-tema="oscuro"] .aviso-nota { background: #332a09; border-color: #5c4a12; }
 
+/* aviso de dato que falta en una carrera (km sin anotar) */
+.etiqueta-falta { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.01em; color: #8a5a00; background: #fff2d6; border-radius: 999px; padding: 2px 7px; }
+:root[data-tema="oscuro"] .etiqueta-falta { color: #ffd88a; background: #3a2c10; }
+
 </style>
   </head>
   <body>
@@ -814,7 +818,7 @@ function filaEstrellas(n) {
   return `<span class="estrellas" aria-label="${n} de 5 estrellas">${html}</span>`;
 }
 
-function filaCarrera(c, conFecha) {
+function filaCarrera(c, conFecha, avisarKm) {
   const cancelada = c.estado === 'cancelada';
   const nombre = (c.pasajero || '').trim();
   const est = estrellasDe(c);
@@ -828,6 +832,7 @@ function filaCarrera(c, conFecha) {
           ${(c.notas || '').trim() ? '<span class="marca-nota" title="Tiene nota">📝</span>' : ''}
           ${conFecha ? `<span class="numeros suave chico fecha-corta">${fechaCorta(c.fechaHora)}</span>` : ''}
           ${cancelada ? '<span class="etiqueta-cancelada">Cancelada</span>' : ''}
+          ${avisarKm && !cancelada && !(Number(c.km) > 0) ? '<span class="etiqueta-falta">sin km</span>' : ''}
           <span class="pastilla">${esc(c.origenDato === 'driver' ? 'InDrive' : c.origenDato)}</span>
           ${est ? filaEstrellas(est) : ''}
         </span>
@@ -889,41 +894,55 @@ function vistaCalendario() {
 
 function detalleDia(iso) {
   const d = datosPorDia().get(iso);
-  const enPlanilla = diaEnPlanilla(iso);
+  const dia = diaEnPlanilla(iso);
   const carreras = (d ? d.carreras : []).slice().sort((a, b) => (a.fechaHora < b.fechaHora ? 1 : -1));
   const pagadas = carreras.filter((c) => c.estado !== 'cancelada');
   const bruto = pagadas.reduce((s, c) => s + (Number(c.tarifa) || 0) + (Number(c.propina) || 0), 0);
 
-  // Comisión: la de las carreras si viene, si no la de la planilla (Jornadas), si no el %.
+  // Comisión: manda la que quedó anotada en la planilla (Jornadas). Si ese día no
+  // tiene jornada, se suman las de las carreras; si tampoco hay, se estima con el %.
   const pct = aNumero(S.ajustes.comisionPct) || 0;
   const comCarreras = pagadas.reduce((s, c) => s + (Number(c.comision) || 0), 0);
-  const comPlanilla = enPlanilla ? Math.abs(Number(enPlanilla.gastos) || 0) : 0;
-  const comision = comCarreras > 0 ? comCarreras : comPlanilla > 0 ? comPlanilla : (bruto * pct) / 100;
-  const comisionEstimada = !(comCarreras > 0) && !(comPlanilla > 0);
+  const comPlanilla = dia ? Math.abs(Number(dia.gastos) || 0) : 0;
+  const comision = comPlanilla > 0 ? comPlanilla : comCarreras > 0 ? comCarreras : (bruto * pct) / 100;
+  const comisionFuente = comPlanilla > 0 ? 'planilla' : comCarreras > 0 ? 'carreras' : 'estimada';
+  const comisionEstimada = comisionFuente === 'estimada';
 
-  // Km del día: los de las carreras si están, si no el tablero, si no la tabla.
-  const conKm = pagadas.filter((c) => Number(c.km) > 0 || c.kmFuente === 'real' || c.kmFuente === 'estimado');
-  let km = conKm.reduce((s, c) => s + (Number(c.km) || 0), 0);
-  let kmFuente = conKm.length ? 'carreras' : null;
-  if (!(km > 0) && enPlanilla && Number(enPlanilla.km) > 0) {
-    km = Number(enPlanilla.km);
-    kmFuente = 'tablero';
-  }
-  if (!(km > 0)) {
-    km = pagadas.reduce((s, c) => s + kmDesdeTarifa((Number(c.tarifa) || 0) + (Number(c.propina) || 0)), 0);
-    kmFuente = km > 0 ? 'tabla' : null;
-  }
+  // Km: manda el tablero del turno. Si no está, se suman los de las carreras, y si a
+  // alguna le falta el km el día queda incompleto: no se da un total a medias.
+  const kmCarreras = pagadas.reduce((s, c) => s + (Number(c.km) || 0), 0);
+  const sinKm = pagadas.filter((c) => !(Number(c.km) > 0));
+  const kmTablero = dia && Number(dia.km) > 0 ? Number(dia.km) : 0;
+  const km = kmTablero > 0 ? kmTablero : kmCarreras;
+  const kmFuente = kmTablero > 0 ? 'tablero' : kmCarreras > 0 ? 'carreras' : null;
+  const incompleto = !(kmTablero > 0) && sinKm.length > 0;
 
   const rend = aNumero(S.ajustes.rendimiento);
   const precio = aNumero(S.ajustes.precioLitro);
   const costoKm = rend > 0 && precio > 0 ? precio / rend : null;
-  const bencina = costoKm !== null && km > 0 ? km * costoKm : null;
-  const neto = bruto - comision - (bencina || 0);
+  const bencina = !incompleto && costoKm !== null && km > 0 ? km * costoKm : null;
+  const neto = incompleto ? null : bruto - comision - (bencina || 0);
 
+  // Horas: manda la jornada (salida a término). Si el día no tiene jornada queda lo
+  // de la planilla o, en último caso, de la primera a la última carrera.
   const mins = pagadas.map((c) => minutosDe(c.fechaHora)).filter((m) => m !== null);
-  let horas = mins.length ? (Math.max(...mins) - Math.min(...mins)) / 60 : 0;
-  if (!(horas > 0) && enPlanilla && Number(enPlanilla.horas) > 0) horas = Number(enPlanilla.horas);
-  const porHora = horas >= 10 / 60 ? neto / horas : null;
+  const horasCarreras = mins.length ? (Math.max(...mins) - Math.min(...mins)) / 60 : 0;
+  let horas = 0;
+  let horasEfectivas = 0;
+  let horasFuente = null;
+  if (dia && Number(dia.horasReloj) > 0) {
+    horas = Number(dia.horasReloj);
+    horasEfectivas = Number(dia.horasEfectivas) || 0;
+    horasFuente = 'jornada';
+  } else if (dia && Number(dia.horas) > 0) {
+    horas = Number(dia.horas);
+    horasFuente = 'planilla';
+  } else if (horasCarreras > 0) {
+    horas = horasCarreras;
+    horasFuente = 'carreras';
+  }
+  const porHora = neto !== null && horas >= 10 / 60 ? neto / horas : null;
+  const porHoraEfectiva = neto !== null && horasEfectivas > 0 ? neto / horasEfectivas : null;
   const valor = (t) => `<span class="texto">${t}</span>`;
 
   const detallesBencina = [];
@@ -931,29 +950,69 @@ function detalleDia(iso) {
   if (precio > 0) detallesBencina.push(pesos(precio) + ' el litro');
   if (rend > 0) detallesBencina.push(`${numero(rend)} km por litro`);
 
+  const nombresSinKm = sinKm.map((c) => (c.pasajero || '').trim() || horaDe(c.fechaHora));
+  const avisoIncompleto = incompleto
+    ? `<div class="tarjeta" style="margin-top:12px;border-left:4px solid var(--amarillo)">
+        <strong>Día incompleto</strong>
+        <div class="suave chico">Falta el km de ${sinKm.length} carrera${sinKm.length === 1 ? '' : 's'}: ${esc(nombresSinKm.join(', '))}. Sin ese dato no doy el total del día, porque saldría a medias.</div>
+      </div>`
+    : '';
+
+  const notaKm =
+    kmFuente === 'tablero'
+      ? kmCarreras > 0
+        ? `Los ${numero(km)} km son los del tablero del turno; las carreras suman ${numero(kmCarreras)} km con pasajero.`
+        : `Los ${numero(km)} km son los del tablero del turno.`
+      : kmFuente === 'carreras'
+        ? `Los ${numero(km)} km son la suma de las carreras.`
+        : '';
+  const notaHoras =
+    horasFuente === 'jornada'
+      ? `Horas: de la salida al término del turno (${duracion(horas * 3600000)})${
+          horasEfectivas > 0 && horas - horasEfectivas >= 0.05
+            ? `; descontando la pausa son ${duracion(horasEfectivas * 3600000)}${
+                porHoraEfectiva !== null ? `, o sea ${pesos(porHoraEfectiva)} la hora` : ''
+              }`
+            : ''
+        }.`
+      : horasFuente === 'carreras'
+        ? 'Horas: de la primera a la última carrera, porque ese día no tiene jornada anotada.'
+        : '';
+  const notaComision =
+    comisionFuente === 'planilla'
+      ? 'La comisión viene de la planilla (Jornadas).'
+      : comisionFuente === 'carreras'
+        ? 'La comisión viene de las carreras.'
+        : `La comisión es una estimación al ${numero(pct)}%.`;
+  const notaExtra = [notaKm, notaHoras].filter(Boolean).join(' ');
+
   return `<div class="hoja">
     <div class="fila"><h2>${capitalizar(fechaLarga(iso))}</h2>
       <button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-dia">Cerrar</button></div>
     <div class="tarjeta" style="margin-top:12px">
       <div class="suave chico">Te queda el día, después de comisión y bencina</div>
-      <div class="cifra-grande">${pesos(neto)}</div>
+      <div class="cifra-grande">${neto === null ? valor('día incompleto') : pesos(neto)}</div>
       <div class="suave chico">${porHora === null ? '' : `${pesos(porHora)} por hora · `}${pagadas.length} carrera${pagadas.length === 1 ? '' : 's'}${carreras.length - pagadas.length ? ` · ${carreras.length - pagadas.length} cancelada${carreras.length - pagadas.length === 1 ? '' : 's'}` : ''}${horas > 0 ? ` · ${duracion(horas * 3600000)}` : ''}</div>
     </div>
-    <div class="grilla2">
+    ${avisoIncompleto}
+    <div class="grilla2"${incompleto ? ' style="margin-top:12px"' : ''}>
       <div class="tarjeta-cifra"><div class="rotulo">Bruto</div><div class="valor">${pesos(bruto)}</div></div>
       <div class="tarjeta-cifra"><div class="rotulo">Comisión${comisionEstimada ? ` ${numero(pct)}%` : ''}</div><div class="valor">${bruto > 0 ? '−' + pesos(comision) : pesos(0)}</div></div>
-      <div class="tarjeta-cifra"><div class="rotulo">Bencina</div><div class="valor">${bencina === null ? valor('falta el dato') : '−' + pesos(bencina)}</div></div>
-      <div class="tarjeta-cifra"><div class="rotulo">Km</div><div class="valor">${km > 0 ? numero(km) : valor('sin km')}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Bencina</div><div class="valor">${bencina === null ? valor(incompleto ? 'falta el km' : 'falta el dato') : '−' + pesos(bencina)}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Km${incompleto ? ' (parcial)' : ''}</div><div class="valor">${km > 0 ? numero(km) : valor('sin km')}</div></div>
       <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${horas > 0 ? duracion(horas * 3600000) : valor('sin horas')}</div></div>
-      <div class="tarjeta-cifra"><div class="rotulo">Por hora</div><div class="valor">${porHora === null ? valor('falta el dato') : pesos(porHora)}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Por hora</div><div class="valor">${porHora === null ? valor(neto === null ? 'falta el km' : 'falta el dato') : pesos(porHora)}</div></div>
     </div>
     <p class="suave mini" style="margin-top:10px">${
       bencina === null
-        ? 'La bencina queda sin calcular: falta el km del día o los datos del auto (rinde y precio del litro, en Ganancia real).'
+        ? incompleto
+          ? 'La bencina queda sin calcular hasta tener el km de todas las carreras.'
+          : 'La bencina queda sin calcular: falta el km del día o los datos del auto (rinde y precio del litro, en Ganancia real).'
         : `Bencina: ${numero(km)} km × ${pesos(precio)} el litro ÷ ${numero(rend)} km por litro.`
-    } La comisión ${comisionEstimada ? `es una estimación al ${numero(pct)}%` : 'viene de la planilla'}.</p>
+    } ${notaComision}</p>
+    ${notaExtra ? `<p class="suave mini">${notaExtra}</p>` : ''}
     <button class="boton grande naranja" style="margin-top:14px" data-accion="agregar-dia" data-dia="${iso}">+ Agregar carrera</button>
-    ${carreras.length ? `<section class="tarjeta" style="padding:6px 16px;margin-top:12px"><ul class="lista">${carreras.map(filaCarrera).join('')}</ul></section>` : `<p class="suave chico centro" style="margin-top:14px">Este día no tiene carreras guardadas.</p>`}
+    ${carreras.length ? `<section class="tarjeta" style="padding:6px 16px;margin-top:12px"><ul class="lista">${carreras.map((c) => filaCarrera(c, false, true)).join('')}</ul></section>` : `<p class="suave chico centro" style="margin-top:14px">Este día no tiene carreras guardadas.</p>`}
     <button class="boton" style="margin-top:14px" data-accion="cerrar-dia">Volver al calendario</button>
   </div>`;
 }
@@ -1116,6 +1175,15 @@ function hojaGanancia() {
   const f = S.filtroG || 'todas';
   const g = gananciaReal(f);
   const faltaCombustible = g.costoKm === null;
+  const uc = S.ajustes.ultimaCarga;
+  const ultimaCargaHtml =
+    uc && Number(uc.precio) > 0
+      ? `<p class="suave mini" style="margin-top:10px">Último cargamento en la planilla: ${fechaCorta(uc.fecha + 'T12:00:00')}, ${numero(uc.litros)} L por ${pesos(uc.monto)} = ${pesos(uc.precio)} el litro.${
+          Number(S.ajustes.precioLitro) === Number(uc.precio)
+            ? ''
+            : ` <button class="boton chico" style="width:auto;padding:0 10px;display:inline-block" data-accion="usar-precio" data-precio="${uc.precio}">Usar ${pesos(uc.precio)}</button>`
+        }</p>`
+      : '';
   const bloqueCombustible = `<section class="tarjeta" style="margin-bottom:12px">
       <h3>Lo que gasta tu auto</h3>
       <p class="suave chico">Con estos dos números saco la bencina de cada jornada.</p>
@@ -1127,6 +1195,7 @@ function hojaGanancia() {
       </div>
       <button class="boton chico verde" style="margin-top:10px" data-accion="guardar-combustible">Guardar</button>
       ${g.costoKm !== null ? `<p class="suave mini" style="margin-top:8px">La bencina te sale ${pesos(g.costoKm)} por km.</p>` : `<p class="mini" style="margin-top:8px;color:var(--amarillo)">Falta uno de los dos números: sin eso no puedo calcular la bencina.</p>`}
+      ${ultimaCargaHtml}
     </section>`;
   const valor = (t) => (typeof t === 'number' ? pesos(t) : `<span class="texto">${t}</span>`);
   return `<div class="hoja">
@@ -1378,11 +1447,11 @@ function vistaCarreras() {
   ${fichaHtml ? `<div style="margin-top:12px">${fichaHtml}</div>` : ''}
   <div class="fila suave chico" style="margin:12px 2px"><span>${lista.length} carreras</span><span class="numeros" style="color:var(--tinta);font-weight:700">${pesos(total)}</span></div>
   <div class="grilla3" style="margin:0 0 10px">
-    <div class="tarjeta-cifra"><div class="rotulo">Gastos</div><div class="valor">${g.conGastos ? pesos(g.gastos) : '—'}</div></div>
+    <div class="tarjeta-cifra"><div class="rotulo">Comisión</div><div class="valor">${g.conGastos ? pesos(g.gastos) : '—'}</div></div>
     <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${g.horas > 0 ? duracion(g.horas * 3600000) : '—'}</div></div>
     <div class="tarjeta-cifra"><div class="rotulo">Km</div><div class="valor">${g.conKm ? numero(g.km) : '—'}</div></div>
   </div>
-  ${g.dias > 0 && (g.conGastos < g.dias || g.conKm < g.dias) ? `<p class="suave mini" style="margin:-4px 2px 10px">Gastos y km salen de las jornadas anotadas en la planilla.</p>` : ''}
+  ${g.dias > 0 && (g.conGastos < g.dias || g.conKm < g.dias) ? `<p class="suave mini" style="margin:-4px 2px 10px">La comisión y los km salen de las jornadas anotadas en la planilla.</p>` : ''}
   <div class="grilla2" style="margin:0 0 12px">
     <button class="boton" style="flex-direction:column;gap:3px;font-size:13.5px" data-accion="ver-sectores"><span style="font-size:20px">📍</span>Dónde esperar</button>
     <button class="boton" style="flex-direction:column;gap:3px;font-size:13.5px" data-accion="abrir-horas"><span style="font-size:20px">🕒</span>Mejores horas</button>
@@ -1838,6 +1907,15 @@ async function accion(nombre, datos) {
       S.filtroG = datos.filtro;
       pintarCapa();
       break;
+    case 'usar-precio': {
+      const p = aNumero(datos.precio);
+      if (!(p > 0)) break;
+      S.ajustes = { ...S.ajustes, precioLitro: p };
+      await DB.guardarAjustes(S.ajustes);
+      pintarCapa();
+      avisar(`Listo, la bencina quedó en ${pesos(p)} el litro`);
+      break;
+    }
     case 'guardar-combustible': {
       const rend = aNumero($('#g-rend').value);
       const precio = aNumero($('#g-precio').value);
@@ -2356,11 +2434,13 @@ async function sincronizar(silencioso = false) {
     if (!res.ok) throw new Error('El servidor respondió ' + res.status);
     const texto = await res.text();
     let filas;
+    let bencinaPlanilla = null;
     try {
       const datos = JSON.parse(texto);
       if (!datos || datos.ok === false) throw new Error(datos?.error || 'La clave no sirve o la planilla no respondió.');
       filas = [datos.cabecera, ...datos.filas];
       diasPlanilla = Array.isArray(datos.dias) ? datos.dias : null;
+      bencinaPlanilla = datos.bencina && Number(datos.bencina.precio) > 0 ? datos.bencina : null;
     } catch (e) {
       if (texto.trim().startsWith('{') || texto.trim().startsWith('[')) throw e;
       filas = parseCSV(texto);
@@ -2433,7 +2513,7 @@ async function sincronizar(silencioso = false) {
       }
     }
 
-    S.ajustes = { ...S.ajustes, ultimaSync: new Date().toISOString(), dias: diasPlanilla ?? S.ajustes.dias };
+    S.ajustes = { ...S.ajustes, ultimaSync: new Date().toISOString(), dias: diasPlanilla ?? S.ajustes.dias, ultimaCarga: bencinaPlanilla ?? S.ajustes.ultimaCarga ?? null };
     await DB.guardarAjustes(S.ajustes);
     S.sinConexion = false;
     S.respaldoCuando = null;
@@ -2486,6 +2566,13 @@ async function iniciar() {
   S.ajustes = { ...S.ajustes, ...(ajustes || {}) };
   S.jornadas = jornadas;
   S.carreras = carreras;
+
+  // El precio de la bencina quedo guardado en 1.658 (el default viejo). Denni carga
+  // a 1.657 desde el 23-dic: si sigue en el default, se corrige solo una vez.
+  if (Number(S.ajustes.precioLitro) === 1658) {
+    S.ajustes = { ...S.ajustes, precioLitro: 1657 };
+    await DB.guardarAjustes(S.ajustes);
+  }
 
   // Los que ya tienen nombre de pasajero y no tenían nota quedan con 5 estrellas.
   for (const c of S.carreras.filter((x) => (x.pasajero || '').trim() && estrellasDe(x) === null)) {
