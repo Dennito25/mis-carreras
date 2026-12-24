@@ -1060,8 +1060,11 @@ function minutosDe(iso) {
 function sumaDias(filtro, carreras) {
   const dias = diasDe(filtro);
   const suma = (k) => dias.reduce((s, d) => s + (Number(d[k]) || 0), 0);
+  // Las horas salen de la jornada anotada (salida a término). Solo si esos días no
+  // tienen jornada se usa lo que hay: de la primera a la última carrera.
+  const horasPlanilla = dias.reduce((s, d) => s + (Number(d.horasReloj) > 0 ? Number(d.horasReloj) : Number(d.horas) || 0), 0);
   return {
-    horas: horasDeCarreras(carreras || []),
+    horas: horasPlanilla > 0 ? horasPlanilla : horasDeCarreras(carreras || []),
     gastos: suma('gastos'),
     km: suma('km'),
     dias: dias.length,
