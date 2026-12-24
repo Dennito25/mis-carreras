@@ -1178,7 +1178,7 @@ function hojaGanancia() {
   const uc = S.ajustes.ultimaCarga;
   const ultimaCargaHtml =
     uc && Number(uc.precio) > 0
-      ? `<p class="suave mini" style="margin-top:10px">Último cargamento en la planilla: ${fechaCorta(uc.fecha + 'T12:00:00')}, ${numero(uc.litros)} L por ${pesos(uc.monto)} = ${pesos(uc.precio)} el litro.${
+      ? `<p class="suave mini" style="margin-top:10px">Último cargamento en la planilla: ${fechaCorta(uc.fecha + 'T12:00:00')}, ${numero(uc.litros, 2)} L por ${pesos(uc.monto)} = ${pesos(uc.precio)} el litro.${
           Number(S.ajustes.precioLitro) === Number(uc.precio)
             ? ''
             : ` <button class="boton chico" style="width:auto;padding:0 10px;display:inline-block" data-accion="usar-precio" data-precio="${uc.precio}">Usar ${pesos(uc.precio)}</button>`
