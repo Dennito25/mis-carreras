@@ -437,9 +437,9 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 :root[data-tema="oscuro"] .cifra-grande { color: #2ee6a8; }
 
 /* gráfico de la semana */
-.semana-barras { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 210px; align-items: stretch; }
+.semana-barras { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; height: 210px; align-items: stretch; overflow: hidden; }
 .semana-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; background: none; border: 0; padding: 0; font: inherit; color: var(--tinta2); cursor: pointer; }
-.semana-valor { font-size: 10.5px; font-weight: 700; color: var(--tinta); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.semana-valor { font-size: 10px; font-weight: 700; color: var(--tinta); font-variant-numeric: tabular-nums; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: clip; }
 .semana-pista { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
 .semana-barra { width: 78%; border-radius: 10px 10px 4px 4px; background: linear-gradient(180deg, #6d5bff, #4536d8); min-height: 5px; }
 .semana-nombre { font-size: 11px; font-weight: 700; color: var(--tinta2); }
@@ -1399,7 +1399,7 @@ function hojaSemana() {
         .filter(Boolean)
         .join(' ');
       return `<button class="${clases}" data-accion="semana-dia" data-dia="${a.i}">
-        <span class="semana-valor">${v === null ? '—' : pesos(v)}</span>
+        <span class="semana-valor">${v === null ? '—' : milesCorto(v)}</span>
         <span class="semana-pista"><span class="semana-barra" style="height:${alto}%"></span></span>
         <span class="semana-nombre">${a.corto}</span>
         <span class="semana-n">${a.n ? `n=${a.n}` : 'n=0'}</span>
