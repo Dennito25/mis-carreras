@@ -436,6 +436,27 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 :root[data-tema="oscuro"] .pastilla { background: #2a2a4d; color: #b9b4ff; }
 :root[data-tema="oscuro"] .cifra-grande { color: #2ee6a8; }
 
+/* gráfico de la semana */
+.semana-barras { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 210px; align-items: stretch; }
+.semana-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; background: none; border: 0; padding: 0; font: inherit; color: var(--tinta2); cursor: pointer; }
+.semana-valor { font-size: 10.5px; font-weight: 700; color: var(--tinta); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.semana-pista { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.semana-barra { width: 78%; border-radius: 10px 10px 4px 4px; background: linear-gradient(180deg, #6d5bff, #4536d8); min-height: 5px; }
+.semana-nombre { font-size: 11px; font-weight: 700; color: var(--tinta2); }
+.semana-n { font-size: 9.5px; opacity: 0.8; }
+.semana-col.poco .semana-barra { background: linear-gradient(180deg, #5a5a75, #3d3d52); }
+.semana-col.sin-dato .semana-barra { background: #2a2a3d; }
+.semana-col.mejor .semana-barra { background: linear-gradient(180deg, #3ddca0, #2ee6a8); }
+.semana-col.peor .semana-barra { background: linear-gradient(180deg, #f5a623, #d98a12); }
+.semana-col.elegido { color: var(--tinta); }
+.semana-col.elegido .semana-nombre { color: var(--tinta); }
+:root[data-tema="oscuro"] .semana-col.elegido .semana-barra { box-shadow: 0 0 0 2px rgba(91, 75, 255, 0.55); }
+:root:not([data-tema="oscuro"]) .semana-barra { background: linear-gradient(180deg, #8b7bff, #5b4bff); }
+:root:not([data-tema="oscuro"]) .semana-col.poco .semana-barra { background: linear-gradient(180deg, #c9c9d6, #a5a5b8); }
+:root:not([data-tema="oscuro"]) .semana-col.sin-dato .semana-barra { background: #e3ebf6; }
+:root:not([data-tema="oscuro"]) .semana-col.mejor .semana-barra { background: linear-gradient(180deg, #4ee0b0, #0fb9a6); }
+:root:not([data-tema="oscuro"]) .semana-col.peor .semana-barra { background: linear-gradient(180deg, #ffc14d, #f5a623); }
+
 </style>
   </head>
   <body>
@@ -498,6 +519,10 @@ const ESTADO_INICIAL = {
   ganancia: false,
   horas: false,
   filtroG: 'todas',
+  semana: false,
+  semanaRango: '8',
+  semanaMetrica: 'plata',
+  semanaDia: null,
   sinConexion: false,
   respaldoCuando: null,
   pendientes: false,
@@ -807,6 +832,7 @@ function vistaInicio() {
   </section>
 
   <button class="boton" style="margin-bottom:10px" data-accion="abrir-ganancia">💰 Ganancia real, con la bencina descontada</button>
+  <button class="boton" style="margin-bottom:10px" data-accion="abrir-semana">📅 Qué día de la semana conviene</button>
   <button class="boton" style="margin-bottom:12px" data-accion="abrir-pendientes">📋 Qué falta completar${pendientes().total ? ` (${pendientes().total})` : ''}</button>
 
   <button class="boton grande naranja" data-accion="ir" data-vista="agregar">+ Agregar carrera</button>
@@ -1228,6 +1254,224 @@ function gananciaReal(filtro) {
     realPorHora: real !== null && horas >= 10 / 60 ? real / horas : null,
     realPorKm: real !== null && km > 0 ? real / km : null,
   };
+}
+
+/* ---------- semana: qué día conviene ---------- */
+function diasReales() {
+  const mapa = datosPorDia();
+  const rend = aNumero(S.ajustes.rendimiento);
+  const precio = aNumero(S.ajustes.precioLitro);
+  const costoKm = rend > 0 && precio > 0 ? precio / rend : null;
+  const salida = [];
+  for (const dia of diasPlanilla()) {
+    const fecha = dia.fecha;
+    const d = mapa.get(fecha);
+    const pagadas = (d ? d.carreras : []).filter((c) => c.estado !== 'cancelada');
+    const bruto = pagadas.reduce((s, c) => s + (Number(c.tarifa) || 0) + (Number(c.propina) || 0), 0);
+    const comCarreras = pagadas.reduce((s, c) => s + (Number(c.comision) || 0), 0);
+    const comPlanilla = Math.abs(Number(dia.gastos) || 0);
+    const comision = comPlanilla > 0 ? comPlanilla : comCarreras;
+    const km = Number(dia.km) > 0 ? Number(dia.km) : pagadas.reduce((s, c) => s + (Number(c.km) || 0), 0);
+    const bencina = costoKm !== null && km > 0 ? km * costoKm : 0;
+    const horas = Number(dia.horasReloj) > 0 ? Number(dia.horasReloj) : Number(dia.horas) || 0;
+    const neto = bruto - comision - bencina;
+    if (!(bruto > 0) && !(horas > 0)) continue;
+    salida.push({ fecha, bruto, comision, bencina, km, neto, horas, netoHora: horas >= 0.25 ? neto / horas : null });
+  }
+  return salida.sort((a, b) => (a.fecha < b.fecha ? -1 : 1));
+}
+
+// Velocidad promedio real de sus carreras: 50 carreras con hora de subida y
+// bajada en la planilla dieron 125,8 km en 429 minutos = 17,6 km/h.
+const VEL_CARRERA = 17.6;
+
+const DIAS_SEMANA = [
+  { nombre: 'lunes', corto: 'Lun' },
+  { nombre: 'martes', corto: 'Mar' },
+  { nombre: 'miércoles', corto: 'Mié' },
+  { nombre: 'jueves', corto: 'Jue' },
+  { nombre: 'viernes', corto: 'Vie' },
+  { nombre: 'sábado', corto: 'Sáb' },
+  { nombre: 'domingo', corto: 'Dom' },
+];
+
+function semanaDatos() {
+  const rango = S.semanaRango || '8';
+  const dias = diasReales();
+  let desde = null;
+  if (rango !== 'todo') {
+    const semanas = Number(rango) || 8;
+    desde = new Date(Date.now() - (semanas * 7 - 1) * 86400000).toISOString().slice(0, 10);
+  }
+  const usados = dias.filter((d) => !desde || d.fecha >= desde);
+  const acc = DIAS_SEMANA.map((d, i) => ({ ...d, i, n: 0, neto: 0, horas: 0, dias: [] }));
+  for (const d of usados) {
+    const w = (new Date(d.fecha + 'T12:00:00').getDay() + 6) % 7;
+    const a = acc[w];
+    a.n += 1;
+    a.neto += d.neto;
+    a.horas += d.horas;
+    a.dias.push(d);
+  }
+  for (const a of acc) {
+    a.netoDia = a.n ? a.neto / a.n : null;
+    a.netoHora = a.horas >= 0.25 ? a.neto / a.horas : null;
+    a.ultima = a.dias.length ? a.dias[a.dias.length - 1].fecha : null;
+    a.suficiente = a.n >= 3;
+  }
+  const metrica = S.semanaMetrica || 'plata';
+  if (metrica === 'carrera') {
+    // Segunda lectura: plata por hora arriba del auto, sin contar la espera.
+    const porDia = new Map();
+    for (const c of S.carreras) {
+      if (c.estado === 'cancelada') continue;
+      const fecha = fechaDe(c.fechaHora);
+      if (desde && fecha < desde) continue;
+      const km = Number(c.km) || 0;
+      if (!(km > 0)) continue;
+      const d = porDia.get(fecha) || { fecha, plata: 0, horas: 0, carreras: 0 };
+      d.plata += (Number(c.tarifa) || 0) + (Number(c.propina) || 0);
+      d.horas += km / VEL_CARRERA;
+      d.carreras += 1;
+      porDia.set(fecha, d);
+    }
+    const accC = DIAS_SEMANA.map((d, i) => ({ ...d, i, n: 0, neto: 0, horas: 0, dias: [] }));
+    for (const d of [...porDia.values()].sort((a, b) => (a.fecha < b.fecha ? -1 : 1))) {
+      const w = (new Date(d.fecha + 'T12:00:00').getDay() + 6) % 7;
+      const a = accC[w];
+      a.n += d.carreras;
+      a.neto += d.plata;
+      a.horas += d.horas;
+      a.dias.push({ fecha: d.fecha, neto: d.plata, horas: d.horas, netoHora: d.horas > 0 ? d.plata / d.horas : null, carreras: d.carreras });
+    }
+    for (const a of accC) {
+      a.netoDia = a.n ? a.neto / a.n : null;
+      a.netoHora = a.horas > 0 ? a.neto / a.horas : null;
+      a.ultima = a.dias.length ? a.dias[a.dias.length - 1].fecha : null;
+      a.suficiente = a.n >= 5;
+    }
+    const valorC = (a) => a.netoHora;
+    let mejorC = null;
+    let peorC = null;
+    for (const a of accC) {
+      const v = valorC(a);
+      if (!a.suficiente || v === null) continue;
+      if (mejorC === null || v > valorC(mejorC)) mejorC = a;
+      if (peorC === null || v < valorC(peorC)) peorC = a;
+    }
+    return { acc: accC, usados: [...porDia.values()], desde, metrica, valor: valorC, mejor: mejorC, peor: peorC, porCarrera: true };
+  }
+  const valor = (a) => (metrica === 'hora' ? a.netoHora : a.netoDia);
+  let mejor = null;
+  let peor = null;
+  for (const a of acc) {
+    const v = valor(a);
+    if (!a.suficiente || v === null) continue;
+    if (mejor === null || v > valor(mejor)) mejor = a;
+    if (peor === null || v < valor(peor)) peor = a;
+  }
+  return { acc, usados, desde, metrica, valor, mejor, peor };
+}
+
+function hojaSemana() {
+  const { acc, usados, metrica, valor, mejor, peor } = semanaDatos();
+  const conDato = acc.filter((a) => a.n > 0);
+  const max = Math.max(0, ...conDato.map((a) => Math.max(0, valor(a) || 0)));
+  const rangoBtn = (v, t) =>
+    `<button class="boton chico ${(S.semanaRango || '8') === v ? 'activo' : ''}" data-accion="semana-rango" data-rango="${v}">${t}</button>`;
+  const metBtn = (v, t) =>
+    `<button class="boton chico ${(S.semanaMetrica || 'plata') === v ? 'activo' : ''}" data-accion="semana-metrica" data-metrica="${v}">${t}</button>`;
+
+  const barras = acc
+    .map((a) => {
+      const v = valor(a);
+      const alto = v !== null && max > 0 ? Math.max(6, Math.round((Math.max(0, v) / max) * 100)) : 0;
+      const clases = [
+        'semana-col',
+        a.n === 0 ? 'sin-dato' : '',
+        a.n > 0 && !a.suficiente ? 'poco' : '',
+        mejor && mejor.i === a.i ? 'mejor' : '',
+        peor && peor.i === a.i && (!mejor || mejor.i !== a.i) ? 'peor' : '',
+        S.semanaDia === a.i ? 'elegido' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      return `<button class="${clases}" data-accion="semana-dia" data-dia="${a.i}">
+        <span class="semana-valor">${v === null ? '—' : pesos(v)}</span>
+        <span class="semana-pista"><span class="semana-barra" style="height:${alto}%"></span></span>
+        <span class="semana-nombre">${a.corto}</span>
+        <span class="semana-n">${a.n ? `n=${a.n}` : 'n=0'}</span>
+      </button>`;
+    })
+    .join('');
+
+  const sel = S.semanaDia !== null && acc[S.semanaDia] ? acc[S.semanaDia] : null;
+  const detalle = sel
+    ? `<section class="tarjeta" style="margin-top:12px">
+        <div class="fila"><h3>${capitalizar(sel.nombre)}</h3><span class="suave chico">${sel.n} jornada${sel.n === 1 ? '' : 's'}</span></div>
+        ${
+          sel.n
+            ? `<ul class="lista">${sel.dias
+                .slice()
+                .reverse()
+                .map(
+                  (d) => `<li><button class="item" data-accion="ver-dia" data-dia="${d.fecha}">
+                    <span style="min-width:0;flex:1">
+                      <span class="pasajero">${fechaCorta(d.fecha + 'T12:00:00')}</span>
+                      <span class="suave chico">${d.carreras ? d.carreras + ' carrera' + (d.carreras === 1 ? '' : 's') + ' · ' : ''}${d.horas > 0 ? duracion(d.horas * 3600000) + ' arriba del auto · ' : ''}${d.netoHora !== null ? pesos(d.netoHora) + ' la hora' : 'sin por hora'}</span>
+                    </span>
+                    <span class="plata">${pesos(d.neto)}</span>
+                  </button></li>`,
+                )
+                .join('')}</ul>`
+            : '<p class="suave chico">Todavía no hay jornadas de este día.</p>'
+        }
+      </section>`
+    : '';
+
+  const aviso =
+    conDato.length && !conDato.some((a) => a.suficiente)
+      ? `<div class="tarjeta" style="margin-bottom:12px;border-left:4px solid var(--amarillo)">
+          <strong>Poco dato todavía</strong>
+          <div class="suave chico">Ningún día de la semana llega a 3 jornadas, así que no marco mejor ni peor. Con unas semanas más de registro el gráfico se ordena solo.</div>
+        </div>`
+      : '';
+
+  return `<div class="hoja">
+    <div class="fila"><h2>Semana</h2>
+      <button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-semana">Cerrar</button></div>
+    <p class="suave chico" style="margin-top:6px">Qué día de la semana te deja más plata, con la comisión y la bencina ya descontadas. Así sabes cuál conviene descansar.</p>
+    <div class="grilla3" style="margin:12px 0">${rangoBtn('4', '4 semanas')}${rangoBtn('8', '8 semanas')}${rangoBtn('todo', 'Todo')}</div>
+    <div class="grilla3" style="margin-bottom:12px">${metBtn('plata', 'Plata del día')}${metBtn('hora', 'Por hora')}${metBtn('carrera', 'Por carrera')}</div>
+    ${aviso}
+    <section class="tarjeta" style="padding:14px 10px">
+      <div class="semana-barras">${barras}</div>
+      <p class="suave mini" style="margin:10px 2px 0">${
+        metrica === 'carrera'
+          ? `Plata por hora arriba del auto, <strong>sin contar el tiempo de espera</strong>. Por eso los días con pocas carreras largas salen mejor de lo que son. Los minutos se estiman con tu promedio real (${numero(VEL_CARRERA)} km/h en 50 carreras con hora de subida y bajada). Toca un día para ver sus carreras. ${usados.length} día${usados.length === 1 ? '' : 's'} con carreras en el rango.`
+          : metrica === 'hora'
+            ? 'Plata por hora trabajada (de la salida al término del turno). Toca un día para ver sus jornadas. ' + usados.length + ' jornada' + (usados.length === 1 ? '' : 's') + ' en el rango.'
+            : 'Plata que queda por jornada, promedio de ese día. Toca un día para ver sus jornadas. ' + usados.length + ' jornada' + (usados.length === 1 ? '' : 's') + ' en el rango.'
+      }</p>
+    </section>
+    ${
+      mejor && peor
+        ? `<div class="grilla2" style="margin-top:12px">
+            <div class="tarjeta-cifra"><div class="rotulo">Mejor día</div><div class="valor">${capitalizar(mejor.nombre)}</div><div class="suave mini">${pesos(valor(mejor))} · n=${mejor.n}</div></div>
+            <div class="tarjeta-cifra"><div class="rotulo">Peor día</div><div class="valor">${capitalizar(peor.nombre)}</div><div class="suave mini">${pesos(valor(peor))} · n=${peor.n}</div></div>
+          </div>`
+        : ''
+    }
+    ${detalle}
+    <p class="suave mini" style="margin-top:12px">${
+      metrica === 'carrera'
+        ? 'Cada día muestra con cuántas carreras se calculó (n). Con menos de 5 carreras queda como poco dato y no se marca mejor ni peor.'
+        : 'Cada día muestra con cuántas jornadas se calculó (n). Con menos de 3 jornadas queda como poco dato y no se marca mejor ni peor.'
+    } La última jornada de cada día: ${
+      acc.filter((a) => a.ultima).map((a) => `${a.corto} ${fechaCorta(a.ultima + 'T12:00:00')}`).join(' · ') || 'sin datos'
+    }.</p>
+    <button class="boton" style="margin-top:14px" data-accion="cerrar-semana">Cerrar</button>
+  </div>`;
 }
 
 function hojaGanancia() {
@@ -1815,6 +2059,9 @@ function pintarCapa() {
   } else if (S.pendientes) {
     capa.className = 'capa completa';
     capa.innerHTML = hojaPendientes();
+  } else if (S.semana) {
+    capa.className = 'capa completa';
+    capa.innerHTML = hojaSemana();
   } else if (S.ganancia) {
     capa.className = 'capa completa';
     capa.innerHTML = hojaGanancia();
@@ -1947,6 +2194,30 @@ async function accion(nombre, datos) {
       render();
       break;
     }
+    case 'abrir-semana':
+      S.semana = true;
+      S.semanaDia = null;
+      pintarCapa();
+      break;
+    case 'cerrar-semana':
+      S.semana = false;
+      S.semanaDia = null;
+      pintarCapa();
+      break;
+    case 'semana-rango':
+      S.semanaRango = datos.rango;
+      S.semanaDia = null;
+      pintarCapa();
+      break;
+    case 'semana-metrica':
+      S.semanaMetrica = datos.metrica;
+      S.semanaDia = null;
+      pintarCapa();
+      break;
+    case 'semana-dia':
+      S.semanaDia = S.semanaDia === Number(datos.dia) ? null : Number(datos.dia);
+      pintarCapa();
+      break;
     case 'abrir-ganancia':
       S.ganancia = true;
       pintarCapa();
