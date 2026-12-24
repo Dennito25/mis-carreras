@@ -843,8 +843,28 @@ function vistaInicio() {
 
 function estrellasDe(c) {
   const n = Number(c && c.estrellas);
+  // Si Denni puso las estrellas a mano en la app, mandan las suyas.
+  if (c && c.estrellasManual === true && Number.isFinite(n) && n >= 1) return Math.min(5, Math.round(n));
+  // Regla de Denni (23-dic): al que cancela se le pone 1 estrella, sin preguntar.
+  if (c && c.estado === 'cancelada') return 1;
   if (Number.isFinite(n) && n >= 1) return Math.min(5, Math.round(n));
   return null;
+}
+
+/* Comentarios: en la app se muestran solo los que escribió Denni. Los textos que
+   arma el asistente (resúmenes, km estimado, "sin neto de la app", correcciones de
+   dictado) quedan guardados en la planilla pero no se muestran. */
+const RE_AUTO_NOTA = /^(km estimado|sin neto|sin valor|de la captura|dictad|seg[uú]n denni|el dictado|la captura|cuadre|subi[oó] a bordo|el origen lo|el destino lo|el nombre lo|en el audio|nombre poco com[uú]n|primero dict[oó]|pasajera frecuente|estrellitas|pago en efectivo|direcciones confirmadas|la app anota|la app lo muestra|lo aclar[oó] [eé]l|lo corrigi[oó] [eé]l|el pasajero cancel[oó] seg[uú]n|t[uú] cancelaste seg[uú]n)/i;
+const RE_AUTO_DENTRO = /(\bdenni\b|lo dict[oó]|la app anota|la app lo muestra|no qued[oó] dicho|falta que aclare|seg[uú]n denni|lo aclar[oó] [eé]l|lo corrigi[oó] [eé]l)/i;
+function comentarioSuyo(t) {
+  let x = String(t || '').trim();
+  if (!x) return '';
+  // "3 estrellas: se demoró..." -> lo que sigue al rótulo es lo que escribió él.
+  const m = x.match(/^\d\s*estrellas?\s*:\s*/i);
+  if (m) x = x.slice(m[0].length).trim();
+  if (!x) return '';
+  if (RE_AUTO_NOTA.test(x) || RE_AUTO_DENTRO.test(x)) return '';
+  return x;
 }
 
 function filaEstrellas(n) {
@@ -865,7 +885,7 @@ function filaCarrera(c, conFecha, avisarKm) {
         ${nombre ? `<span class="pasajero">${esc(nombre)}</span>` : ''}
         <span class="fila" style="gap:6px;justify-content:flex-start;flex-wrap:wrap">
           <span class="numeros suave chico">${horaDe(c.fechaHora)}</span>
-          ${(c.notas || '').trim() ? '<span class="marca-nota" title="Tiene nota">📝</span>' : ''}
+          ${comentarioSuyo(c.notas) ? '<span class="marca-nota" title="Tiene nota">📝</span>' : ''}
           ${conFecha ? `<span class="numeros suave chico fecha-corta">${fechaCorta(c.fechaHora)}</span>` : ''}
           ${cancelada ? '<span class="etiqueta-cancelada">Cancelada</span>' : ''}
           ${avisarKm && !cancelada && !(Number(c.km) > 0) ? '<span class="etiqueta-falta">sin km</span>' : ''}
@@ -1449,7 +1469,8 @@ function vistaCarreras() {
       if (!vistos.has(k)) vistos.set(k, { nombre: n, carreras: [], notas: [] });
       const f = vistos.get(k);
       f.carreras.push(c);
-      if ((c.notas || '').trim()) f.notas.push(c.notas.trim());
+      const suyo = comentarioSuyo(c.notas);
+      if (suyo) f.notas.push(suyo);
     }
     for (const f of vistos.values()) fichas.push(f);
     fichas.sort((a, b) => (a.carreras[0].fechaHora < b.carreras[0].fechaHora ? 1 : -1));
@@ -1570,7 +1591,7 @@ function formCarrera(c) {
   const valorLocal = `${base.getFullYear()}-${p(base.getMonth() + 1)}-${p(base.getDate())}T${p(base.getHours())}:${p(base.getMinutes())}`;
   const estrellasValor = (c ? estrellasDe(c) : null) ?? 5;
   S.estrellasForm = estrellasValor;
-  const notaPlanilla = (c?.notas || '').trim();
+  const notaPlanilla = comentarioSuyo(c?.notas);
   const conNota = !!c;
   return `
   <section class="tarjeta">
@@ -2087,7 +2108,7 @@ async function accion(nombre, datos) {
     case 'nota-editar': {
       const c = S.carreras.find((x) => x.id === datos.id);
       if (!c) return;
-      S.notaEdit = { id: c.id, texto: (c.notas || '').trim() };
+      S.notaEdit = { id: c.id, texto: comentarioSuyo(c.notas) };
       S.notaConfirm = null;
       render();
       const ta = $('#nota-texto');
@@ -2209,6 +2230,7 @@ function guardarDesdeFormulario(base) {
     origenDato: base?.origenDato ?? 'a mano',
     idPlanilla: base?.idPlanilla ?? null,
     estrellas: S.estrellasForm ?? base?.estrellas ?? 5,
+    estrellasManual: true,
     notas: $('#f-notas').value.trim() || (base?.notas || '').trim(),
     fotos: base?.fotos ?? [],
     creadaEn: base?.creadaEn ?? new Date().toISOString(),
