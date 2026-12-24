@@ -215,17 +215,22 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 
 /* ---------- tema oscuro ---------- */
 :root[data-tema="oscuro"] {
-  --tinta: #eaf2ff;
-  --tinta2: #a8bcd8;
-  --linea: #2b3f5c;
-  --papel: #16233a;
-  --fondo: #0b1424;
-  --turquesa-suave: #10322f;
-  --naranja-suave: #35210f;
-  --fucsia-suave: #33132f;
-  --amarillo-suave: #332a09;
-  --superficie: #1e2f49;
-  --superficie2: #24395a;
+  --tinta: #ffffff;
+  --tinta2: #a9b0c8;
+  --linea: #232338;
+  --papel: #1a1a2a;
+  --fondo: #0b0b14;
+  --turquesa: #2ee6a8;
+  --turquesa-suave: #1a1a2a;
+  --naranja: #f97316;
+  --naranja-suave: #1a1a2a;
+  --fucsia: #f5a623;
+  --fucsia-suave: #1a1a2a;
+  --amarillo: #f5a623;
+  --amarillo-suave: #1a1a2a;
+  --rojo: #ff6b81;
+  --superficie: #22223a;
+  --superficie2: #2b2b48;
   color-scheme: dark;
 }
 :root[data-tema="oscuro"] body {
@@ -409,6 +414,28 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 .etiqueta-falta { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.01em; color: #8a5a00; background: #fff2d6; border-radius: 999px; padding: 2px 7px; }
 :root[data-tema="oscuro"] .etiqueta-falta { color: #ffd88a; background: #3a2c10; }
 
+
+/* ---------- paleta MercadoPago (aprobada por Denni, 23-dic) ---------- */
+:root[data-tema="oscuro"] body {
+  background: var(--fondo);
+  background-image: radial-gradient(120% 45% at 50% -10%, #24244d 0%, rgba(36, 36, 77, 0) 62%),
+    radial-gradient(90% 40% at 100% 0%, #1b1b38 0%, rgba(27, 27, 56, 0) 55%);
+  background-attachment: fixed;
+}
+:root[data-tema="oscuro"] .cabecera { background: rgba(11, 11, 20, 0.82); border-bottom: 1px solid #1d1d33; }
+:root[data-tema="oscuro"] .tarjeta { background: #1a1a2a; border-color: #232338; }
+:root[data-tema="oscuro"] .hoja { background: #12121e; }
+:root[data-tema="oscuro"] .tarjeta-cifra { background: #1a1a2a; border-color: #232338; border-radius: 20px; box-shadow: none; }
+:root[data-tema="oscuro"] .grilla2 .tarjeta-cifra:nth-child(1) .valor,
+:root[data-tema="oscuro"] .grilla3 .tarjeta-cifra:nth-child(2) .valor { color: #2ee6a8; }
+:root[data-tema="oscuro"] .grilla2 .tarjeta-cifra:nth-child(2) .valor,
+:root[data-tema="oscuro"] .grilla2 .tarjeta-cifra:nth-child(3) .valor { color: #f5a623; }
+:root[data-tema="oscuro"] .boton.naranja { background: linear-gradient(135deg, #fb923c, #f97316); color: #1b0d00; box-shadow: 0 12px 26px rgba(249, 115, 22, 0.34); }
+:root[data-tema="oscuro"] .boton.verde { background: linear-gradient(135deg, #3ddca0, #2ee6a8); color: #04231a; box-shadow: 0 10px 22px rgba(46, 230, 168, 0.28); }
+:root[data-tema="oscuro"] .barra { background: rgba(13, 13, 24, 0.92); border-top: 1px solid #1e1e33; }
+:root[data-tema="oscuro"] .pastilla { background: #2a2a4d; color: #b9b4ff; }
+:root[data-tema="oscuro"] .cifra-grande { color: #2ee6a8; }
+
 </style>
   </head>
   <body>
@@ -453,7 +480,7 @@ const SYNC_ENDPOINT =
 
 const ESTADO_INICIAL = {
   vista: 'inicio',
-  ajustes: { nombre: 'Denni', comisionPct: 12.6, montosNetos: true, ultimaSync: null, clave: '', syncUrl: '', tema: 'auto', rendimiento: null, precioLitro: null },
+  ajustes: { nombre: 'Denni', comisionPct: 12.6, montosNetos: true, ultimaSync: null, clave: '', syncUrl: '', tema: 'oscuro', rendimiento: null, precioLitro: null },
   mes: null,
   diaDetalle: null,
   modalTema: false,
@@ -2582,6 +2609,11 @@ async function iniciar() {
   // Los montos de InDrive vienen BRUTOS: el 23-dic las 6 carreras sumaron 13.580 y la
   // comision real fue 1.712,44. La app venia asumiendo que ya venian netos y mostraba
   // el bruto como "neto hoy". Se corrige una sola vez; el interruptor queda en Ajustes.
+  // La paleta nueva (aprobada el 23-dic) es oscura: si quedo en automatico, pasa a noche.
+  if (S.ajustes.tema === 'auto') {
+    S.ajustes = { ...S.ajustes, tema: 'oscuro' };
+    await DB.guardarAjustes(S.ajustes);
+  }
   if (S.ajustes.montosNetos === true) {
     S.ajustes = { ...S.ajustes, montosNetos: false };
     await DB.guardarAjustes(S.ajustes);
