@@ -1450,7 +1450,7 @@ function hojaSemana() {
       <div class="semana-barras">${barras}</div>
       <p class="suave mini" style="margin:10px 2px 0">${
         metrica === 'carrera'
-          ? `Plata por hora arriba del auto, <strong>sin contar el tiempo de espera</strong>. Por eso los días con pocas carreras largas salen mejor de lo que son. Los minutos se estiman con tu promedio real (${numero(VEL_CARRERA)} km/h en 50 carreras con hora de subida y bajada). Toca un día para ver sus carreras. ${usados.length} día${usados.length === 1 ? '' : 's'} con carreras en el rango.`
+          ? `Plata de las carreras por hora arriba del auto (sin descontar comisión ni bencina) y <strong>sin contar el tiempo de espera</strong>. Por eso los días con pocas carreras largas salen mejor de lo que son. Los minutos se estiman con tu promedio real (${numero(VEL_CARRERA)} km/h en 50 carreras con hora de subida y bajada). Toca un día para ver sus carreras. ${usados.length} día${usados.length === 1 ? '' : 's'} con carreras en el rango.`
           : metrica === 'hora'
             ? 'Plata por hora trabajada (de la salida al término del turno). Toca un día para ver sus jornadas. ' + usados.length + ' día' + (usados.length === 1 ? '' : 's') + ' con jornada en el rango.'
             : 'Plata que queda por jornada, promedio de ese día. Toca un día para ver sus jornadas. ' + usados.length + ' día' + (usados.length === 1 ? '' : 's') + ' con jornada en el rango.'
