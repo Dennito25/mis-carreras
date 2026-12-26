@@ -508,6 +508,12 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 .hero-tres .dato { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .hero-tres .rot { font-size: 9.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--hero-nota); opacity: 0.85; }
 .hero-tres .val { font-size: 13.5px; font-weight: 800; color: var(--hero-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* La barra de la bencina cuando todavia no hay km: el carril queda, vacio y
+   marcado, para que se vea que el dato falta y no que la barra no existe. */
+.hero-barras .pista.vacia { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.22); }
+.hero-barras .pct.sin { font-size: 8px; font-weight: 700; letter-spacing: 0.02em; color: var(--hero-nota); }
+:root:not([data-tema="oscuro"]) .hero-barras .pista.vacia { box-shadow: inset 0 0 0 1.5px rgba(16, 32, 58, 0.25); }
+
 /* Dos barras verticales a la derecha de la tarjeta: la meta en menta y la bencina
    en rojo, con la marquita blanca en su consumo normal. Ocupan el alto del bloque
    de la fecha y la ganancia, como en el dibujo de Denni. */
@@ -1138,8 +1144,10 @@ function vistaInicio() {
 
   const titulo = abierto ? (estado === 'servicio' ? 'En servicio' : 'En pausa') : c.carreras.length || c.horas > 0 ? 'Turno cerrado' : 'Sin turno abierto';
 
-  // c.neto ya viene después de la comisión y de la bencina.
-  const real = c.neto;
+  // c.neto ya viene después de la comisión y de la bencina. Si al día le falta el km
+  // de alguna carrera, la app no da el total; acá se muestra lo que va hasta la
+  // comisión y la nota de abajo avisa que la bencina todavía no está descontada.
+  const real = c.neto !== null ? c.neto : c.incompleto ? c.bruto - c.comision : null;
   const porKm = real !== null && c.km > 0 ? real / c.km : null;
   const porCarrera = real !== null && pagadas > 0 ? real / pagadas : null;
 
@@ -1156,7 +1164,9 @@ function vistaInicio() {
 
   // Con el turno abierto, las horas son las del cronómetro, no las de la planilla.
   const horas = abierto ? msTrabajado(j, ahora) / 3600000 : c.horas;
-  const porHora = real !== null && horas >= 10 / 60 ? real / horas : null;
+  // La hora "real" es después de la bencina: si la bencina todavía no se puede
+  // calcular, no se muestra una hora que no descuenta nada.
+  const porHora = real !== null && c.bencina !== null && horas >= 10 / 60 ? real / horas : null;
 
 
   // Meta del día y comparación con ayer.
@@ -1188,6 +1198,9 @@ function vistaInicio() {
       const h = Math.max(3, Math.min(100, Math.round(pctBencina * 100)));
       const tic = promBencina ? `<span class="marca" style="bottom:${Math.round(promBencina.pct * 100)}%"></span>` : '';
       g.push(`<div class="gauge"><span class="pista"><i class="relleno roja" style="height:${h}%"></i>${tic}</span><span class="nom">bencina</span><span class="pct">${Math.round(pctBencina * 100)}%</span></div>`);
+    } else if (real !== null) {
+      // Sin km no hay porcentaje, pero la barra se queda en su lugar diciendo por qué.
+      g.push(`<div class="gauge"><span class="pista vacia"></span><span class="nom">bencina</span><span class="pct sin">sin km</span></div>`);
     }
     return g.length ? `<div class="hero-barras">${g.join('')}</div>` : '';
   })();
