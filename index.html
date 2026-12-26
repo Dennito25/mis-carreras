@@ -508,6 +508,23 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 .hero-tres .dato { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .hero-tres .rot { font-size: 9.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--hero-nota); opacity: 0.85; }
 .hero-tres .val { font-size: 13.5px; font-weight: 800; color: var(--hero-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Estanque del turno: la meta es el estanque; la menta es la plata que queda
+   libre y el rojo la bencina que se fue. Ocupa el alto del bloque de la fecha
+   y la ganancia, como las barras que reemplaza. */
+.hero-tanque { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-height: 0; }
+.hero-tanque .tanque { position: relative; flex: 1 1 auto; width: 48px; min-height: 0; border-radius: 9px; background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.25); overflow: hidden; }
+.hero-tanque .agua { position: absolute; left: 0; right: 0; background: linear-gradient(180deg, #8ff5dc, #2ee6a8); }
+.hero-tanque .nafta { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, #ff8095, #ff4d6d); }
+.hero-tanque .corte { position: absolute; left: 0; right: 0; height: 1.5px; background: rgba(255, 255, 255, 0.75); }
+.hero-tanque .agua { border-radius: 3px 3px 0 0; }
+.hero-tanque .rot { margin-top: 2px; font-size: 7px; font-weight: 800; letter-spacing: 0.01em; text-transform: uppercase; color: var(--hero-nota); line-height: 1; white-space: nowrap; }
+.hero-tanque .pct { font-size: 9px; font-weight: 800; color: var(--hero-titulo); font-variant-numeric: tabular-nums; line-height: 1; }
+.tanque-dicho { margin-top: 8px; font-size: 11px; line-height: 1.45; color: var(--hero-nota); }
+.tanque-dicho > div { display: block; }
+.tanque-dicho b { color: var(--hero-titulo); font-weight: 800; }
+.tanque-dicho .normal { margin-top: 4px; font-size: 10px; opacity: 0.85; }
+:root:not([data-tema="oscuro"]) .hero-tanque .tanque { box-shadow: inset 0 0 0 1.5px rgba(16, 32, 58, 0.22); background: rgba(16, 32, 58, 0.05); }
+
 /* La barra de la bencina cuando todavia no hay km: el carril queda, vacio y
    marcado, para que se vea que el dato falta y no que la barra no existe. */
 .hero-barras .pista.vacia { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.22); }
@@ -1187,23 +1204,41 @@ function vistaInicio() {
   const pctBencina = c.bencina !== null && c.bruto > 0 ? c.bencina / c.bruto : null;
   const difBencina = promBencina && pctBencina !== null ? pctBencina - promBencina.pct : null;
 
-  /* Las dos barras del hero: la meta cumplida y la bencina sobre el bruto. */
-  const barrasHero = (() => {
-    const g = [];
-    if (meta > 0 && real !== null) {
-      const h = Math.max(3, Math.min(100, Math.round(pctMeta * 100)));
-      g.push(`<div class="gauge"><span class="pista"><i class="relleno verde" style="height:${h}%"></i></span><span class="nom">meta</span><span class="pct">${Math.round(pctMeta * 100)}%</span></div>`);
-    }
-    if (pctBencina !== null) {
-      const h = Math.max(3, Math.min(100, Math.round(pctBencina * 100)));
-      const tic = promBencina ? `<span class="marca" style="bottom:${Math.round(promBencina.pct * 100)}%"></span>` : '';
-      g.push(`<div class="gauge"><span class="pista"><i class="relleno roja" style="height:${h}%"></i>${tic}</span><span class="nom">bencina</span><span class="pct">${Math.round(pctBencina * 100)}%</span></div>`);
-    } else if (real !== null) {
-      // Sin km no hay porcentaje, pero la barra se queda en su lugar diciendo por qué.
-      g.push(`<div class="gauge"><span class="pista vacia"></span><span class="nom">bencina</span><span class="pct sin">sin km</span></div>`);
-    }
-    return g.length ? `<div class="hero-barras">${g.join('')}</div>` : '';
+
+  /* El estanque: la meta es la capacidad. Adentro, lo que entro despues de la
+     comision (menta = libre, rojo = bencina), y las carreras que faltan. */
+  const [estanque, dichoEstanque] = (() => {
+    if (!(meta > 0) || real === null) return ['', ''];
+    const b = c.bencina !== null ? c.bencina : 0;
+    const entro = Math.max(0, c.bruto - c.comision);
+    const libre = Math.max(0, real);
+    const pctLibre = Math.min(100, Math.round((libre / meta) * 100));
+    const pctNafta = Math.min(100 - pctLibre, Math.round((b / meta) * 100));
+    const prom = pagadas > 0 && real !== null ? real / pagadas : 0;
+    const carrerasBencina = prom > 0 && b > 0 ? Math.max(1, Math.ceil(b / prom)) : null;
+    const faltanMeta = prom > 0 ? Math.max(0, Math.ceil((meta - real) / prom)) : 0;
+    const dichoBencina = c.bencina === null
+      ? 'Falta el km del turno para saber la bencina'
+      : carrerasBencina !== null && pagadas >= carrerasBencina
+        ? `Bencina del día: <b>${pesos(b)}</b> · pagada con la carrera ${carrerasBencina}`
+        : carrerasBencina !== null
+          ? `Bencina del día: <b>${pesos(b)}</b> · faltan ${carrerasBencina - pagadas} para pagarla`
+          : `Bencina del día: <b>${pesos(b)}</b>`;
+    const dichoMeta = faltanMeta > 0
+      ? `Faltan <b>${faltanMeta} carreras</b> para llenar el estanque`
+      : `El estanque está lleno`;
+    const dichoLibre = `Libres: <b>${pesos(libre)}</b>`;
+    const normalBencina = pctBencina !== null && promBencina
+      ? `<div class="normal">Bencina: <b>${Math.round(pctBencina * 100)}%</b> del bruto · tu normal <b>${(promBencina.pct * 100).toFixed(1).replace('.', ',')}%</b></div>`
+      : '';
+    return [`<div class="hero-tanque">
+        <span class="tanque"><i class="nafta" style="height:${pctNafta}%"></i><i class="agua" style="bottom:${pctNafta}%;height:${pctLibre}%"></i><b class="corte" style="bottom:${pctNafta}%"></b></span>
+        <span class="rot">estanque</span>
+        <span class="pct">${pctLibre + pctNafta}%</span>
+      </div>`,
+      `<div class="tanque-dicho"><div>${dichoBencina}</div><div>${dichoMeta}</div><div>${dichoLibre}</div>${normalBencina}</div>`];
   })();
+
 
 
   const lista = c.carreras.slice().sort((a, b) => momentoDe(a) - momentoDe(b));
@@ -1226,8 +1261,9 @@ function vistaInicio() {
         <div class="hero-cifra">${real === null ? '—' : pesos(real)}</div>
         <div class="hero-nota">${nota}</div>
       </div>
-      ${barrasHero}
+      ${estanque}
     </div>
+    ${dichoEstanque}
     <div class="hero-cuenta">
       <div class="linea"><span>Bruto</span><b>${pesos(c.bruto)}</b></div>
       <div class="linea"><span>Comisión</span><b>${Number(c.comision) > 0 ? `−${pesos(c.comision)}` : pesos(0)}</b></div>
