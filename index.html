@@ -470,6 +470,62 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 :root[data-tema="oscuro"] .chip-inicio { background: #1a1a2a; border-color: #232338; }
 :root[data-tema="oscuro"] .resumen-hoy { background: #1a1a2a; border-color: #232338; }
 
+
+/* ---------- Inicio: fecha, plata del turno y lista de carreras ---------- */
+.hero {
+  --hero-titulo: #ffffff; --hero-cifra: var(--turquesa); --hero-nota: #a9c3d8; --hero-pie: #8fb3c9;
+  --hero-pill: #8ff5dc; --hero-borde: #1d5b52;
+  position: relative; overflow: hidden; border-radius: 26px; padding: 17px 18px 16px; margin-bottom: 12px;
+  background: linear-gradient(158deg, #10423b 0%, #12303a 52%, #16233a 100%);
+  border: 1px solid var(--hero-borde); box-shadow: 0 16px 32px rgba(0, 0, 0, 0.42);
+}
+.hero::after {
+  content: ''; position: absolute; right: -55px; top: -70px; width: 200px; height: 200px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(46, 230, 168, 0.22), rgba(46, 230, 168, 0) 70%);
+}
+.hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; position: relative; }
+.hero-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--hero-pill); background: rgba(46, 230, 168, 0.13); border: 1px solid rgba(46, 230, 168, 0.3);
+}
+.hero-pill .punto { width: 7px; height: 7px; background: var(--turquesa); }
+.hero-horario { font-size: 12px; font-weight: 700; color: var(--hero-nota); font-variant-numeric: tabular-nums; }
+.hero-fecha { position: relative; margin-top: 9px; font-size: 24px; line-height: 1.04; font-weight: 800; letter-spacing: -0.035em; color: var(--hero-titulo); }
+.hero-rotulo { margin-top: 13px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--hero-nota); }
+.hero-cifra { font-size: 61px; line-height: 0.98; font-weight: 800; letter-spacing: -0.04em; color: var(--hero-cifra); font-variant-numeric: tabular-nums; margin-top: 1px; }
+.hero-nota { font-size: 12px; color: var(--hero-nota); margin-top: 5px; }
+.hero-desglose { margin-top: 12px; font-size: 11.5px; color: var(--hero-nota); font-variant-numeric: tabular-nums; }
+.hero-desglose b { color: var(--hero-titulo); font-weight: 800; }
+.hero-pie { margin-top: 8px; font-size: 11.5px; font-weight: 600; color: var(--hero-pie); font-variant-numeric: tabular-nums; }
+:root:not([data-tema="oscuro"]) .hero {
+  --hero-titulo: var(--tinta); --hero-cifra: #067d70; --hero-nota: #4d6076; --hero-pie: #5a6b85; --hero-pill: #067d70;
+  background: linear-gradient(158deg, #e6fbf7 0%, #ffffff 62%);
+  border-color: #b8efe6; box-shadow: 0 12px 26px rgba(16, 32, 58, 0.08);
+}
+:root:not([data-tema="oscuro"]) .hero::after { background: radial-gradient(circle, rgba(15, 185, 166, 0.16), rgba(15, 185, 166, 0) 70%); }
+:root[data-tema="oscuro"] .hero-cifra { text-shadow: 0 8px 22px rgba(46, 230, 168, 0.22); }
+
+.stats4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+.stats4 > div { display: flex; flex-direction: column; gap: 2px; align-items: center; padding: 8px 3px;
+  background: var(--papel); border: 1px solid var(--linea); border-radius: 16px; }
+.stats4 .rot { font-size: 9px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--tinta2); white-space: nowrap; }
+.stats4 .val { font-size: 16px; font-weight: 800; color: var(--tinta); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.stats4 > div.c1 .val { color: var(--turquesa); }
+.cerro { font-size: 11.5px; font-weight: 650; color: var(--tinta2); white-space: nowrap; }
+.tarjeta-lista { padding: 15px 16px 10px; }
+.cab-lista { margin-bottom: 2px; }
+.cab-lista h2 { font-size: 16px; }
+.cuenta { font-size: 12px; font-weight: 700; color: var(--tinta2); font-variant-numeric: tabular-nums; }
+.tarjeta-lista .item { padding: 9px 0; }
+.tarjeta-lista .ruta { font-size: 13px; }
+.pie-bencina { display: block; text-align: center; margin: 2px 2px 8px; padding: 9px 8px; border-radius: 14px;
+  font-size: 11px; line-height: 1.4; color: var(--tinta2); background: var(--papel); border: 1px solid var(--linea); }
+.pie-bencina b { color: var(--turquesa); font-variant-numeric: tabular-nums; }
+.tarjeta-acceso { cursor: pointer; }
+.tarjeta-acceso:active { transform: scale(0.995); }
+.acceso-titulo { font-size: 16px; font-weight: 800; color: var(--tinta); }
+.acceso-flecha { font-size: 22px; font-weight: 700; color: var(--tinta2); line-height: 1; }
 </style>
   </head>
   <body>
@@ -519,7 +575,7 @@ const PRECIO_BENCINA_DEFECTO = 1676;
 const FECHA_PRECIO_BENCINA = '2026-12-26';
 
 const ESTADO_INICIAL = {
-  vista: 'calendario',
+  vista: 'inicio',
   ajustes: { nombre: 'Denni', comisionPct: 12.6, montosNetos: true, ultimaSync: null, clave: '', syncUrl: '', tema: 'oscuro', rendimiento: null, precioLitro: 1676, precioFecha: '2026-12-26', precioFuente: 'ticket' },
   mes: null,
   diaDetalle: null,
@@ -547,6 +603,7 @@ const ESTADO_INICIAL = {
   pendientes: false,
   notaEdit: null,
   notaConfirm: null,
+  combustible: false,
 };
 
 let S = { ...ESTADO_INICIAL };
@@ -908,32 +965,94 @@ function milesCorto(n) {
 }
 
 /* ---------- vistas ---------- */
+/* Inicio: la fecha y la plata del turno arriba, y debajo todas las carreras del turno. */
 function vistaInicio() {
-  const j = activa();
   const ahora = Date.now();
-  const carrerasHoy = S.carreras.filter((c) => diaTurno(c) === diaTurnoActual());
-  const r = resumenDe(carrerasHoy, j);
-  const delTurno = j ? carrerasHoy.filter((c) => c.jornadaId === j.id) : [];
-  const cerradas = S.jornadas.filter((x) => x.estado === 'cerrada').sort((a, b) => (a.inicio < b.inicio ? 1 : -1));
-  const ultima = cerradas[0];
-
+  const j = activa();
+  const fecha = j && j.inicio ? fechaDe(j.inicio) : diaTurnoActual();
+  const c = cuentaDelDia(fecha);
+  const pagadas = c.pagadas.length;
+  const canceladas = c.carreras.length - pagadas;
+  const abierto = !!j;
   const estado = j ? j.estado : 'fuera';
-  const titulo = estado === 'servicio' ? 'En servicio' : estado === 'pausa' ? 'En pausa' : 'Fuera de servicio';
-  const color = estado === 'servicio' ? 'var(--turquesa)' : estado === 'pausa' ? 'var(--amarillo)' : 'var(--suave)';
+
+  // Horario del turno: manda la jornada del teléfono; si no está, la de la planilla.
+  const delDia = S.jornadas.filter((x) => fechaDe(x.inicio) === fecha).sort((a, b) => (a.inicio < b.inicio ? 1 : -1));
+  const jd = abierto && fechaDe(j.inicio) === fecha ? j : delDia[0] || null;
+  const salida = jd ? horaDe(jd.inicio) : c.dia && c.dia.salida ? String(c.dia.salida).slice(0, 5) : '';
+  const termino = jd && jd.fin ? horaDe(jd.fin) : c.dia && c.dia.termino ? String(c.dia.termino).slice(0, 5) : '';
+  const horario = salida ? `${salida} → ${termino || (abierto ? 'en curso' : 'sin término')}` : '';
+
+  const titulo = abierto ? (estado === 'servicio' ? 'En servicio' : 'En pausa') : c.carreras.length || c.horas > 0 ? 'Turno cerrado' : 'Sin turno abierto';
+
+  // c.neto ya viene después de la comisión y de la bencina.
+  const real = c.neto;
+  const porKm = real !== null && c.km > 0 ? real / c.km : null;
+  const porCarrera = real !== null && pagadas > 0 ? real / pagadas : null;
+
+  const desglose = [
+    `Bruto <b>${pesos(c.bruto)}</b>`,
+    `comisión <b>−${pesos(c.comision)}</b>`,
+    c.bencina === null ? 'bencina <b>—</b>' : `bencina <b>−${pesos(c.bencina)}</b>`,
+  ].join(' · ');
+
+  const nota = !c.carreras.length
+    ? 'Todavía no hay carreras en este turno'
+    : c.bencina === null
+      ? c.incompleto
+        ? 'Falta el km de algunas carreras para descontar la bencina'
+        : c.costoKm === null
+          ? 'Falta el rendimiento o el precio del litro para descontar la bencina'
+          : 'Sin km del turno todavía: la bencina se descuenta al cerrarlo'
+      : 'Neto después de comisión y bencina';
+
+  // Con el turno abierto, las horas son las del cronómetro, no las de la planilla.
+  const horas = abierto ? msTrabajado(j, ahora) / 3600000 : c.horas;
+  const porHora = real !== null && horas >= 10 / 60 ? real / horas : null;
+
+  const pie = [
+    c.km > 0 ? `${numero(c.km)} km` : '',
+    porKm !== null ? `${pesos(porKm)} por km real` : '',
+    porCarrera !== null ? `${pesos(porCarrera)} por carrera` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const lista = c.carreras.slice().sort((a, b) => momentoDe(a) - momentoDe(b));
+  const precio = aNumero(S.ajustes.precioLitro);
+  const fuente =
+    S.ajustes.precioFuente === 'planilla' ? 'de la planilla' : S.ajustes.precioFuente === 'ticket' ? 'Shell Santiago Arata' : 'puesto a mano';
+  const fechaPrecio = /^\d{4}-\d{2}-\d{2}/.test(String(S.ajustes.precioFecha || '')) ? fechaDe(S.ajustes.precioFecha) : '';
+  const pieBencina = precio > 0 ? `Bencina <b>${pesos(precio)}</b> el litro · ${fuente}${fechaPrecio ? `, ${fechaCorta(fechaPrecio + 'T12:00:00')}` : ''}` : '';
 
   return `
-  <div class="resumen-hoy">
-    <div class="rh-bloque"><span class="rh-rotulo">Hoy</span><span class="rh-valor">${pesos(r.neto)}</span></div>
-    <div class="rh-bloque"><span class="rh-rotulo">Carreras</span><span class="rh-valor chico">${r.cantidad}</span></div>
-    <div class="rh-bloque"><span class="rh-rotulo">Por hora</span><span class="rh-valor chico">${r.porHora === null ? '—' : pesos(r.porHora)}</span></div>
-  </div>
+  <section class="hero">
+    <div class="hero-top">
+      <span class="hero-pill"><span class="punto ${estado}"></span>${titulo}</span>
+      ${horario ? `<span class="hero-horario">${horario}</span>` : ''}
+    </div>
+    <div class="hero-fecha">${capitalizar(fechaLarga(fecha)).replace(',', '')}</div>
+    <div class="hero-rotulo">${abierto ? 'Ganancia real hasta ahora' : 'Ganancia real del turno'}</div>
+    <div class="hero-cifra">${real === null ? '—' : pesos(real)}</div>
+    <div class="hero-nota">${nota}</div>
+    <div class="hero-desglose">${desglose}</div>
+    ${pie ? `<div class="hero-pie">${pie}</div>` : ''}
+  </section>
+
+  <section class="stats4">
+    <div class="c1"><span class="rot">Carreras</span><span class="val">${pagadas}</span></div>
+    <div><span class="rot">Canceladas</span><span class="val">${canceladas}</span></div>
+    <div><span class="rot">Horas</span><span class="val">${horas > 0 ? duracionCorta(horas * 3600000) : '—'}</span></div>
+    <div><span class="rot">Por hora real</span><span class="val">${porHora === null ? '—' : pesos(porHora)}</span></div>
+  </section>
 
   <section class="tira-turno ${estado}">
     <span class="punto ${estado}"></span>
-    <span class="tira-texto">${titulo}</span>
+    <span class="tira-texto">${estado === 'servicio' ? 'En servicio' : estado === 'pausa' ? 'En pausa' : 'Fuera de servicio'}</span>
     ${
       !j
-        ? `<button class="boton chico tira-btn" data-accion="abrir-km" data-modo="iniciar">Iniciar</button>`
+        ? `<span class="tira-der">${termino ? `<span class="cerro">cerraste ${termino}</span>` : ''}
+             <button class="boton chico tira-btn" data-accion="abrir-km" data-modo="iniciar">Iniciar</button></span>`
         : j.estado === 'servicio'
           ? `<span class="tira-der"><span class="reloj-mini" id="reloj">${cronometro(msTrabajado(j, ahora))}</span>
              <button class="boton chico tira-btn" data-accion="pausar">Pausar</button>
@@ -944,46 +1063,16 @@ function vistaInicio() {
     }
   </section>
 
-  <button class="boton grande naranja" style="margin-bottom:10px" data-accion="ir" data-vista="agregar">+ Agregar carrera</button>
-
-  <div class="chips-inicio">
-    <button class="chip-inicio" data-accion="abrir-ganancia"><span>💰</span>Ganancia real</button>
-    <button class="chip-inicio" data-accion="abrir-semana"><span>📅</span>Semana</button>
-    <button class="chip-inicio" data-accion="abrir-pendientes"><span>📋</span>Falta${pendientes().total ? ` ${pendientes().total}` : ''}</button>
-  </div>
-
-  <section class="tarjeta" style="padding:10px 12px 4px;margin-bottom:14px">
-    ${bloqueCalendario(false)}
+  <section class="tarjeta tarjeta-lista">
+    <div class="fila cab-lista"><h2>Carreras del turno</h2><span class="cuenta">${lista.length}${pagadas ? ` · ${pagadas} pagadas` : ''}</span></div>
+    ${
+      lista.length
+        ? `<ul class="lista">${lista.map((x) => filaCarrera(x, false, false, true)).join('')}</ul>`
+        : '<p class="suave chico" style="margin:8px 0 6px">Todavía no hay carreras en este turno.</p>'
+    }
   </section>
 
-  ${
-    j
-      ? `<section class="tarjeta" style="margin-top:14px">
-           <div class="fila"><h2>Carreras de este turno</h2><span class="suave chico">${delTurno.length}</span></div>
-           ${
-             delTurno.length === 0
-               ? '<p class="suave chico">Todavía no hay carreras en este turno.</p>'
-               : `<ul class="lista">${delTurno
-                   .slice()
-                   .sort((a, b) => momentoDe(b) - momentoDe(a))
-                   .slice(0, 6)
-                   .map(filaCarrera)
-                   .join('')}</ul>`
-           }
-         </section>`
-      : ''
-  }
-
-  ${
-    !j && ultima
-      ? `<section class="tarjeta">
-           <h2>Último turno</h2>
-           <p class="suave chico">${fechaBonita(ultima.fecha)} · ${duracion(msTrabajado(ultima))} · ${
-             ultima.kmInicio !== null && ultima.kmFin !== null ? numero(ultima.kmFin - ultima.kmInicio) + ' km' : 'sin km'
-           }</p>
-         </section>`
-      : ''
-  }`;
+  ${pieBencina ? `<div class="pie-bencina">${pieBencina}</div>` : ''}`;
 }
 
 function estrellasDe(c) {
@@ -1019,7 +1108,7 @@ function filaEstrellas(n) {
   return `<span class="estrellas" aria-label="${n} de 5 estrellas">${html}</span>`;
 }
 
-function filaCarrera(c, conFecha, avisarKm) {
+function filaCarrera(c, conFecha, avisarKm, sinCanal) {
   const cancelada = c.estado === 'cancelada';
   const nombre = (c.pasajero || '').trim();
   const est = estrellasDe(c);
@@ -1034,7 +1123,7 @@ function filaCarrera(c, conFecha, avisarKm) {
           ${conFecha ? `<span class="numeros suave chico fecha-corta">${fechaCorta(c.fechaHora)}</span>` : ''}
           ${cancelada ? '<span class="etiqueta-cancelada">Cancelada</span>' : ''}
           ${avisarKm && !cancelada && !(Number(c.km) > 0) ? '<span class="etiqueta-falta">sin km</span>' : ''}
-          <span class="pastilla">${esc(c.origenDato === 'driver' ? 'InDrive' : c.origenDato)}</span>
+          ${sinCanal ? '' : `<span class="pastilla">${esc(c.origenDato === 'driver' ? 'InDrive' : c.origenDato)}</span>`}
           ${est ? filaEstrellas(est) : ''}
         </span>
         <span class="ruta" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
@@ -1105,7 +1194,9 @@ function vistaCalendario() {
   return `${bloqueCalendario(true)}`;
 }
 
-function detalleDia(iso) {
+/* La cuenta de un día: la misma que usa el detalle del calendario, para que el
+   Inicio y el detalle nunca muestren números distintos del mismo turno. */
+function cuentaDelDia(iso) {
   const d = datosPorDia().get(iso);
   const dia = diaEnPlanilla(iso);
   const carreras = (d ? d.carreras : []).slice().sort((a, b) => momentoDe(b) - momentoDe(a));
@@ -1133,7 +1224,7 @@ function detalleDia(iso) {
   const rend = aNumero(S.ajustes.rendimiento);
   const precio = aNumero(S.ajustes.precioLitro);
   const costoKm = rend > 0 && precio > 0 ? precio / rend : null;
-  const bencina = !incompleto && costoKm !== null && km > 0 ? km * costoKm : null;
+  const bencina = !incompleto && costoKm !== null && km > 0 ? Math.round(km * costoKm) : null;
   const neto = incompleto ? null : bruto - comision - (bencina || 0);
 
   // Horas: manda la jornada (salida a término). Si el turno sigue abierto se cuenta
@@ -1203,6 +1294,12 @@ function detalleDia(iso) {
         ? 'La comisión viene de las carreras.'
         : `La comisión es una estimación al ${numero(pct)}%.`;
   const notaExtra = [notaKm, notaHoras].filter(Boolean).join(' ');
+  return { d, dia, carreras, pagadas, bruto, pct, comCarreras, comPlanilla, comision, comisionFuente, comisionEstimada, kmCarreras, sinKm, kmTablero, km, kmFuente, incompleto, rend, precio, costoKm, bencina, neto, horasCarreras, horas, horasEfectivas, horasFuente, porHora, porHoraEfectiva, detallesBencina, nombresSinKm, avisoIncompleto, notaKm, notaHoras, notaComision, notaExtra };
+}
+
+function detalleDia(iso) {
+  const { dia, carreras, pagadas, bruto, pct, comision, comisionEstimada, km, incompleto, rend, precio, bencina, neto, horas, porHora, avisoIncompleto, notaComision, notaExtra } =
+    cuentaDelDia(iso);
 
   return `<div class="hoja">
     <div class="fila"><h2>${capitalizar(fechaLarga(iso))}</h2>
@@ -1658,10 +1755,11 @@ function hojaSemana() {
   </div>`;
 }
 
-function hojaGanancia() {
-  const f = S.filtroG || 'todas';
-  const g = gananciaReal(f);
-  const faltaCombustible = g.costoKm === null;
+/* Bencina y rendimiento del auto: el mismo formulario en Ganancia real y en Ajustes. */
+function formCombustible() {
+  const rend = aNumero(S.ajustes.rendimiento);
+  const precio = aNumero(S.ajustes.precioLitro);
+  const costoKm = rend > 0 && precio > 0 ? precio / rend : null;
   const uc = S.ajustes.ultimaCarga;
   const fuentePrecio = S.ajustes.precioFuente || 'manual';
   const fechaPrecio = /^\d{4}-\d{2}-\d{2}/.test(String(S.ajustes.precioFecha || '')) ? fechaDe(S.ajustes.precioFecha) : '';
@@ -1693,10 +1791,18 @@ function hojaGanancia() {
           <input class="campo numeros" type="number" inputmode="numeric" id="g-precio" value="${S.ajustes.precioLitro ?? ''}" placeholder="Ej: 1676" /></div>
       </div>
       <button class="boton chico verde" style="margin-top:10px" data-accion="guardar-combustible">Guardar</button>
-      ${g.costoKm !== null ? `<p class="suave mini" style="margin-top:8px">La bencina te sale ${pesos(g.costoKm)} por km.</p>` : `<p class="mini" style="margin-top:8px;color:var(--amarillo)">Falta uno de los dos números: sin eso no puedo calcular la bencina.</p>`}
+      ${costoKm !== null ? `<p class="suave mini" style="margin-top:8px">La bencina te sale ${pesos(costoKm)} por km.</p>` : `<p class="mini" style="margin-top:8px;color:var(--amarillo)">Falta uno de los dos números: sin eso no puedo calcular la bencina.</p>`}
       ${precioHtml}
       ${ultimaCargaHtml}
     </section>`;
+  return bloqueCombustible;
+}
+
+function hojaGanancia() {
+  const f = S.filtroG || 'todas';
+  const g = gananciaReal(f);
+  const faltaCombustible = g.costoKm === null;
+  const bloqueCombustible = formCombustible();
   const valor = (t) => (typeof t === 'number' ? pesos(t) : `<span class="texto">${t}</span>`);
   return `<div class="hoja">
     <div class="fila"><h2>Ganancia real</h2>
@@ -2260,7 +2366,26 @@ function vistaSincro() {
 }
 
 function vistaAjustes() {
+  const rendA = aNumero(S.ajustes.rendimiento);
+  const precioA = aNumero(S.ajustes.precioLitro);
+  const fuenteA = S.ajustes.precioFuente === 'planilla' ? 'de la planilla' : S.ajustes.precioFuente === 'ticket' ? 'ticket de la Shell Santiago Arata' : 'puesto a mano';
+  const fechaA = /^\d{4}-\d{2}-\d{2}/.test(String(S.ajustes.precioFecha || '')) ? fechaDe(S.ajustes.precioFecha) : '';
+  const fuenteCorta = S.ajustes.precioFuente === 'planilla' ? 'de la planilla' : S.ajustes.precioFuente === 'ticket' ? 'ticket Shell Arata' : 'puesto a mano';
+  const resumenCombustible = [
+    rendA > 0 ? `${numero(rendA)} km/L` : 'falta el rendimiento',
+    precioA > 0 ? `${pesos(precioA)}/L` : 'falta el precio',
+    `${fuenteCorta}${fechaA ? ` del ${fechaCorta(fechaA + 'T12:00:00')}` : ''}`,
+  ].join(' · ');
   return `
+  <section class="tarjeta tarjeta-acceso" data-accion="abrir-combustible">
+    <div class="fila">
+      <div style="min-width:0">
+        <div class="acceso-titulo">Bencina y rendimiento del auto</div>
+        <div class="suave mini" style="margin-top:3px">${resumenCombustible}</div>
+      </div>
+      <span class="acceso-flecha">›</span>
+    </div>
+  </section>
   <section class="tarjeta">
     <h2>Ajustes</h2>
     <div class="columna" style="margin-top:12px">
@@ -2326,6 +2451,15 @@ function render() {
 
 function pintarCapa() {
   const capa = $('#capa');
+  if (S.combustible) {
+    capa.className = 'capa';
+    capa.innerHTML = `<div class="hoja">
+      <div class="fila"><h2 style="font-size:19px;line-height:1.2">Bencina y rendimiento del auto</h2>
+        <button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-combustible">Cerrar</button></div>
+      ${formCombustible()}
+    </div>`;
+    return;
+  }
   if (S.modalKm) {
     const j = activa();
     const modo = S.modalKm;
@@ -2611,10 +2745,18 @@ async function accion(nombre, datos) {
       const cambiaPrecio = Number(precio) > 0 && Number(precio) !== Number(S.ajustes.precioLitro);
       S.ajustes = { ...S.ajustes, rendimiento: rend, precioLitro: precio, ...(cambiaPrecio ? { precioFecha: hoyISO(), precioFuente: 'manual' } : {}) };
       await DB.guardarAjustes(S.ajustes);
-      pintarCapa();
+      render();
       avisar(rend > 0 && precio > 0 ? 'Listo, ya calculo la bencina' : 'Guardado. Falta uno de los dos números');
       break;
     }
+    case 'abrir-combustible':
+      S.combustible = true;
+      pintarCapa();
+      break;
+    case 'cerrar-combustible':
+      S.combustible = false;
+      render();
+      break;
     case 'cerrar-dia':
       S.diaDetalle = null;
       pintarCapa();
@@ -2825,7 +2967,7 @@ async function accion(nombre, datos) {
       break;
     case 'borrar-todo':
       await DB.limpiarTodo();
-      S = { ...ESTADO_INICIAL, vista: 'calendario' };
+      S = { ...ESTADO_INICIAL, vista: 'inicio' };
       invalidarTurnos();
       avisar('Todo borrado. La app quedó como nueva.');
       render();
@@ -3292,6 +3434,14 @@ async function iniciar() {
     await DB.guardarAjustes(S.ajustes);
   } else if (!S.ajustes.precioFuente) {
     S.ajustes = { ...S.ajustes, precioFuente: 'manual' };
+    await DB.guardarAjustes(S.ajustes);
+  }
+
+  // El rendimiento del auto: si el teléfono no lo tiene, se usa el criterio con el que
+  // vienen calculadas las jornadas en la planilla (10 km por litro). Se cambia en
+  // Ajustes o en Ganancia real, y ahí manda lo que ponga Denni.
+  if (!(aNumero(S.ajustes.rendimiento) > 0)) {
+    S.ajustes = { ...S.ajustes, rendimiento: 10 };
     await DB.guardarAjustes(S.ajustes);
   }
 
