@@ -536,11 +536,11 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
    del comentario sigue saliendo abajo. */
 .ico-nota {
   display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
-  width: 16px; height: 16px; border-radius: 5px; background: #eceef6; color: #5f6779;
+  width: 18px; height: 18px; border-radius: 6px; background: #e4e8f2; color: #39415a;
 }
-:root[data-tema="oscuro"] .ico-nota { background: #24243c; color: #a9b0c8; }
+:root[data-tema="oscuro"] .ico-nota { background: #2f2f4e; color: #e3e7f2; }
 /* Nombre + icono en la misma linea, sin mover nada: el nombre se recorta si es largo. */
-.linea-pasajero { display: flex; align-items: center; gap: 5px; min-width: 0; margin-bottom: 1px; }
+.linea-pasajero { display: flex; align-items: center; gap: 6px; min-width: 0; margin-bottom: 1px; }
 .linea-pasajero .pasajero { flex: 0 1 auto; min-width: 0; margin-bottom: 0; }
 </style>
   </head>
@@ -1175,7 +1175,7 @@ function filaEstrellas(n) {
 
 /* Iconito chico para las carreras que tienen comentario. */
 function iconoNota() {
-  return `<span class="ico-nota" title="Tiene comentario" aria-label="Tiene comentario"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="4"/><path d="M8.5 9.5h7"/><path d="M8.5 14h4.5"/></svg></span>`;
+  return `<span class="ico-nota" title="Tiene comentario" aria-label="Tiene comentario"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="4"/><path d="M8.4 9.4h7.2"/><path d="M8.4 14h4.8"/></svg></span>`;
 }
 
 function filaCarrera(c, conFecha, avisarKm, sinCanal) {
