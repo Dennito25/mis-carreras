@@ -792,7 +792,8 @@ function horarioDelTurno(cuenta, abierto, jd) {
   // Primera y última carrera del turno. Se miran las pagadas, que son las mismas que
   // cuentan para las horas; si ese día no hay ninguna, todas.
   const pagadas = (cuenta.carreras || []).filter((x) => x.estado !== 'cancelada');
-  const base = (pagadas.length ? pagadas : cuenta.carreras || []).slice().sort((a, b) => momentoDe(a) - momentoDe(b));
+  const conHora = (pagadas.length ? pagadas : cuenta.carreras || []).filter((x) => !x.sinHora);
+  const base = conHora.slice().sort((a, b) => momentoDe(a) - momentoDe(b));
   const primera = base.length ? horaDe(base[0].fechaHora) : '';
   const ultima = base.length ? horaDe(base[base.length - 1].fechaHora) : '';
   const salida = realInicio || primera;
@@ -1411,7 +1412,7 @@ function filaCarrera(c, conFecha, avisarKm, sinCanal) {
       <span style="min-width:0;flex:1">
         ${nombre ? `<span class="linea-pasajero"><span class="pasajero">${esc(nombre)}</span>${nota ? iconoNota() : ''}</span>` : ''}
         <span class="fila" style="gap:6px;justify-content:flex-start;flex-wrap:wrap">
-          <span class="numeros suave chico">${horaDe(c.fechaHora)}</span>${!nombre && nota ? iconoNota() : ''}
+          <span class="numeros suave chico">${c.sinHora ? 'sin hora' : horaDe(c.fechaHora)}</span>${!nombre && nota ? iconoNota() : ''}
           ${conFecha ? `<span class="numeros suave chico fecha-corta">${fechaCorta(c.fechaHora)}</span>` : ''}
           ${cancelada ? '<span class="etiqueta-cancelada">Cancelada</span>' : ''}
           ${avisarKm && !cancelada && !(Number(c.km) > 0) ? '<span class="etiqueta-falta">sin km</span>' : ''}
@@ -3652,7 +3653,10 @@ async function sincronizar(silencioso = false) {
       const idP = (f[ix.id] || '').trim();
       const fecha = (f[ix.fecha] || '').trim();
       if (!idP || !fecha) continue;
-      const hora = /^\d{1,2}:\d{2}$/.test((f[ix.hora] || '').trim()) ? f[ix.hora].trim().padStart(5, '0') : '00:00';
+      // Si la planilla no trae hora, la carrera queda marcada como sin hora: no se
+      // inventa un 00:00, que además la haría pasar por la última del turno.
+      const horaOk = /^\d{1,2}:\d{2}$/.test((f[ix.hora] || '').trim());
+      const hora = horaOk ? f[ix.hora].trim().padStart(5, '0') : '00:00';
       const cancelada = (f[ix.estado] || '').trim().toLowerCase() === 'cancelada';
       const valorVacio = String(f[ix.tarifa] ?? '').trim() === '';
       const nombreP = leer(f, ix.pasajero);
@@ -3664,6 +3668,7 @@ async function sincronizar(silencioso = false) {
         destino: (f[ix.sd] || '').trim(),
         tarifa: cancelada ? 0 : valorVacio ? null : aNumero(f[ix.tarifa]) ?? 0,
         sinValorPlanilla: valorVacio,
+        sinHora: !horaOk,
         comision: aNumero(f[ix.comision]),
         estado: cancelada ? 'cancelada' : 'terminada',
       };
