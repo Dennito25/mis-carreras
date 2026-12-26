@@ -1277,6 +1277,8 @@ function vistaInicio() {
     </div>
   </section>
 
+  ${c.avisoComision}
+
   <section class="tarjeta tarjeta-meta${metaCumplida ? ' cumplida' : ''}" data-accion="editar-meta">
     <div class="fila">
       <h3 style="margin:0;font-size:13px">Meta del día</h3>
@@ -1505,6 +1507,11 @@ function cuentaDelDia(iso) {
   const comision = comPlanilla > 0 ? comPlanilla : comCarreras > 0 ? comCarreras : (bruto * pct) / 100;
   const comisionFuente = comPlanilla > 0 ? 'planilla' : comCarreras > 0 ? 'carreras' : 'estimada';
   const comisionEstimada = comisionFuente === 'estimada';
+  // Chequeo: la comision que se suma de las carreras no puede quedar muy por debajo
+  // del porcentaje que usa InDrive. Si queda, es que a alguna carrera le falta el
+  // dato, y eso se avisa en pantalla en vez de mostrar un numero que parece bueno.
+  const comEsperada = Math.round((bruto * pct) / 100);
+  const comNoCalza = comPlanilla === 0 && comCarreras > 0 && comEsperada > 0 && comCarreras < comEsperada * 0.7;
 
   // Km: manda el tablero del turno. Si no está, se suman los de las carreras, y si a
   // alguna le falta el km el día queda incompleto: no se da un total a medias.
@@ -1559,6 +1566,13 @@ function cuentaDelDia(iso) {
       </div>`
     : '';
 
+  const avisoComision = comNoCalza
+    ? `<section class="tarjeta" style="border-left:4px solid var(--amarillo)">
+        <div class="fila"><h3 style="margin:0;font-size:13px">La comisión no calza</h3></div>
+        <p class="suave mini" style="margin:6px 0 0">La app suma ${pesos(comCarreras)} de comisión, pero el ${numero(pct)}% de InDrive sobre ${pesos(bruto)} daría unos ${pesos(comEsperada)}. Puede que a alguna carrera le falte la comisión en la planilla: la ganancia real de arriba no es confiable hasta que calce.</p>
+      </section>`
+    : '';
+
   const notaKm =
     kmFuente === 'tablero'
       ? kmCarreras > 0
@@ -1588,11 +1602,11 @@ function cuentaDelDia(iso) {
         ? 'La comisión viene de las carreras.'
         : `La comisión es una estimación al ${numero(pct)}%.`;
   const notaExtra = [notaKm, notaHoras].filter(Boolean).join(' ');
-  return { d, dia, carreras, pagadas, bruto, pct, comCarreras, comPlanilla, comision, comisionFuente, comisionEstimada, kmCarreras, sinKm, kmTablero, km, kmFuente, incompleto, rend, precio, costoKm, bencina, neto, horasCarreras, horas, horasEfectivas, horasFuente, porHora, porHoraEfectiva, detallesBencina, nombresSinKm, avisoIncompleto, notaKm, notaHoras, notaComision, notaExtra };
+  return { d, dia, carreras, pagadas, bruto, pct, comCarreras, comPlanilla, comision, comisionFuente, comisionEstimada, kmCarreras, sinKm, kmTablero, km, kmFuente, incompleto, rend, precio, costoKm, bencina, neto, horasCarreras, horas, horasEfectivas, horasFuente, porHora, porHoraEfectiva, detallesBencina, nombresSinKm, avisoIncompleto, avisoComision, comEsperada, comNoCalza, notaKm, notaHoras, notaComision, notaExtra };
 }
 
 function detalleDia(iso) {
-  const { dia, carreras, pagadas, bruto, pct, comision, comisionEstimada, km, incompleto, rend, precio, bencina, neto, horas, porHora, avisoIncompleto, notaComision, notaExtra } =
+  const { dia, carreras, pagadas, bruto, pct, comision, comisionEstimada, km, incompleto, rend, precio, bencina, neto, horas, porHora, avisoIncompleto, avisoComision, notaComision, notaExtra } =
     cuentaDelDia(iso);
 
   return `<div class="hoja">
@@ -1603,7 +1617,7 @@ function detalleDia(iso) {
       <div class="cifra-grande">${neto === null ? valor('día incompleto') : pesos(neto)}</div>
       <div class="suave chico">${porHora === null ? '' : `${pesos(porHora)} por hora · `}${pagadas.length} carrera${pagadas.length === 1 ? '' : 's'}${carreras.length - pagadas.length ? ` · ${carreras.length - pagadas.length} cancelada${carreras.length - pagadas.length === 1 ? '' : 's'}` : ''}${horas > 0 ? ` · ${duracion(msDeHoras(horas))}` : ''}</div>
     </div>
-    ${avisoIncompleto}
+    ${avisoIncompleto}${avisoComision}
     <div class="grilla2"${incompleto ? ' style="margin-top:12px"' : ''}>
       <div class="tarjeta-cifra"><div class="rotulo">Bruto</div><div class="valor">${pesos(bruto)}</div></div>
       <div class="tarjeta-cifra"><div class="rotulo">Comisión${comisionEstimada ? ` ${numero(pct)}%` : ''}</div><div class="valor">${bruto > 0 ? '−' + pesos(comision) : pesos(0)}</div></div>
