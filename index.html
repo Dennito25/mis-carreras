@@ -508,6 +508,44 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 .hero-tres .dato { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .hero-tres .rot { font-size: 9.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--hero-nota); opacity: 0.85; }
 .hero-tres .val { font-size: 13.5px; font-weight: 800; color: var(--hero-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Dos barras verticales a la derecha de la tarjeta: la meta en menta y la bencina
+   en rojo, con la marquita blanca en su consumo normal. Ocupan el alto del bloque
+   de la fecha y la ganancia, como en el dibujo de Denni. */
+.hero-cuerpo { display: flex; align-items: stretch; gap: 10px; }
+.hero-cuerpo .hero-cifra { font-size: 52px; letter-spacing: -0.045em; }
+.hero-izq { flex: 1 1 auto; min-width: 0; }
+.hero-barras { flex: 0 0 auto; display: flex; align-items: stretch; gap: 12px; padding-bottom: 2px; }
+.hero-barras .gauge { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.hero-barras .pista { position: relative; display: block; width: 12px; flex: 1 1 auto; min-height: 56px; border-radius: 999px; background: rgba(255, 255, 255, 0.13); }
+.hero-barras .relleno { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 999px; }
+.hero-barras .verde { background: linear-gradient(180deg, #8ff5dc, #2ee6a8); }
+.hero-barras .roja { background: linear-gradient(180deg, #ff8095, #ff4d6d); }
+.hero-barras .marca { position: absolute; left: 50%; transform: translateX(-50%); width: 18px; height: 2px; border-radius: 1px; background: rgba(255, 255, 255, 0.9); }
+.hero-barras .nom { font-size: 7px; font-weight: 800; letter-spacing: 0.01em; white-space: nowrap; text-transform: uppercase; color: var(--hero-nota); line-height: 1; }
+.hero-barras .pct { font-size: 9px; font-weight: 800; color: var(--hero-titulo); font-variant-numeric: tabular-nums; line-height: 1; }
+:root:not([data-tema="oscuro"]) .hero-barras .pista { background: rgba(16, 32, 58, 0.10); }
+:root:not([data-tema="oscuro"]) .hero-barras .marca { background: rgba(16, 32, 58, 0.55); }
+
+/* Meta del día y bencina en vivo, debajo del hero. */
+.tarjeta-meta { padding: 12px 14px; }
+.meta-objetivo { font-size: 14.5px; font-weight: 800; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.meta-objetivo .lapiz { display: inline-flex; align-items: center; margin-left: 7px; color: var(--tinta2); vertical-align: middle; }
+.barra-meta { height: 9px; border-radius: 999px; background: var(--linea); overflow: hidden; margin: 10px 0 7px; }
+.barra-meta > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #2ee0c8, var(--turquesa)); }
+.barra-meta.llena > span { background: var(--turquesa); }
+.meta-linea { font-size: 12.5px; color: var(--tinta2); font-variant-numeric: tabular-nums; }
+.meta-linea b { color: var(--tinta); font-weight: 800; }
+.meta-ayer { margin-top: 11px; padding-top: 9px; border-top: 1px solid var(--linea); display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.meta-ayer .rot { font-size: 9.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--tinta2); }
+.meta-ayer .val { font-size: 13px; font-weight: 800; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.meta-ayer .arriba { color: var(--turquesa); }
+.meta-ayer .abajo { color: var(--amarillo); }
+.tarjeta.tarjeta-meta.cumplida { border-color: rgba(46, 230, 168, 0.5); }
+.tarjeta-bencina { padding: 12px 14px; }
+.bencina-tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 11px; }
+.bencina-tres .dato { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bencina-tres .rot { font-size: 9.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--tinta2); }
+.bencina-tres .val { font-size: 16px; font-weight: 800; color: var(--tinta); font-variant-numeric: tabular-nums; }
 :root:not([data-tema="oscuro"]) .hero {
   --hero-titulo: var(--tinta); --hero-cifra: #067d70; --hero-nota: #4d6076; --hero-pie: #5a6b85; --hero-pill: #067d70;
   background: linear-gradient(158deg, #e6fbf7 0%, #ffffff 62%);
@@ -601,7 +639,7 @@ const FECHA_PRECIO_BENCINA = '2026-12-26';
 
 const ESTADO_INICIAL = {
   vista: 'inicio',
-  ajustes: { nombre: 'Denni', comisionPct: 12.6, montosNetos: true, ultimaSync: null, clave: '', syncUrl: '', tema: 'oscuro', rendimiento: null, precioLitro: 1676, precioFecha: '2026-12-26', precioFuente: 'ticket' },
+  ajustes: { nombre: 'Denni', comisionPct: 12.6, montosNetos: true, ultimaSync: null, clave: '', syncUrl: '', tema: 'oscuro', rendimiento: null, precioLitro: 1676, precioFecha: '2026-12-26', precioFuente: 'ticket', metaDia: 15000, metas: {} },
   mes: null,
   diaDetalle: null,
   modalTema: false,
@@ -629,6 +667,7 @@ const ESTADO_INICIAL = {
   notaEdit: null,
   notaConfirm: null,
   combustible: false,
+  metaEdit: null,
 };
 
 let S = { ...ESTADO_INICIAL };
@@ -669,6 +708,52 @@ function horaDePlanilla(v) {
   const min = Number(m[2]);
   if (!(h >= 0 && h <= 24) || !(min >= 0 && min <= 59)) return '';
   return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+/* Meta del día: lo que Denni quiere sacar hoy. Puede fijarse para un día puntual;
+   si ese día no tiene meta propia, vale la de siempre (la que se edita en el bloque). */
+function metaDelDia(iso) {
+  const propia = aNumero((S.ajustes.metas || {})[iso]);
+  if (propia > 0) return propia;
+  const siempre = aNumero(S.ajustes.metaDia);
+  return siempre > 0 ? siempre : 0;
+}
+
+/* Cuánto llevaba ayer al mismo punto del turno. Se mide desde la primera carrera
+   del turno y no por la hora del reloj: un turno que arranca a las 23 no se puede
+   comparar a las 2 de la tarde. La ganancia de ayer se estima con el mismo margen
+   de ese día (ganancia real sobre bruto), así los dos lados se miden igual. */
+function comparacionAyer(fecha, cuenta, abierto, j) {
+  const ayer = isoResta(fecha, 1);
+  const cAyer = cuentaDelDia(ayer);
+  const hoy = cuenta.pagadas.slice().sort((a, b) => momentoDe(a) - momentoDe(b));
+  const alla = cAyer.pagadas.slice().sort((a, b) => momentoDe(a) - momentoDe(b));
+  if (!alla.length || !hoy.length) return { hay: false };
+  const desdeHoy = momentoDe(hoy[0]);
+  const avance = abierto && j && j.inicio ? Date.now() - desdeHoy : momentoDe(hoy[hoy.length - 1]) - desdeHoy;
+  const corte = momentoDe(alla[0]) + Math.max(0, avance);
+  const brutoAyer = alla
+    .filter((x) => momentoDe(x) <= corte)
+    .reduce((s, x) => s + (Number(x.tarifa) || 0) + (Number(x.propina) || 0), 0);
+  const margen = cAyer.bruto > 0 && cAyer.neto !== null ? cAyer.neto / cAyer.bruto : null;
+  if (margen === null || !brutoAyer) return { hay: false };
+  return { hay: true, valor: Math.round(brutoAyer * margen) };
+}
+
+/* Promedio de la bencina sobre el bruto de los últimos turnos con datos, sin contar
+   el de hoy: sirve para saber si hoy la bencina le está comiendo más que siempre. */
+function promedioBencina(isoHoy, maxDias = 8) {
+  const filas = [];
+  for (const d of datosPorDia().values()) {
+    if (d.fecha >= isoHoy || !(d.cantidad > 0) || !(d.bruto > 0)) continue;
+    const c = cuentaDelDia(d.fecha);
+    if (c.bencina === null || !(c.bruto > 0)) continue;
+    filas.push({ fecha: d.fecha, pct: c.bencina / c.bruto });
+  }
+  if (!filas.length) return null;
+  filas.sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+  const usadas = filas.slice(0, maxDias);
+  return { pct: usadas.reduce((s, x) => s + x.pct, 0) / usadas.length, dias: usadas.length };
 }
 
 /* Horario del turno para el Inicio: de qué hora a qué hora trabajó.
@@ -714,6 +799,11 @@ function fechaCorta(iso) {
 function capitalizar(t) {
   const s = String(t || '');
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+/* Las horas que vienen de la planilla son decimales (2,13 = 2 h 08). Al pasarlas a
+   minutos hay que redondear, no cortar: si no, un turno de 2 h 08 se muestra 2 h 07. */
+function msDeHoras(horas) {
+  return Math.round((Number(horas) || 0) * 60) * 60000;
 }
 function duracion(ms) {
   const min = Math.floor(Math.max(0, ms) / 60000);
@@ -1069,6 +1159,40 @@ function vistaInicio() {
   const porHora = real !== null && horas >= 10 / 60 ? real / horas : null;
 
 
+  // Meta del día y comparación con ayer.
+  const meta = metaDelDia(fecha);
+  const falta = meta > 0 && real !== null ? Math.max(0, meta - real) : null;
+  const pctMeta = meta > 0 && real !== null ? Math.min(1, real / meta) : 0;
+  const metaCumplida = meta > 0 && real !== null && real >= meta;
+  const promCarrera = pagadas > 0 && real !== null ? real / pagadas : null;
+  const faltanCarreras = falta > 0 && promCarrera > 0 ? Math.ceil(falta / promCarrera) : 0;
+  const ayer = comparacionAyer(fecha, c, abierto, j);
+  const deltaAyer = ayer.hay && real !== null ? real - ayer.valor : null;
+
+  // Bencina en vivo: km del turno, litros y plata.
+  const rendTurno = aNumero(S.ajustes.rendimiento);
+  const litros = c.km > 0 && rendTurno > 0 ? c.km / rendTurno : null;
+  const costoKm = rendTurno > 0 && aNumero(S.ajustes.precioLitro) > 0 ? aNumero(S.ajustes.precioLitro) / rendTurno : null;
+  const promBencina = c.bencina !== null && c.bruto > 0 ? promedioBencina(fecha) : null;
+  const pctBencina = c.bencina !== null && c.bruto > 0 ? c.bencina / c.bruto : null;
+  const difBencina = promBencina && pctBencina !== null ? pctBencina - promBencina.pct : null;
+
+  /* Las dos barras del hero: la meta cumplida y la bencina sobre el bruto. */
+  const barrasHero = (() => {
+    const g = [];
+    if (meta > 0 && real !== null) {
+      const h = Math.max(3, Math.min(100, Math.round(pctMeta * 100)));
+      g.push(`<div class="gauge"><span class="pista"><i class="relleno verde" style="height:${h}%"></i></span><span class="nom">meta</span><span class="pct">${Math.round(pctMeta * 100)}%</span></div>`);
+    }
+    if (pctBencina !== null) {
+      const h = Math.max(3, Math.min(100, Math.round(pctBencina * 100)));
+      const tic = promBencina ? `<span class="marca" style="bottom:${Math.round(promBencina.pct * 100)}%"></span>` : '';
+      g.push(`<div class="gauge"><span class="pista"><i class="relleno roja" style="height:${h}%"></i>${tic}</span><span class="nom">bencina</span><span class="pct">${Math.round(pctBencina * 100)}%</span></div>`);
+    }
+    return g.length ? `<div class="hero-barras">${g.join('')}</div>` : '';
+  })();
+
+
   const lista = c.carreras.slice().sort((a, b) => momentoDe(a) - momentoDe(b));
   const precio = aNumero(S.ajustes.precioLitro);
   const fuente =
@@ -1082,10 +1206,15 @@ function vistaInicio() {
       <span class="hero-pill"><span class="punto ${estado}"></span>${titulo}</span>
       ${horario ? `<span class="hero-horario${horarioAprox ? ' aprox' : ''}">${horario}</span>` : ''}
     </div>
-    <div class="hero-fecha">${capitalizar(fechaLarga(fecha)).replace(',', '')}</div>
-    <div class="hero-rotulo">${abierto ? 'Ganancia real hasta ahora' : 'Ganancia real del turno'}</div>
-    <div class="hero-cifra">${real === null ? '—' : pesos(real)}</div>
-    <div class="hero-nota">${nota}</div>
+    <div class="hero-cuerpo">
+      <div class="hero-izq">
+        <div class="hero-fecha">${capitalizar(fechaLarga(fecha)).replace(',', '')}</div>
+        <div class="hero-rotulo">${abierto ? 'Ganancia real hasta ahora' : 'Ganancia real del turno'}</div>
+        <div class="hero-cifra">${real === null ? '—' : pesos(real)}</div>
+        <div class="hero-nota">${nota}</div>
+      </div>
+      ${barrasHero}
+    </div>
     <div class="hero-cuenta">
       <div class="linea"><span>Bruto</span><b>${pesos(c.bruto)}</b></div>
       <div class="linea"><span>Comisión</span><b>${Number(c.comision) > 0 ? `−${pesos(c.comision)}` : pesos(0)}</b></div>
@@ -1098,10 +1227,66 @@ function vistaInicio() {
     </div>
   </section>
 
+  <section class="tarjeta tarjeta-meta${metaCumplida ? ' cumplida' : ''}" data-accion="editar-meta">
+    <div class="fila">
+      <h3 style="margin:0;font-size:13px">Meta del día</h3>
+      <span class="meta-objetivo">${pesos(meta)}<span class="lapiz"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L20 8l-4-4L4 16v4z"/></svg></span></span>
+    </div>
+    <div class="fila meta-linea">
+      <span>${real === null ? 'Todavía sin ganancia' : `Llevas <b>${pesos(real)}</b> de ${pesos(meta)}`}</span>
+      <span class="suave mini">${Math.round(pctMeta * 100)}%</span>
+    </div>
+    <p class="suave mini" style="margin:5px 0 0">${
+      metaCumplida
+        ? `Meta cumplida, y te pasaste por ${pesos(real - meta)}.`
+        : falta > 0
+          ? `Te faltan ${pesos(falta)}${faltanCarreras ? `, unas ${faltanCarreras} carreras más` : ''}.`
+          : ''
+    }</p>
+    <div class="meta-ayer">
+      <span class="rot">Ayer a esta altura</span>
+      ${
+        ayer.hay && deltaAyer !== null
+          ? `<span class="val">${pesos(ayer.valor)} <span class="${deltaAyer >= 0 ? 'arriba' : 'abajo'}">${deltaAyer >= 0 ? '▲' : '▼'} ${pesos(Math.abs(deltaAyer))}</span></span>`
+          : '<span class="val suave">Ayer no hubo turno</span>'
+      }
+    </div>
+  </section>
+
+  <section class="tarjeta tarjeta-bencina">
+    <div class="fila">
+      <h3 style="margin:0;font-size:13px">Bencina del turno</h3>
+      <span class="suave mini">${abierto ? 'en vivo' : 'del turno'}</span>
+    </div>
+    <div class="bencina-tres">
+      <div class="dato"><span class="rot">Km</span><span class="val">${c.km > 0 ? numero(c.km) : '—'}</span></div>
+      <div class="dato"><span class="rot">Litros</span><span class="val">${litros !== null ? numero(litros) : '—'}</span></div>
+      <div class="dato"><span class="rot">Bencina</span><span class="val">${c.bencina === null ? '—' : pesos(c.bencina)}</span></div>
+    </div>
+    <p class="suave mini" style="margin:10px 0 0">${
+      pctBencina === null
+        ? 'Falta el km del turno para calcular la bencina.'
+        : difBencina === null
+          ? `${Math.round(pctBencina * 100)}% de lo que entra se va en bencina.`
+          : `${Math.round(pctBencina * 100)}% de lo que entra se va en bencina · ${
+              Math.abs(difBencina) < 0.015
+                ? 'igual que tus últimos turnos'
+                : difBencina > 0
+                  ? `más que tus últimos turnos (${Math.round(promBencina.pct * 100)}%)`
+                  : `menos que tus últimos turnos (${Math.round(promBencina.pct * 100)}%)`
+            }`
+    }</p>
+    <p class="suave mini" style="margin:5px 0 0">${
+      porHora !== null
+        ? `Después de la bencina te quedan <b style="color:var(--tinta)">${pesos(porHora)}</b> por hora real.`
+        : 'Cuando cierre el turno se sabe cuánto queda por hora.'
+    }</p>
+  </section>
+
   <section class="stats4">
     <div class="c1"><span class="rot">Carreras</span><span class="val">${pagadas}</span></div>
     <div><span class="rot">Canceladas</span><span class="val">${canceladas}</span></div>
-    <div><span class="rot">Horas</span><span class="val">${horas > 0 ? duracionCorta(horas * 3600000) : '—'}</span></div>
+    <div><span class="rot">Horas</span><span class="val">${horas > 0 ? duracionCorta(msDeHoras(horas)) : '—'}</span></div>
     <div><span class="rot">Por hora real</span><span class="val">${porHora === null ? '—' : pesos(porHora)}</span></div>
   </section>
 
@@ -1334,7 +1519,7 @@ function cuentaDelDia(iso) {
         : '';
   const notaHoras =
     horasFuente === 'jornada'
-      ? `Horas: de la salida al término del turno (${duracion(horas * 3600000)})${
+      ? `Horas: de la salida al término del turno (${duracion(msDeHoras(horas))})${
           horasEfectivas > 0 && horas - horasEfectivas >= 0.05
             ? `; descontando la pausa son ${duracion(horasEfectivas * 3600000)}${
                 porHoraEfectiva !== null ? `, o sea ${pesos(porHoraEfectiva)} la hora` : ''
@@ -1366,7 +1551,7 @@ function detalleDia(iso) {
     <div class="tarjeta" style="margin-top:12px">
       <div class="suave chico">Te queda el día, después de comisión y bencina</div>
       <div class="cifra-grande">${neto === null ? valor('día incompleto') : pesos(neto)}</div>
-      <div class="suave chico">${porHora === null ? '' : `${pesos(porHora)} por hora · `}${pagadas.length} carrera${pagadas.length === 1 ? '' : 's'}${carreras.length - pagadas.length ? ` · ${carreras.length - pagadas.length} cancelada${carreras.length - pagadas.length === 1 ? '' : 's'}` : ''}${horas > 0 ? ` · ${duracion(horas * 3600000)}` : ''}</div>
+      <div class="suave chico">${porHora === null ? '' : `${pesos(porHora)} por hora · `}${pagadas.length} carrera${pagadas.length === 1 ? '' : 's'}${carreras.length - pagadas.length ? ` · ${carreras.length - pagadas.length} cancelada${carreras.length - pagadas.length === 1 ? '' : 's'}` : ''}${horas > 0 ? ` · ${duracion(msDeHoras(horas))}` : ''}</div>
     </div>
     ${avisoIncompleto}
     <div class="grilla2"${incompleto ? ' style="margin-top:12px"' : ''}>
@@ -1374,7 +1559,7 @@ function detalleDia(iso) {
       <div class="tarjeta-cifra"><div class="rotulo">Comisión${comisionEstimada ? ` ${numero(pct)}%` : ''}</div><div class="valor">${bruto > 0 ? '−' + pesos(comision) : pesos(0)}</div></div>
       <div class="tarjeta-cifra"><div class="rotulo">Bencina</div><div class="valor">${bencina === null ? valor(incompleto ? 'falta el km' : 'falta el dato') : '−' + pesos(bencina)}</div></div>
       <div class="tarjeta-cifra"><div class="rotulo">Km${incompleto ? ' (parcial)' : ''}</div><div class="valor">${km > 0 ? numero(km) : valor('sin km')}</div></div>
-      <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${horas > 0 ? duracion(horas * 3600000) : valor('sin horas')}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${horas > 0 ? duracion(msDeHoras(horas)) : valor('sin horas')}</div></div>
       <div class="tarjeta-cifra"><div class="rotulo">Por hora</div><div class="valor">${porHora === null ? valor(neto === null ? 'falta el km' : 'falta el dato') : pesos(porHora)}</div></div>
     </div>
     <p class="suave mini" style="margin-top:10px">${
@@ -1759,7 +1944,7 @@ function hojaSemana() {
                   (d) => `<li><button class="item" data-accion="ver-dia" data-dia="${d.fecha}">
                     <span style="min-width:0;flex:1">
                       <span class="pasajero">${fechaCorta(d.fecha + 'T12:00:00')}</span>
-                      <span class="suave chico">${d.carreras ? d.carreras + ' carrera' + (d.carreras === 1 ? '' : 's') + ' · ' : ''}${d.horas > 0 ? duracion(d.horas * 3600000) + ' arriba del auto · ' : ''}${d.netoHora !== null ? pesos(d.netoHora) + ' la hora' : 'sin por hora'}</span>
+                      <span class="suave chico">${d.carreras ? d.carreras + ' carrera' + (d.carreras === 1 ? '' : 's') + ' · ' : ''}${d.horas > 0 ? duracion(d.msDeHoras(horas)) + ' arriba del auto · ' : ''}${d.netoHora !== null ? pesos(d.netoHora) + ' la hora' : 'sin por hora'}</span>
                     </span>
                     <span class="plata">${pesos(d.neto)}</span>
                   </button></li>`,
@@ -2116,7 +2301,7 @@ function vistaCarreras() {
   <div class="fila suave chico" style="margin:12px 2px"><span>${lista.length} carreras</span><span class="numeros" style="color:var(--tinta);font-weight:700">${pesos(total)}</span></div>
   <div class="grilla3" style="margin:0 0 10px">
     <div class="tarjeta-cifra"><div class="rotulo">Comisión</div><div class="valor">${g.conGastos ? pesos(g.gastos) : '—'}</div></div>
-    <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${g.horas > 0 ? duracionCorta(g.horas * 3600000) : '—'}</div></div>
+    <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${g.horas > 0 ? duracionCorta(g.msDeHoras(horas)) : '—'}</div></div>
     <div class="tarjeta-cifra"><div class="rotulo">Km</div><div class="valor">${g.conKm ? numero(g.km) : '—'}</div></div>
   </div>
   ${g.dias > 0 && (g.conGastos < g.dias || g.conKm < g.dias) ? `<p class="suave mini" style="margin:-4px 2px 10px">La comisión y los km salen de las jornadas anotadas en la planilla.</p>` : ''}
@@ -2536,6 +2721,18 @@ function render() {
 
 function pintarCapa() {
   const capa = $('#capa');
+  if (S.metaEdit) {
+    const iso = S.metaEdit.fecha;
+    capa.className = 'capa';
+    capa.innerHTML = `<div class="hoja">
+      <div class="fila"><h2 style="font-size:19px;line-height:1.2">Meta del día</h2>
+        <button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-meta">Cerrar</button></div>
+      <p class="suave chico">Cuánto quieres sacar el ${fechaBonita(iso)}. Queda guardado para ese día y como meta de los días siguientes.</p>
+      <input class="campo numeros" type="number" inputmode="numeric" id="meta-valor" value="${Math.round(metaDelDia(iso)) || ''}" placeholder="15000" style="margin-top:12px;font-size:22px" />
+      <button class="boton grande verde" style="margin-top:14px" data-accion="guardar-meta">Guardar la meta</button>
+    </div>`;
+    return;
+  }
   if (S.combustible) {
     capa.className = 'capa';
     capa.innerHTML = `<div class="hoja">
@@ -2872,6 +3069,26 @@ async function accion(nombre, datos) {
       render();
       avisar('Listo: ' + (datos.tema === 'auto' ? 'automático' : datos.tema === 'claro' ? 'siempre claro' : 'siempre oscuro'));
       break;
+    case 'editar-meta':
+      S.metaEdit = { fecha: diaTurnoActual() };
+      pintarCapa();
+      break;
+    case 'cerrar-meta':
+      S.metaEdit = null;
+      pintarCapa();
+      break;
+    case 'guardar-meta': {
+      const v = aNumero($('#meta-valor').value);
+      if (!(v > 0)) { avisar('Escribe cuánto quieres sacar.'); return; }
+      const iso = (S.metaEdit && S.metaEdit.fecha) || diaTurnoActual();
+      S.ajustes = { ...S.ajustes, metaDia: v, metas: { ...(S.ajustes.metas || {}), [iso]: v } };
+      await DB.guardarAjustes(S.ajustes);
+      S.metaEdit = null;
+      render();
+      pintarCapa();
+      avisar('Meta guardada: ' + pesos(v));
+      break;
+    }
     case 'abrir-km':
       S.modalKm = datos.modo;
       S.fotoKm = null;
