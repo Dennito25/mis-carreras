@@ -494,6 +494,7 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
       <button data-vista="inicio" class="activo"><span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.8 12 3.5l9 7.3"/><path d="M5.5 9.6V20.5h13V9.6"/><path d="M10 20.5v-5h4v5"/></svg></span>Inicio</button>
       <button data-vista="calendario"><span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M7.6 14h2.2M14.2 14h2.2M7.6 17.4h2.2"/></svg></span>Calendario</button>
       <button data-vista="carreras"><span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>Carreras</button>
+      <button data-vista="plata"><span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5h16"/><path d="M6.5 16.5v-5M11 16.5v-9M15.5 16.5v-4M20 16.5v-7"/></svg></span>Plata</button>
       <button data-vista="agregar"><span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="9" stroke-width="1.6"/><path d="M12 8v8M8 12h8"/></svg></span>Agregar</button>
       <button data-vista="sincro"><span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-4.5L4 9"/><path d="M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14 4.5L20 15"/><path d="M20 19v-4h-4"/></svg></span>Sincro</button>
       <button data-vista="ajustes"><span class="ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.64 1.7 1.7 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.36 9v0a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"/></svg></span>Ajustes</button>
@@ -513,7 +514,7 @@ const SYNC_ENDPOINT =
   'https://script.google.com/macros/s/AKfycbxs4Q-rraqPx_G_HdsYI1MPg6rfpPdkqJzl_al4vsPMP1vI11817yXdJ_adQVEvEQAH/exec';
 
 const ESTADO_INICIAL = {
-  vista: 'inicio',
+  vista: 'calendario',
   ajustes: { nombre: 'Denni', comisionPct: 12.6, montosNetos: true, ultimaSync: null, clave: '', syncUrl: '', tema: 'oscuro', rendimiento: null, precioLitro: null },
   mes: null,
   diaDetalle: null,
@@ -594,6 +595,12 @@ function duracion(ms) {
   const h = Math.floor(min / 60);
   const m = min % 60;
   return h === 0 ? `${m} min` : `${h} h ${String(m).padStart(2, '0')} min`;
+}
+/* Para las tarjetas angostas: sin el "min" final, que parte el número en tres líneas. */
+function duracionCorta(ms) {
+  const min = Math.floor(Math.max(0, ms) / 60000);
+  const h = Math.floor(min / 60);
+  return h === 0 ? `${min} min` : `${h} h ${String(min % 60).padStart(2, '0')}`;
 }
 function cronometro(ms) {
   const s = Math.floor(Math.max(0, ms) / 1000);
@@ -696,12 +703,100 @@ function resumenDe(carreras, jornada) {
   };
 }
 
+/* ---------- turnos: el turno que cruza la medianoche es del día en que empezó ---------- */
+/* La planilla ya fecha cada carrera en el día del turno: una carrera de la 1 de la
+   madrugada del 26 queda anotada en el 25. Acá se cierra el círculo: si una carrera
+   se anotó en el teléfono pasada la medianoche, se le asigna el turno de la noche
+   anterior cuando no hay más de 8 horas de por medio. */
+const HORAS_MISMO_TURNO = 8;
+const CORTE_MADRUGADA = 6; // antes de las 6 de la mañana sigue siendo el turno de anoche
+let _turnos = null;
+function invalidarTurnos() {
+  _turnos = null;
+}
+function turnosDeCarrera() {
+  if (_turnos) return _turnos;
+  const mapa = new Map();
+  const orden = S.carreras.slice().sort((a, b) => (a.fechaHora < b.fechaHora ? -1 : a.fechaHora > b.fechaHora ? 1 : 0));
+  let previa = null;
+  for (const c of orden) {
+    const t = new Date(c.fechaHora).getTime();
+    let dia;
+    if (c.jornadaId) {
+      const j = S.jornadas.find((x) => x.id === c.jornadaId);
+      dia = j && j.inicio ? fechaDe(j.inicio) : fechaDe(c.fechaHora);
+    } else if (
+      !c.idPlanilla &&
+      Number.isFinite(t) &&
+      previa &&
+      t >= previa.t &&
+      t - previa.t <= HORAS_MISMO_TURNO * 3600000 &&
+      fechaDe(c.fechaHora) !== previa.dia
+    ) {
+      dia = previa.dia;
+    } else {
+      dia = fechaDe(c.fechaHora);
+    }
+    mapa.set(c.id, dia);
+    if (Number.isFinite(t)) previa = { t, dia };
+  }
+  _turnos = mapa;
+  return mapa;
+}
+function diaTurno(c) {
+  return turnosDeCarrera().get(c.id) || fechaDe(c.fechaHora);
+}
+/* Para ordenar dentro del turno: la madrugada va después de la noche del mismo turno. */
+function momentoDe(c) {
+  const t = new Date(c.fechaHora).getTime();
+  if (!Number.isFinite(t)) return 0;
+  return new Date(c.fechaHora).getHours() < CORTE_MADRUGADA ? t + 86400000 : t;
+}
+/* El día del turno que está corriendo: si son las 2 de la mañana y el turno empezó
+   anoche, "Hoy" es ese turno. */
+function diaTurnoActual() {
+  const j = activa();
+  if (j && j.inicio) return fechaDe(j.inicio);
+  const hoy = hoyISO();
+  const ayer = isoResta(hoy, 1);
+  const mapa = turnosDeCarrera();
+  let ultima = null;
+  for (const c of S.carreras) {
+    const t = new Date(c.fechaHora).getTime();
+    if (!Number.isFinite(t)) continue;
+    if (!ultima || t > ultima.t) ultima = { t, c };
+  }
+  // 1) Una carrera de hace pocas horas: ese es el turno que corre.
+  if (ultima) {
+    const dif = Date.now() - ultima.t;
+    if (dif >= 0 && dif <= HORAS_MISMO_TURNO * 3600000) return mapa.get(ultima.c.id) || fechaDe(ultima.c.fechaHora);
+  }
+  // 2) De madrugada y el último turno anotado es el de anoche y sigue abierto
+  //    (todavía no tiene horas): "Hoy" es ese turno.
+  if (new Date().getHours() < CORTE_MADRUGADA) {
+    const dias = diasPlanilla()
+      .filter((d) => d && d.fecha)
+      .sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+    const d = dias[0];
+    if (d && d.fecha === ayer && !(Number(d.horasReloj) > 0) && !(Number(d.horas) > 0)) return ayer;
+  }
+  return hoy;
+}
+function isoResta(iso, dias) {
+  const d = new Date(iso + 'T12:00:00');
+  d.setDate(d.getDate() - dias);
+  const p = (x) => String(x).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 /* ---------- guardado ---------- */
 async function guardarJornada(j) {
+  invalidarTurnos();
   await DB.guardar('jornadas', j);
   S.jornadas = [...S.jornadas.filter((x) => x.id !== j.id), j];
 }
 async function guardarCarrera(c) {
+  invalidarTurnos();
   await DB.guardar('carreras', c);
   S.carreras = [...S.carreras.filter((x) => x.id !== c.id), c];
 }
@@ -774,7 +869,7 @@ function datosPorDia() {
     return d;
   };
   for (const c of S.carreras) {
-    const d = asegurar(fechaDe(c.fechaHora));
+    const d = asegurar(diaTurno(c));
     d.carreras.push(c);
     if (c.estado === 'cancelada') { d.canceladas++; continue; }
     d.bruto += (c.tarifa || 0) + (c.propina || 0);
@@ -811,7 +906,7 @@ function milesCorto(n) {
 function vistaInicio() {
   const j = activa();
   const ahora = Date.now();
-  const carrerasHoy = S.carreras.filter((c) => fechaDe(c.fechaHora) === hoyISO());
+  const carrerasHoy = S.carreras.filter((c) => diaTurno(c) === diaTurnoActual());
   const r = resumenDe(carrerasHoy, j);
   const delTurno = j ? carrerasHoy.filter((c) => c.jornadaId === j.id) : [];
   const cerradas = S.jornadas.filter((x) => x.estado === 'cerrada').sort((a, b) => (a.inicio < b.inicio ? 1 : -1));
@@ -865,7 +960,7 @@ function vistaInicio() {
                ? '<p class="suave chico">Todavía no hay carreras en este turno.</p>'
                : `<ul class="lista">${delTurno
                    .slice()
-                   .sort((a, b) => (a.fechaHora < b.fechaHora ? 1 : -1))
+                   .sort((a, b) => momentoDe(b) - momentoDe(a))
                    .slice(0, 6)
                    .map(filaCarrera)
                    .join('')}</ul>`
@@ -1002,14 +1097,13 @@ function bloqueCalendario(conTarjetas) {
 }
 
 function vistaCalendario() {
-  return `${bloqueCalendario(true)}
-  <p class="suave mini centro" style="margin-top:10px">Toca un día para ver el detalle. Desliza para cambiar de mes.</p>`;
+  return `${bloqueCalendario(true)}`;
 }
 
 function detalleDia(iso) {
   const d = datosPorDia().get(iso);
   const dia = diaEnPlanilla(iso);
-  const carreras = (d ? d.carreras : []).slice().sort((a, b) => (a.fechaHora < b.fechaHora ? 1 : -1));
+  const carreras = (d ? d.carreras : []).slice().sort((a, b) => momentoDe(b) - momentoDe(a));
   const pagadas = carreras.filter((c) => c.estado !== 'cancelada');
   const bruto = pagadas.reduce((s, c) => s + (Number(c.tarifa) || 0) + (Number(c.propina) || 0), 0);
 
@@ -1037,10 +1131,10 @@ function detalleDia(iso) {
   const bencina = !incompleto && costoKm !== null && km > 0 ? km * costoKm : null;
   const neto = incompleto ? null : bruto - comision - (bencina || 0);
 
-  // Horas: manda la jornada (salida a término). Si el día no tiene jornada queda lo
-  // de la planilla o, en último caso, de la primera a la última carrera.
-  const mins = pagadas.map((c) => minutosDe(c.fechaHora)).filter((m) => m !== null);
-  const horasCarreras = mins.length ? (Math.max(...mins) - Math.min(...mins)) / 60 : 0;
+  // Horas: manda la jornada (salida a término). Si el turno sigue abierto se cuenta
+  // de la salida a ahora; si no hay ninguno de esos datos, de la primera a la última
+  // carrera del turno.
+  const horasCarreras = horasDeCarreras(pagadas);
   let horas = 0;
   let horasEfectivas = 0;
   let horasFuente = null;
@@ -1051,6 +1145,9 @@ function detalleDia(iso) {
   } else if (dia && Number(dia.horas) > 0) {
     horas = Number(dia.horas);
     horasFuente = 'planilla';
+  } else if (dia && minutosDeHora(dia.salida) !== null && (iso === hoyISO() || iso === isoResta(hoyISO(), 1))) {
+    horas = horasDelDia(iso, pagadas);
+    horasFuente = 'abierto';
   } else if (horasCarreras > 0) {
     horas = horasCarreras;
     horasFuente = 'carreras';
@@ -1089,6 +1186,8 @@ function detalleDia(iso) {
               }`
             : ''
         }.`
+      : horasFuente === 'abierto'
+        ? `Horas: de la salida (${String(dia.salida).slice(0, 5)}) hasta ahora, porque el turno sigue abierto.`
       : horasFuente === 'carreras'
         ? 'Horas: de la primera a la última carrera, porque ese día no tiene jornada anotada.'
         : '';
@@ -1139,28 +1238,30 @@ function diaEnPlanilla(iso) {
   return diasPlanilla().find((x) => x && x.fecha === iso) || null;
 }
 function diasDe(filtro) {
-  const hoy = hoyISO();
-  const hace7 = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
+  const diaHoy = diaTurnoActual();
+  const hace7 = isoResta(diaHoy, 6);
   return diasPlanilla().filter((d) => {
     if (!d || !d.fecha) return false;
-    if (filtro === 'hoy') return d.fecha === hoy;
-    if (filtro === 'semana') return d.fecha >= hace7 && d.fecha <= hoy;
+    if (filtro === 'hoy') return d.fecha === diaHoy;
+    if (filtro === 'semana') return d.fecha >= hace7 && d.fecha <= diaHoy;
     return true;
   });
 }
 function horasDeCarreras(carreras) {
-  // Horas trabajadas = primera a ultima carrera de cada dia, sumando los dias.
+  // Horas trabajadas = primera a ultima carrera de cada turno, sumando los turnos.
+  // Las carreras de la madrugada van después de las de la noche del mismo turno.
   const porDia = new Map();
   for (const c of carreras) {
     if (c.estado === 'cancelada') continue;
-    const dia = fechaDe(c.fechaHora);
+    const dia = diaTurno(c);
     const min = minutosDe(c.fechaHora);
     if (min === null) continue;
+    const ajustado = min < CORTE_MADRUGADA * 60 ? min + 1440 : min;
     const r = porDia.get(dia);
-    if (!r) porDia.set(dia, { min: min, max: min });
+    if (!r) porDia.set(dia, { min: ajustado, max: ajustado });
     else {
-      if (min < r.min) r.min = min;
-      if (min > r.max) r.max = min;
+      if (ajustado < r.min) r.min = ajustado;
+      if (ajustado > r.max) r.max = ajustado;
     }
   }
   let total = 0;
@@ -1174,11 +1275,24 @@ function minutosDe(iso) {
 function sumaDias(filtro, carreras) {
   const dias = diasDe(filtro);
   const suma = (k) => dias.reduce((s, d) => s + (Number(d[k]) || 0), 0);
-  // Las horas salen de la jornada anotada (salida a término). Solo si esos días no
-  // tienen jornada se usa lo que hay: de la primera a la última carrera.
-  const horasPlanilla = dias.reduce((s, d) => s + (Number(d.horasReloj) > 0 ? Number(d.horasReloj) : Number(d.horas) || 0), 0);
+  // Las horas se suman turno por turno: manda la jornada anotada (salida a término);
+  // si ese turno no tiene jornada cerrada, se usa de la primera a la última carrera.
+  const porDia = new Map();
+  for (const c of carreras || []) {
+    const k = diaTurno(c);
+    if (!porDia.has(k)) porDia.set(k, []);
+    porDia.get(k).push(c);
+  }
+  const contados = new Set();
+  let horas = 0;
+  for (const d of dias) {
+    contados.add(d.fecha);
+    horas += horasDelDia(d.fecha, porDia.get(d.fecha) || []);
+  }
+  // Turnos con carreras en la vista que no tienen jornada anotada en la planilla.
+  for (const [k, lista] of porDia) if (!contados.has(k)) horas += horasDelDia(k, lista);
   return {
-    horas: horasPlanilla > 0 ? horasPlanilla : horasDeCarreras(carreras || []),
+    horas,
     gastos: suma('gastos'),
     km: suma('km'),
     dias: dias.length,
@@ -1186,15 +1300,46 @@ function sumaDias(filtro, carreras) {
     conKm: dias.filter((d) => Number(d.km) > 0).length,
   };
 }
+/* Horas de un turno: la jornada de la planilla si está cerrada; si sigue abierta, de
+   la salida a ahora; si no hay ninguno de esos datos, de la primera a la última carrera. */
+function minutosDeHora(v) {
+  const m = String(v ?? '').match(/^\s*(\d{1,2}):(\d{2})/);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (!Number.isFinite(h) || !Number.isFinite(min) || h > 24 || min > 59) return null;
+  return h * 60 + min;
+}
+function horasDelDia(iso, carreras) {
+  const dia = diaEnPlanilla(iso);
+  if (dia) {
+    const reloj = Number(dia.horasReloj) > 0 ? Number(dia.horasReloj) : Number(dia.horas) || 0;
+    if (reloj > 0) return reloj;
+    // Turno abierto: si la planilla trae la hora de salida, se cuenta hasta ahora.
+    const salida = minutosDeHora(dia.salida);
+    if (salida !== null && (iso === hoyISO() || iso === isoResta(hoyISO(), 1))) {
+      const ahora = new Date();
+      let min = ahora.getHours() * 60 + ahora.getMinutes() - salida;
+      if (min < 0) min += 1440;
+      if (min > 0 && min < 16 * 60) return min / 60;
+    }
+  }
+  const j = S.jornadas.find((x) => x && fechaDe(x.inicio) === iso);
+  if (j) {
+    const h = msTrabajado(j) / 3600000;
+    if (h > 0) return h;
+  }
+  return horasDeCarreras(carreras || []);
+}
 
 /* ---------- ganancia real y mejores horas ---------- */
 function carrerasDe(filtro) {
-  const hoy = hoyISO();
-  const hace7 = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
+  const diaHoy = diaTurnoActual();
+  const hace7 = isoResta(diaHoy, 6);
   return S.carreras.filter((c) => {
-    const f = fechaDe(c.fechaHora);
-    if (filtro === 'hoy') return f === hoy;
-    if (filtro === 'semana') return f >= hace7 && f <= hoy;
+    const f = diaTurno(c);
+    if (filtro === 'hoy') return f === diaHoy;
+    if (filtro === 'semana') return f >= hace7 && f <= diaHoy;
     return true;
   });
 }
@@ -1235,7 +1380,7 @@ function gananciaReal(filtro) {
   // el km de la carrera si está anotado y, si no, se estima con su tabla de valores.
   const porDia = new Map();
   for (const c of carreras) {
-    const fecha = fechaDe(c.fechaHora);
+    const fecha = diaTurno(c);
     if (!porDia.has(fecha)) porDia.set(fecha, []);
     porDia.get(fecha).push(c);
   }
@@ -1716,13 +1861,13 @@ function hojaSectores() {
 }
 
 function vistaCarreras() {
-  const hoy = hoyISO();
-  const hace7 = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10);
+  const diaHoy = diaTurnoActual();
+  const hace7 = isoResta(diaHoy, 6);
   const lista = S.carreras
     .filter((c) => {
-      const f = fechaDe(c.fechaHora);
-      if (S.filtro === 'hoy' && f !== hoy) return false;
-      if (S.filtro === 'semana' && f < hace7) return false;
+      const f = diaTurno(c);
+      if (S.filtro === 'hoy' && f !== diaHoy) return false;
+      if (S.filtro === 'semana' && (f < hace7 || f > diaHoy)) return false;
       return true;
     })
     .filter((c) => {
@@ -1730,7 +1875,7 @@ function vistaCarreras() {
       if (!t) return true;
       return `${c.origen} ${c.destino} ${c.pasajero}`.toLowerCase().includes(t);
     })
-    .sort((a, b) => (a.fechaHora < b.fechaHora ? 1 : -1));
+    .sort((a, b) => momentoDe(b) - momentoDe(a));
   const total = lista.filter((c) => c.estado !== 'cancelada').reduce((s, c) => s + c.tarifa + c.propina, 0);
   const g = sumaDias(S.filtro, lista);
 
@@ -1786,7 +1931,7 @@ function vistaCarreras() {
   <div class="fila suave chico" style="margin:12px 2px"><span>${lista.length} carreras</span><span class="numeros" style="color:var(--tinta);font-weight:700">${pesos(total)}</span></div>
   <div class="grilla3" style="margin:0 0 10px">
     <div class="tarjeta-cifra"><div class="rotulo">Comisión</div><div class="valor">${g.conGastos ? pesos(g.gastos) : '—'}</div></div>
-    <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${g.horas > 0 ? duracion(g.horas * 3600000) : '—'}</div></div>
+    <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${g.horas > 0 ? duracionCorta(g.horas * 3600000) : '—'}</div></div>
     <div class="tarjeta-cifra"><div class="rotulo">Km</div><div class="valor">${g.conKm ? numero(g.km) : '—'}</div></div>
   </div>
   ${g.dias > 0 && (g.conGastos < g.dias || g.conKm < g.dias) ? `<p class="suave mini" style="margin:-4px 2px 10px">La comisión y los km salen de las jornadas anotadas en la planilla.</p>` : ''}
@@ -1802,10 +1947,158 @@ function vistaCarreras() {
   }`;
 }
 
+/* ---------- mapa de plata: horas, turnos y sectores ---------- */
+const TURNOS_PLATA = [
+  { ini: 16, fin: 21 },
+  { ini: 21, fin: 2 },
+  { ini: 8, fin: 14 },
+];
+function enFranja(h, ini, fin) {
+  return ini < fin ? h >= ini && h < fin : h >= ini || h < fin;
+}
+function datosPlata() {
+  const pagadas = S.carreras.filter((c) => c.estado !== 'cancelada' && Number(c.tarifa) > 0);
+  const conHora = pagadas.filter((c) => !isNaN(new Date(c.fechaHora).getTime()));
+  const hora = (c) => new Date(c.fechaHora).getHours();
+  const prom = (l) => (l.length ? l.reduce((s, c) => s + (Number(c.tarifa) || 0), 0) / l.length : 0);
+  const bloques = [[20, 22], [22, 24], [0, 2], [2, 4]].map(([ini, fin]) => {
+    const l = conHora.filter((c) => enFranja(hora(c), ini, fin));
+    return { ini, fin, n: l.length, promedio: prom(l) };
+  });
+  const noches = conHora.filter((c) => hora(c) >= 20 || hora(c) < 4);
+  const franjas = [[20, 0], [22, 2], [0, 4]].map(([ini, fin]) => ({
+    ini,
+    fin,
+    n: noches.filter((c) => enFranja(hora(c), ini, fin)).length,
+  }));
+  const mejorFranja = franjas.reduce((a, b) => (b.n > a.n ? b : a), franjas[0]);
+  const promedios = bloques.filter((b) => b.n >= 3).map((b) => b.promedio);
+  const turnos = TURNOS_PLATA.map((t) => {
+    const l = conHora.filter((c) => enFranja(hora(c), t.ini, t.fin));
+    const dias = new Set(l.map((c) => diaTurno(c)));
+    return {
+      ...t,
+      n: l.length,
+      dias: dias.size,
+      porDia: dias.size ? l.length / dias.size : 0,
+      promedio: prom(l),
+      unidad: t.fin <= t.ini ? 'noche' : 'día',
+    };
+  });
+  const mapa = new Map();
+  for (const c of pagadas) {
+    const s = (c.origen || '').trim();
+    if (!s) continue;
+    const r = mapa.get(s) || { sector: s, n: 0, total: 0 };
+    r.n += 1;
+    r.total += Number(c.tarifa) || 0;
+    mapa.set(s, r);
+  }
+  const sectores = [...mapa.values()].map((r) => ({ ...r, promedio: r.total / r.n }));
+  const mejores = sectores.slice().sort((a, b) => b.total - a.total).slice(0, 3);
+  const peores = sectores
+    .filter((r) => r.n >= 3)
+    .sort((a, b) => a.promedio - b.promedio)
+    .slice(0, 3);
+  const fechas = pagadas.map((c) => fechaDe(c.fechaHora)).sort();
+  return {
+    n: pagadas.length,
+    dias: new Set(pagadas.map((c) => diaTurno(c))).size,
+    desde: fechas[0] || null,
+    hasta: fechas[fechas.length - 1] || null,
+    bloques,
+    noches: noches.length,
+    mejorFranja,
+    promedios,
+    turnos,
+    mejores,
+    peores,
+  };
+}
+
+function vistaPlata() {
+  const d = datosPlata();
+  const p2 = (n) => String(n).padStart(2, '0');
+  const valor = (t) => `<span class="texto">${t}</span>`;
+  if (!d.n) {
+    return `<section class="tarjeta centro"><p class="suave">Todavía no hay carreras con monto para armar el mapa.</p></section>`;
+  }
+  const maxBloque = Math.max(1, ...d.bloques.map((b) => b.n));
+  const mejorTurno = d.turnos.reduce((a, b) => (b.promedio > a.promedio ? b : a), d.turnos[0]);
+  const minProm = d.promedios.length ? Math.min(...d.promedios) : 0;
+  const maxProm = d.promedios.length ? Math.max(...d.promedios) : 0;
+  const porDia = d.dias ? d.n / d.dias : 0;
+  const filaBloque = (b) => `<li class="hora-fila">
+      <div class="hora-cab">
+        <span class="hora-nombre">${p2(b.ini)}:00 a ${p2(b.fin % 24)}:00</span>
+        <span class="sector-total numeros">${b.n}<span class="hora-unidad">carreras</span></span>
+      </div>
+      <div class="sector-barra" style="height:8px;margin:7px 0 3px"><span style="width:${Math.round((b.n / maxBloque) * 100)}%"></span></div>
+      <div class="sector-datos suave mini">${pesos(b.promedio)} por carrera</div>
+    </li>`;
+  const filaTurno = (t) => `<li class="hora-fila">
+      <div class="hora-cab">
+        <span class="hora-nombre" style="font-size:16px">${p2(t.ini)}:00 → ${p2(t.fin % 24)}:00</span>
+        ${t === mejorTurno ? '<span class="pastilla">Mejor promedio</span>' : ''}
+      </div>
+      <div class="sector-datos suave mini">${numero(t.porDia)} viajes por ${t.unidad} · ${pesos(t.promedio)} por viaje · ${t.dias} ${t.unidad === 'noche' ? 'noche' : 'día'}${t.dias === 1 ? '' : 's'} medido${t.dias === 1 ? '' : 's'}</div>
+    </li>`;
+  const filaMejor = (r, i) => `<li class="hora-fila">
+      <div class="hora-cab">
+        <span class="sector-puesto">${i + 1}</span>
+        <span class="sector-nombre">${esc(r.sector)}</span>
+        <span class="sector-total numeros">${pesos(r.total)}</span>
+      </div>
+      <div class="sector-datos suave mini">${r.n} carrera${r.n === 1 ? '' : 's'} · ${pesos(r.promedio)} por carrera</div>
+    </li>`;
+  const filaPeor = (r) => `<li class="hora-fila">
+      <div class="hora-cab">
+        <span class="sector-nombre">${esc(r.sector)}</span>
+        <span class="sector-total numeros" style="color:var(--rojo)">${pesos(r.promedio)}</span>
+      </div>
+      <div class="sector-datos suave mini">${r.n} carrera${r.n === 1 ? '' : 's'} · ${pesos(r.total)} en total</div>
+    </li>`;
+  return `
+  <section class="tarjeta" style="margin-bottom:12px">
+    <div class="fila"><h2 style="margin:0">Mapa de plata</h2><span class="suave mini">${d.n} carreras</span></div>
+    <p class="suave mini" style="margin:6px 0 0">De ${fechaCorta(d.desde)} a ${fechaCorta(d.hasta)}, con las carreras que tienes en la app. Se actualiza sola al sincronizar.</p>
+  </section>
+
+  <section class="tarjeta" style="margin-bottom:12px">
+    <h3 style="margin:0 0 2px">Las mejores horas</h3>
+    <div class="cifra-grande">${p2(d.mejorFranja.ini)}:00 a ${p2(d.mejorFranja.fin % 24)}:00</div>
+    <p class="suave chico" style="margin:6px 0 0">${d.mejorFranja.n} de las ${d.noches} carreras de la noche caen en esa franja.</p>
+    <p class="suave chico" style="margin:6px 0 0">El precio por carrera casi no cambia (${pesos(minProm)} a ${pesos(maxProm)}). Lo que cambia es cuántos viajes salen.</p>
+    <ul class="lista" style="margin-top:10px">${d.bloques.map(filaBloque).join('')}</ul>
+  </section>
+
+  <section class="tarjeta" style="margin-bottom:12px">
+    <h3 style="margin:0 0 2px">Turnos recomendados</h3>
+    <p class="suave mini" style="margin:6px 0 0">Elige uno y síguelo unas semanas.</p>
+    <ul class="lista">${d.turnos.map(filaTurno).join('')}</ul>
+  </section>
+
+  <section class="tarjeta" style="margin-bottom:12px">
+    <h3 style="margin:0 0 2px">Los 3 sectores que más te suman</h3>
+    <p class="suave mini" style="margin:6px 0 0">Ordenados por lo que te dejan en total.</p>
+    <ul class="lista">${d.mejores.map(filaMejor).join('') || '<li class="suave chico">Sin sectores anotados.</li>'}</ul>
+  </section>
+
+  <section class="tarjeta" style="margin-bottom:12px">
+    <h3 style="margin:0 0 2px">Los que peor pagan por viaje</h3>
+    <p class="suave mini" style="margin:6px 0 0">Sectores con 3 carreras o más, del promedio más bajo al más alto.</p>
+    <ul class="lista">${d.peores.map(filaPeor).join('') || '<li class="suave chico">Todavía no hay sectores con 3 carreras.</li>'}</ul>
+  </section>
+
+  <section class="tarjeta" style="margin-bottom:12px;border-left:4px solid var(--amarillo)">
+    <strong>Muestra chica</strong>
+    <p class="suave chico" style="margin:6px 0 0">${d.n} carreras en ${d.dias} días, unas ${numero(porDia)} por día. Los sectores con 1 a 3 viajes se mueven con un solo viaje largo.</p>
+  </section>`;
+}
+
 function vistaAgregar() {
   return formCarrera(null);
 }
-
 /* La nota del pasajero: se puede corregir o quitar desde acá. Lo que se guarda
    es la misma celda "Novedad" de esa carrera en la planilla; lo que dictó la
    central no se toca. */
@@ -1995,7 +2288,7 @@ function render() {
   if (nombreDriver) nombreDriver.textContent = (S.ajustes.nombre || '').trim();
   const v = S.vista;
   $('#vista').innerHTML =
-    v === 'inicio' ? vistaInicio() : v === 'calendario' ? vistaCalendario() : v === 'carreras' ? vistaCarreras() : v === 'agregar' ? vistaAgregar() : v === 'sincro' ? vistaSincro() : vistaAjustes();
+    v === 'inicio' ? vistaInicio() : v === 'calendario' ? vistaCalendario() : v === 'carreras' ? vistaCarreras() : v === 'plata' ? vistaPlata() : v === 'agregar' ? vistaAgregar() : v === 'sincro' ? vistaSincro() : vistaAjustes();
   aplicarTema();
   document.querySelectorAll('.barra button').forEach((b) => b.classList.toggle('activo', b.dataset.vista === v));
   conectar();
@@ -2457,12 +2750,14 @@ async function accion(nombre, datos) {
       if (!c) return;
       await DB.borrar('carreras', c.id);
       S.carreras = S.carreras.filter((x) => x.id !== c.id);
+      invalidarTurnos();
       S.editando = null;
       render();
       if (S.diaDetalle) pintarCapa();
       avisar('Carrera borrada', async () => {
         await DB.guardar('carreras', c);
         S.carreras = [...S.carreras, c];
+        invalidarTurnos();
         render();
       });
       break;
@@ -2498,7 +2793,8 @@ async function accion(nombre, datos) {
       break;
     case 'borrar-todo':
       await DB.limpiarTodo();
-      S = { ...ESTADO_INICIAL, vista: 'inicio' };
+      S = { ...ESTADO_INICIAL, vista: 'calendario' };
+      invalidarTurnos();
       avisar('Todo borrado. La app quedó como nueva.');
       render();
       break;
@@ -2694,7 +2990,7 @@ function pendientes() {
   const sinValor = S.carreras.filter((c) => c.sinValorPlanilla === true || c.tarifa === null || c.tarifa === undefined);
   const sinCerrar = S.carreras.filter((c) => c.estado !== 'terminada' && c.estado !== 'cancelada');
   // Jornadas sin km: dias de la planilla que tienen carreras pero no tablero.
-  const conCarreras = new Set(S.carreras.map((c) => fechaDe(c.fechaHora)));
+  const conCarreras = new Set(S.carreras.map((c) => diaTurno(c)));
   const jornadasSinKm = diasPlanilla().filter((d) => d && d.fecha && conCarreras.has(d.fecha) && !(Number(d.km) > 0));
   const sinEnviar = S.carreras.filter((c) => c.pendienteEnvio);
   return { sinValor, sinCerrar, jornadasSinKm, sinEnviar, total: sinValor.length + sinCerrar.length + jornadasSinKm.length + sinEnviar.length };
@@ -2932,6 +3228,7 @@ async function iniciar() {
   S.ajustes = { ...S.ajustes, ...(ajustes || {}) };
   S.jornadas = jornadas;
   S.carreras = carreras;
+  invalidarTurnos();
 
   // Los montos de InDrive vienen BRUTOS: el 23-dic las 6 carreras sumaron 13.580 y la
   // comision real fue 1.712,44. La app venia asumiendo que ya venian netos y mostraba
@@ -2963,6 +3260,7 @@ async function iniciar() {
   if (resp && Array.isArray(resp.carreras) && resp.carreras.length && !S.carreras.length) {
     for (const c of resp.carreras) await DB.guardar('carreras', c);
     S.carreras = resp.carreras;
+    invalidarTurnos();
     if (!diasPlanilla().length && Array.isArray(resp.dias)) {
       S.ajustes = { ...S.ajustes, dias: resp.dias };
       await DB.guardarAjustes(S.ajustes);
@@ -2997,3 +3295,4 @@ if ('serviceWorker' in navigator) {
 </script>
   </body>
 </html>
+
