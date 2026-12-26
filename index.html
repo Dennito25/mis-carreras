@@ -1063,6 +1063,12 @@ function vistaInicio() {
     }
   </section>
 
+  <div class="chips-inicio">
+    <button class="chip-inicio" data-accion="abrir-ganancia">Ganancia real</button>
+    <button class="chip-inicio" data-accion="abrir-semana">Semana</button>
+    <button class="chip-inicio" data-accion="abrir-pendientes">${pendientes().total ? `Falta ${pendientes().total}` : 'Falta'}</button>
+  </div>
+
   <section class="tarjeta tarjeta-lista">
     <div class="fila cab-lista"><h2>Carreras del turno</h2><span class="cuenta">${lista.length}${pagadas ? ` · ${pagadas} pagadas` : ''}</span></div>
     ${
