@@ -513,9 +513,14 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 const SYNC_ENDPOINT =
   'https://script.google.com/macros/s/AKfycbxs4Q-rraqPx_G_HdsYI1MPg6rfpPdkqJzl_al4vsPMP1vI11817yXdJ_adQVEvEQAH/exec';
 
+/* Bencina 95 en la Shell Santiago Arata, Arica: $1.676 el litro (ticket del 26-dic-2026
+   02:02). Es el precio que trae la planilla en "Tarifas y comisiones", fila 4. */
+const PRECIO_BENCINA_DEFECTO = 1676;
+const FECHA_PRECIO_BENCINA = '2026-12-26';
+
 const ESTADO_INICIAL = {
   vista: 'calendario',
-  ajustes: { nombre: 'Denni', comisionPct: 12.6, montosNetos: true, ultimaSync: null, clave: '', syncUrl: '', tema: 'oscuro', rendimiento: null, precioLitro: null },
+  ajustes: { nombre: 'Denni', comisionPct: 12.6, montosNetos: true, ultimaSync: null, clave: '', syncUrl: '', tema: 'oscuro', rendimiento: null, precioLitro: 1676, precioFecha: '2026-12-26', precioFuente: 'ticket' },
   mes: null,
   diaDetalle: null,
   modalTema: false,
@@ -1658,10 +1663,22 @@ function hojaGanancia() {
   const g = gananciaReal(f);
   const faltaCombustible = g.costoKm === null;
   const uc = S.ajustes.ultimaCarga;
+  const fuentePrecio = S.ajustes.precioFuente || 'manual';
+  const fechaPrecio = /^\d{4}-\d{2}-\d{2}/.test(String(S.ajustes.precioFecha || '')) ? fechaDe(S.ajustes.precioFecha) : '';
+  const etiquetaFuente =
+    fuentePrecio === 'planilla' ? 'de la planilla' : fuentePrecio === 'ticket' ? 'ticket de la Shell Santiago Arata' : 'puesto a mano';
+  const precioHtml =
+    Number(S.ajustes.precioLitro) > 0
+      ? `<p class="suave mini" style="margin-top:8px">Estoy usando <strong style="color:var(--tinta)">${pesos(S.ajustes.precioLitro)} el litro</strong>, ${etiquetaFuente}${
+          fechaPrecio ? ` del ${fechaCorta(fechaPrecio + 'T12:00:00')}` : ''
+        }.</p><p class="suave mini">El precio de la planilla manda: al sincronizar, si trae uno más nuevo, lo tomo solo.</p>`
+      : '';
+  const ucFecha = uc && /^\d{4}-\d{2}-\d{2}/.test(String(uc.fecha || '')) ? fechaDe(uc.fecha) : '';
+  const ucMasNuevo = uc && Number(uc.precio) > 0 && (!fechaPrecio || !ucFecha || ucFecha >= fechaPrecio);
   const ultimaCargaHtml =
     uc && Number(uc.precio) > 0
-      ? `<p class="suave mini" style="margin-top:10px">Último cargamento en la planilla: ${fechaCorta(uc.fecha + 'T12:00:00')}, ${numero(uc.litros, 2)} L por ${pesos(uc.monto)} = ${pesos(uc.precio)} el litro.${
-          Number(S.ajustes.precioLitro) === Number(uc.precio)
+      ? `<p class="suave mini" style="margin-top:10px">Último cargamento en la planilla: ${ucFecha ? fechaCorta(ucFecha + 'T12:00:00') : 'sin fecha'}, ${numero(uc.litros, 2)} L por ${pesos(uc.monto)} = ${pesos(uc.precio)} el litro.${
+          Number(S.ajustes.precioLitro) === Number(uc.precio) || !ucMasNuevo
             ? ''
             : ` <button class="boton chico" style="width:auto;padding:0 10px;display:inline-block" data-accion="usar-precio" data-precio="${uc.precio}">Usar ${pesos(uc.precio)}</button>`
         }</p>`
@@ -1673,10 +1690,11 @@ function hojaGanancia() {
         <div><label class="etiqueta">Rinde (km por litro)</label>
           <input class="campo numeros" type="number" inputmode="decimal" id="g-rend" value="${S.ajustes.rendimiento ?? ''}" placeholder="Ej: 13" /></div>
         <div><label class="etiqueta">Bencina ($ el litro)</label>
-          <input class="campo numeros" type="number" inputmode="numeric" id="g-precio" value="${S.ajustes.precioLitro ?? ''}" placeholder="Ej: 1290" /></div>
+          <input class="campo numeros" type="number" inputmode="numeric" id="g-precio" value="${S.ajustes.precioLitro ?? ''}" placeholder="Ej: 1676" /></div>
       </div>
       <button class="boton chico verde" style="margin-top:10px" data-accion="guardar-combustible">Guardar</button>
       ${g.costoKm !== null ? `<p class="suave mini" style="margin-top:8px">La bencina te sale ${pesos(g.costoKm)} por km.</p>` : `<p class="mini" style="margin-top:8px;color:var(--amarillo)">Falta uno de los dos números: sin eso no puedo calcular la bencina.</p>`}
+      ${precioHtml}
       ${ultimaCargaHtml}
     </section>`;
   const valor = (t) => (typeof t === 'number' ? pesos(t) : `<span class="texto">${t}</span>`);
@@ -2579,7 +2597,9 @@ async function accion(nombre, datos) {
     case 'usar-precio': {
       const p = aNumero(datos.precio);
       if (!(p > 0)) break;
-      S.ajustes = { ...S.ajustes, precioLitro: p };
+      const uc = S.ajustes.ultimaCarga;
+      const ucFecha = uc && /^\d{4}-\d{2}-\d{2}/.test(String(uc.fecha || '')) ? fechaDe(uc.fecha) : '';
+      S.ajustes = { ...S.ajustes, precioLitro: p, precioFuente: 'planilla', ...(ucFecha ? { precioFecha: ucFecha } : {}) };
       await DB.guardarAjustes(S.ajustes);
       pintarCapa();
       avisar(`Listo, la bencina quedó en ${pesos(p)} el litro`);
@@ -2588,7 +2608,8 @@ async function accion(nombre, datos) {
     case 'guardar-combustible': {
       const rend = aNumero($('#g-rend').value);
       const precio = aNumero($('#g-precio').value);
-      S.ajustes = { ...S.ajustes, rendimiento: rend, precioLitro: precio };
+      const cambiaPrecio = Number(precio) > 0 && Number(precio) !== Number(S.ajustes.precioLitro);
+      S.ajustes = { ...S.ajustes, rendimiento: rend, precioLitro: precio, ...(cambiaPrecio ? { precioFecha: hoyISO(), precioFuente: 'manual' } : {}) };
       await DB.guardarAjustes(S.ajustes);
       pintarCapa();
       avisar(rend > 0 && precio > 0 ? 'Listo, ya calculo la bencina' : 'Guardado. Falta uno de los dos números');
@@ -3187,6 +3208,14 @@ async function sincronizar(silencioso = false) {
     }
 
     S.ajustes = { ...S.ajustes, ultimaSync: new Date().toISOString(), dias: diasPlanilla ?? S.ajustes.dias, ultimaCarga: bencinaPlanilla ?? S.ajustes.ultimaCarga ?? null };
+    // El precio de la bencina manda desde la planilla: si el servidor trae uno más
+    // nuevo que el guardado en el teléfono, se usa ese y queda anotada su fecha.
+    const precioPlanilla = bencinaPlanilla ? aNumero(bencinaPlanilla.precio) : null;
+    const fechaPlanilla = bencinaPlanilla && /^\d{4}-\d{2}-\d{2}/.test(String(bencinaPlanilla.fecha || '')) ? fechaDe(bencinaPlanilla.fecha) : null;
+    const precioMasNuevo = precioPlanilla > 0 && (fechaPlanilla ? !S.ajustes.precioFecha || fechaPlanilla >= S.ajustes.precioFecha : !S.ajustes.precioFecha);
+    if (precioMasNuevo) {
+      S.ajustes = { ...S.ajustes, precioLitro: precioPlanilla, precioFecha: fechaPlanilla || S.ajustes.precioFecha || hoyISO(), precioFuente: 'planilla' };
+    }
     await DB.guardarAjustes(S.ajustes);
     S.sinConexion = false;
     S.respaldoCuando = null;
@@ -3254,10 +3283,15 @@ async function iniciar() {
     await DB.guardarAjustes(S.ajustes);
   }
 
-  // El precio de la bencina quedo guardado en 1.658 (el default viejo). Denni carga
-  // a 1.657 desde el 23-dic: si sigue en el default, se corrige solo una vez.
-  if (Number(S.ajustes.precioLitro) === 1658) {
-    S.ajustes = { ...S.ajustes, precioLitro: 1657 };
+  // El precio de la bencina quedó guardado en 1.658 / 1.657, que era el default viejo de
+  // la app, no un dato de Denni. El 26-dic el ticket de la Shell Santiago Arata quedó en
+  // 1.676 el litro: si el teléfono tiene el default viejo, se corrige solo una vez.
+  const precioGuardado = aNumero(S.ajustes.precioLitro);
+  if (!(precioGuardado > 0) || precioGuardado === 1657 || precioGuardado === 1658) {
+    S.ajustes = { ...S.ajustes, precioLitro: PRECIO_BENCINA_DEFECTO, precioFecha: FECHA_PRECIO_BENCINA, precioFuente: 'ticket' };
+    await DB.guardarAjustes(S.ajustes);
+  } else if (!S.ajustes.precioFuente) {
+    S.ajustes = { ...S.ajustes, precioFuente: 'manual' };
     await DB.guardarAjustes(S.ajustes);
   }
 
