@@ -499,6 +499,15 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 .hero-desglose { margin-top: 12px; font-size: 11.5px; color: var(--hero-nota); font-variant-numeric: tabular-nums; }
 .hero-desglose b { color: var(--hero-titulo); font-weight: 800; }
 .hero-pie { margin-top: 8px; font-size: 11.5px; font-weight: 600; color: var(--hero-pie); font-variant-numeric: tabular-nums; }
+/* Cuenta del turno: una línea por concepto, con el número alineado a la derecha. */
+.hero-cuenta { margin-top: 13px; display: grid; gap: 4px; }
+.hero-cuenta .linea { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--hero-nota); }
+.hero-cuenta .linea b { font-size: 14.5px; font-weight: 800; color: var(--hero-titulo); font-variant-numeric: tabular-nums; }
+/* Los tres datos del pie, en columnas con su rótulo. */
+.hero-tres { margin-top: 11px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.10); display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.hero-tres .dato { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hero-tres .rot { font-size: 9.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--hero-nota); opacity: 0.85; }
+.hero-tres .val { font-size: 13.5px; font-weight: 800; color: var(--hero-titulo); font-variant-numeric: tabular-nums; white-space: nowrap; }
 :root:not([data-tema="oscuro"]) .hero {
   --hero-titulo: var(--tinta); --hero-cifra: #067d70; --hero-nota: #4d6076; --hero-pie: #5a6b85; --hero-pill: #067d70;
   background: linear-gradient(158deg, #e6fbf7 0%, #ffffff 62%);
@@ -1034,8 +1043,6 @@ function vistaInicio() {
   const delDia = S.jornadas.filter((x) => fechaDe(x.inicio) === fecha).sort((a, b) => (a.inicio < b.inicio ? 1 : -1));
   const jd = abierto && fechaDe(j.inicio) === fecha ? j : delDia[0] || null;
   const turnoHoras = horarioDelTurno(c, abierto, jd);
-  const salida = turnoHoras.salida;
-  const termino = turnoHoras.terminoReal;
   const horario = turnoHoras.texto;
   const horarioAprox = turnoHoras.estimado;
 
@@ -1046,11 +1053,6 @@ function vistaInicio() {
   const porKm = real !== null && c.km > 0 ? real / c.km : null;
   const porCarrera = real !== null && pagadas > 0 ? real / pagadas : null;
 
-  const desglose = [
-    `Bruto <b>${pesos(c.bruto)}</b>`,
-    `comisión <b>−${pesos(c.comision)}</b>`,
-    c.bencina === null ? 'bencina <b>—</b>' : `bencina <b>−${pesos(c.bencina)}</b>`,
-  ].join(' · ');
 
   const nota = !c.carreras.length
     ? 'Todavía no hay carreras en este turno'
@@ -1066,13 +1068,6 @@ function vistaInicio() {
   const horas = abierto ? msTrabajado(j, ahora) / 3600000 : c.horas;
   const porHora = real !== null && horas >= 10 / 60 ? real / horas : null;
 
-  const pie = [
-    c.km > 0 ? `${numero(c.km)} km` : '',
-    porKm !== null ? `${pesos(porKm)} por km real` : '',
-    porCarrera !== null ? `${pesos(porCarrera)} por carrera` : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
 
   const lista = c.carreras.slice().sort((a, b) => momentoDe(a) - momentoDe(b));
   const precio = aNumero(S.ajustes.precioLitro);
@@ -1091,8 +1086,16 @@ function vistaInicio() {
     <div class="hero-rotulo">${abierto ? 'Ganancia real hasta ahora' : 'Ganancia real del turno'}</div>
     <div class="hero-cifra">${real === null ? '—' : pesos(real)}</div>
     <div class="hero-nota">${nota}</div>
-    <div class="hero-desglose">${desglose}</div>
-    ${pie ? `<div class="hero-pie">${pie}</div>` : ''}
+    <div class="hero-cuenta">
+      <div class="linea"><span>Bruto</span><b>${pesos(c.bruto)}</b></div>
+      <div class="linea"><span>Comisión</span><b>${Number(c.comision) > 0 ? `−${pesos(c.comision)}` : pesos(0)}</b></div>
+      <div class="linea"><span>Bencina</span><b>${c.bencina === null ? '—' : `−${pesos(c.bencina)}`}</b></div>
+    </div>
+    <div class="hero-tres">
+      <div class="dato"><span class="rot">Km</span><span class="val">${c.km > 0 ? numero(c.km) : '—'}</span></div>
+      <div class="dato"><span class="rot">Por km real</span><span class="val">${porKm !== null ? pesos(porKm) : '—'}</span></div>
+      <div class="dato"><span class="rot">Por carrera</span><span class="val">${porCarrera !== null ? pesos(porCarrera) : '—'}</span></div>
+    </div>
   </section>
 
   <section class="stats4">
@@ -1100,23 +1103,6 @@ function vistaInicio() {
     <div><span class="rot">Canceladas</span><span class="val">${canceladas}</span></div>
     <div><span class="rot">Horas</span><span class="val">${horas > 0 ? duracionCorta(horas * 3600000) : '—'}</span></div>
     <div><span class="rot">Por hora real</span><span class="val">${porHora === null ? '—' : pesos(porHora)}</span></div>
-  </section>
-
-  <section class="tira-turno ${estado}">
-    <span class="punto ${estado}"></span>
-    <span class="tira-texto">${estado === 'servicio' ? 'En servicio' : estado === 'pausa' ? 'En pausa' : 'Fuera de servicio'}</span>
-    ${
-      !j
-        ? `<span class="tira-der">${termino ? `<span class="cerro">cerraste ${termino}</span>` : ''}
-             <button class="boton chico tira-btn" data-accion="abrir-km" data-modo="iniciar">Iniciar</button></span>`
-        : j.estado === 'servicio'
-          ? `<span class="tira-der"><span class="reloj-mini" id="reloj">${cronometro(msTrabajado(j, ahora))}</span>
-             <button class="boton chico tira-btn" data-accion="pausar">Pausar</button>
-             <button class="boton chico tira-btn" data-accion="abrir-km" data-modo="terminar">Terminar</button></span>`
-          : `<span class="tira-der"><span class="reloj-mini" id="reloj">${cronometro(msTrabajado(j, ahora))}</span>
-             <button class="boton chico tira-btn" data-accion="reanudar">Reanudar</button>
-             <button class="boton chico tira-btn" data-accion="abrir-km" data-modo="terminar">Terminar</button></span>`
-    }
   </section>
 
   <div class="chips-inicio">
@@ -2453,7 +2439,29 @@ function vistaAjustes() {
     precioA > 0 ? `${pesos(precioA)}/L` : 'falta el precio',
     `${fuenteCorta}${fechaA ? ` del ${fechaCorta(fechaA + 'T12:00:00')}` : ''}`,
   ].join(' · ');
+  const jTurno = activa();
+  const estadoTurno = jTurno ? jTurno.estado : 'fuera';
+  const ahoraTurno = Date.now();
   return `
+  <section class="tarjeta" style="padding:14px">
+    <h2 style="margin:0 0 10px">Turno</h2>
+    <section class="tira-turno ${estadoTurno}" style="margin:0">
+      <span class="punto ${estadoTurno}"></span>
+      <span class="tira-texto">${estadoTurno === 'servicio' ? 'En servicio' : estadoTurno === 'pausa' ? 'En pausa' : 'Fuera de servicio'}</span>
+      ${
+        !jTurno
+          ? `<span class="tira-der"><button class="boton chico tira-btn" data-accion="abrir-km" data-modo="iniciar">Iniciar</button></span>`
+          : jTurno.estado === 'servicio'
+            ? `<span class="tira-der"><span class="reloj-mini" id="reloj">${cronometro(msTrabajado(jTurno, ahoraTurno))}</span>
+             <button class="boton chico tira-btn" data-accion="pausar">Pausar</button>
+             <button class="boton chico tira-btn" data-accion="abrir-km" data-modo="terminar">Terminar</button></span>`
+            : `<span class="tira-der"><span class="reloj-mini" id="reloj">${cronometro(msTrabajado(jTurno, ahoraTurno))}</span>
+             <button class="boton chico tira-btn" data-accion="reanudar">Reanudar</button>
+             <button class="boton chico tira-btn" data-accion="abrir-km" data-modo="terminar">Terminar</button></span>`
+      }
+    </section>
+    <p class="suave mini" style="margin:10px 0 0">El turno se inicia y se cierra aquí, con el kilometraje o la foto del tablero. Si no lo usas, las horas y los km igual llegan de la planilla.</p>
+  </section>
   <section class="tarjeta tarjeta-acceso" data-accion="abrir-combustible">
     <div class="fila">
       <div style="min-width:0">
