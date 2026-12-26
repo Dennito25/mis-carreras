@@ -1956,6 +1956,17 @@ const TURNOS_PLATA = [
 function enFranja(h, ini, fin) {
   return ini < fin ? h >= ini && h < fin : h >= ini || h < fin;
 }
+/* El sector, sin el número de la casa: "Cancha Rayada 3465" es Cancha Rayada. */
+function sectorDe(c) {
+  const bruto = (c.origen || '').trim();
+  if (!bruto) return '';
+  const limpio = bruto
+    .replace(/\s*\(.*$/, '')
+    .replace(/\s+\d{2,}.*$/, '')
+    .replace(/[,\s]+$/, '')
+    .trim();
+  return limpio || bruto;
+}
 function datosPlata() {
   const pagadas = S.carreras.filter((c) => c.estado !== 'cancelada' && Number(c.tarifa) > 0);
   const conHora = pagadas.filter((c) => !isNaN(new Date(c.fechaHora).getTime()));
@@ -1987,7 +1998,7 @@ function datosPlata() {
   });
   const mapa = new Map();
   for (const c of pagadas) {
-    const s = (c.origen || '').trim();
+    const s = sectorDe(c);
     if (!s) continue;
     const r = mapa.get(s) || { sector: s, n: 0, total: 0 };
     r.n += 1;
