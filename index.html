@@ -491,6 +491,7 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 }
 .hero-pill .punto { width: 7px; height: 7px; background: var(--turquesa); }
 .hero-horario { font-size: 12px; font-weight: 700; color: var(--hero-nota); font-variant-numeric: tabular-nums; }
+.hero-horario.aprox { font-weight: 600; opacity: 0.75; }
 .hero-fecha { position: relative; margin-top: 9px; font-size: 24px; line-height: 1.04; font-weight: 800; letter-spacing: -0.035em; color: var(--hero-titulo); }
 .hero-rotulo { margin-top: 13px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--hero-nota); }
 .hero-cifra { font-size: 61px; line-height: 0.98; font-weight: 800; letter-spacing: -0.04em; color: var(--hero-cifra); font-variant-numeric: tabular-nums; margin-top: 1px; }
@@ -640,6 +641,44 @@ function horaDe(iso) {
   const d = new Date(iso);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
+/* Hora que viene de la planilla: llega como "22:15" (a veces "22:15:00"). Si no
+   tiene esa forma no se usa: mejor no mostrar nada que una hora inventada. */
+function horaDePlanilla(v) {
+  const m = String(v ?? '').trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return '';
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (!(h >= 0 && h <= 24) || !(min >= 0 && min <= 59)) return '';
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+/* Horario del turno para el Inicio: de qué hora a qué hora trabajó.
+   Manda la hora real: la jornada del teléfono (Iniciar / Terminar) o, si no hay,
+   la que trae la planilla. Cuando no hay ninguna de las dos, se toma de la primera
+   a la última carrera del turno y el horario se muestra como aproximado. La
+   madrugada cuenta como parte del turno de la noche anterior, así un turno que
+   cruza la medianoche se lee 22:15 → 01:49. */
+function horarioDelTurno(cuenta, abierto, jd) {
+  const dia = cuenta.dia || null;
+  const realInicio = jd && jd.inicio ? horaDe(jd.inicio) : horaDePlanilla(dia && dia.salida);
+  const realFin = jd && jd.fin ? horaDe(jd.fin) : horaDePlanilla(dia && dia.termino);
+  // Primera y última carrera del turno. Se miran las pagadas, que son las mismas que
+  // cuentan para las horas; si ese día no hay ninguna, todas.
+  const pagadas = (cuenta.carreras || []).filter((x) => x.estado !== 'cancelada');
+  const base = (pagadas.length ? pagadas : cuenta.carreras || []).slice().sort((a, b) => momentoDe(a) - momentoDe(b));
+  const primera = base.length ? horaDe(base[0].fechaHora) : '';
+  const ultima = base.length ? horaDe(base[base.length - 1].fechaHora) : '';
+  const salida = realInicio || primera;
+  const fin = realFin || (abierto ? '' : ultima);
+  const estimado = !!salida && !!fin && (!realInicio || !realFin);
+  let texto = '';
+  if (salida) {
+    texto = fin ? `${salida} → ${fin}` : abierto ? `${salida} → en curso` : `${salida} → sin término`;
+    if (estimado) texto += ' aprox.';
+  }
+  return { salida, terminoReal: realFin, fin, texto, estimado };
+}
+
 function fechaBonita(iso) {
   const d = new Date(String(iso).length === 10 ? iso + 'T12:00:00' : iso);
   return d.toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -984,9 +1023,11 @@ function vistaInicio() {
   // Horario del turno: manda la jornada del teléfono; si no está, la de la planilla.
   const delDia = S.jornadas.filter((x) => fechaDe(x.inicio) === fecha).sort((a, b) => (a.inicio < b.inicio ? 1 : -1));
   const jd = abierto && fechaDe(j.inicio) === fecha ? j : delDia[0] || null;
-  const salida = jd ? horaDe(jd.inicio) : c.dia && c.dia.salida ? String(c.dia.salida).slice(0, 5) : '';
-  const termino = jd && jd.fin ? horaDe(jd.fin) : c.dia && c.dia.termino ? String(c.dia.termino).slice(0, 5) : '';
-  const horario = salida ? `${salida} → ${termino || (abierto ? 'en curso' : 'sin término')}` : '';
+  const turnoHoras = horarioDelTurno(c, abierto, jd);
+  const salida = turnoHoras.salida;
+  const termino = turnoHoras.terminoReal;
+  const horario = turnoHoras.texto;
+  const horarioAprox = turnoHoras.estimado;
 
   const titulo = abierto ? (estado === 'servicio' ? 'En servicio' : 'En pausa') : c.carreras.length || c.horas > 0 ? 'Turno cerrado' : 'Sin turno abierto';
 
@@ -1034,7 +1075,7 @@ function vistaInicio() {
   <section class="hero">
     <div class="hero-top">
       <span class="hero-pill"><span class="punto ${estado}"></span>${titulo}</span>
-      ${horario ? `<span class="hero-horario">${horario}</span>` : ''}
+      ${horario ? `<span class="hero-horario${horarioAprox ? ' aprox' : ''}">${horario}</span>` : ''}
     </div>
     <div class="hero-fecha">${capitalizar(fechaLarga(fecha)).replace(',', '')}</div>
     <div class="hero-rotulo">${abierto ? 'Ganancia real hasta ahora' : 'Ganancia real del turno'}</div>
