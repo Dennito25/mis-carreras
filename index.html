@@ -526,6 +526,11 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 .tarjeta-acceso:active { transform: scale(0.995); }
 .acceso-titulo { font-size: 16px; font-weight: 800; color: var(--tinta); }
 .acceso-flecha { font-size: 22px; font-weight: 700; color: var(--tinta2); line-height: 1; }
+.item .plata.sin-monto { color: var(--amarillo); font-size: 11.5px; font-weight: 800; white-space: nowrap; letter-spacing: 0; }
+.comentario-fila {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  margin-top: 3px; font-size: 11.5px; line-height: 1.32; color: var(--tinta2); font-style: italic;
+}
 </style>
   </head>
   <body>
@@ -1103,7 +1108,10 @@ function comentarioSuyo(t) {
   const m = x.match(/^\d\s*estrellas?\s*:\s*/i);
   if (m) x = x.slice(m[0].length).trim();
   if (!x) return '';
-  if (RE_AUTO_NOTA.test(x) || RE_AUTO_DENTRO.test(x)) return '';
+  if (RE_AUTO_NOTA.test(x)) return '';
+  // Un comentario del pasajero puede nombrar a Denni ("tuve que esperarla, Denni...").
+  // La prosa del asistente que lo nombra es larga: solo se descarta en ese caso.
+  if (RE_AUTO_DENTRO.test(x) && x.length > 240) return '';
   return x;
 }
 
@@ -1118,6 +1126,9 @@ function filaCarrera(c, conFecha, avisarKm, sinCanal) {
   const cancelada = c.estado === 'cancelada';
   const nombre = (c.pasajero || '').trim();
   const est = estrellasDe(c);
+  const nota = comentarioSuyo(c.notas);
+  // Una carrera terminada sin monto no es una carrera de $0: falta el dato.
+  const sinMonto = !cancelada && !(Number(c.tarifa) > 0);
   const ruta = `${esc(c.origen || 'sin origen')} <span class="flecha">→</span> ${esc(c.destino || 'sin destino')}`;
   return `<li class="${cancelada ? 'cancelada-fila' : ''}">
     <button class="item" data-accion="editar" data-id="${c.id}">
@@ -1125,7 +1136,6 @@ function filaCarrera(c, conFecha, avisarKm, sinCanal) {
         ${nombre ? `<span class="pasajero">${esc(nombre)}</span>` : ''}
         <span class="fila" style="gap:6px;justify-content:flex-start;flex-wrap:wrap">
           <span class="numeros suave chico">${horaDe(c.fechaHora)}</span>
-          ${comentarioSuyo(c.notas) ? '<span class="marca-nota" title="Tiene nota">📝</span>' : ''}
           ${conFecha ? `<span class="numeros suave chico fecha-corta">${fechaCorta(c.fechaHora)}</span>` : ''}
           ${cancelada ? '<span class="etiqueta-cancelada">Cancelada</span>' : ''}
           ${avisarKm && !cancelada && !(Number(c.km) > 0) ? '<span class="etiqueta-falta">sin km</span>' : ''}
@@ -1135,8 +1145,9 @@ function filaCarrera(c, conFecha, avisarKm, sinCanal) {
         <span class="ruta" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
           ${ruta}
         </span>
+        ${nota ? `<span class="comentario-fila">${esc(nota)}</span>` : ''}
       </span>
-      <span class="plata ${cancelada ? 'cancelada' : ''}">${pesos(c.tarifa)}</span>
+      <span class="plata ${cancelada ? 'cancelada' : sinMonto ? 'sin-monto' : ''}">${sinMonto ? 'falta el monto' : pesos(c.tarifa)}</span>
     </button>
   </li>`;
 }
@@ -1482,60 +1493,61 @@ function kmDesdeTarifa(monto) {
 
 function gananciaReal(filtro) {
   const carreras = carrerasDe(filtro).filter((c) => c.estado !== 'cancelada');
-  const neto = carreras.reduce((s, c) => s + (Number(c.tarifa) || 0) + (Number(c.propina) || 0), 0);
-  const horas = horasDeCarreras(carreras);
-  // Por día manda el tablero de la planilla. Si ese día no tiene tablero, se usa
-  // el km de la carrera si está anotado y, si no, se estima con su tabla de valores.
-  const porDia = new Map();
-  for (const c of carreras) {
-    const fecha = diaTurno(c);
-    if (!porDia.has(fecha)) porDia.set(fecha, []);
-    porDia.get(fecha).push(c);
-  }
-  let kmCarreras = 0;
-  let kmTablero = 0;
-  let kmEstimado = 0;
-  const kmDePlanilla = (c) => c.kmFuente === 'real' || c.kmFuente === 'estimado' || c.kmFuente === 'planilla';
-  const tieneKm = (c) => Number(c.km) > 0 || kmDePlanilla(c);
-  for (const [fecha, lista] of porDia) {
-    const conKm = lista.filter(tieneKm);
-    if (conKm.length > 0) {
-      // Hay km anotado en las carreras (de la planilla o escrito a mano): manda eso.
-      for (const c of lista) {
-        if (tieneKm(c)) kmCarreras += Number(c.km) || 0;
-        else kmEstimado += kmDesdeTarifa((Number(c.tarifa) || 0) + (Number(c.propina) || 0));
-      }
-      continue;
-    }
-    const dia = diaEnPlanilla(fecha);
-    const kmDia = dia ? Number(dia.km) || 0 : 0;
-    if (kmDia > 0) {
-      // Ese dia no tiene km por carrera, pero si el tablero del turno.
-      kmTablero += kmDia;
-      continue;
-    }
-    for (const c of lista) {
-      kmEstimado += kmDesdeTarifa((Number(c.tarifa) || 0) + (Number(c.propina) || 0));
-    }
-  }
-  const km = kmCarreras + kmTablero + kmEstimado;
   const rend = aNumero(S.ajustes.rendimiento);
   const precio = aNumero(S.ajustes.precioLitro);
   const costoKm = rend > 0 && precio > 0 ? precio / rend : null;
-  const bencina = costoKm !== null && km > 0 ? km * costoKm : null;
-  const real = bencina !== null ? neto - bencina : null;
+
+  // Se suma día por día con la misma cuenta que usan el detalle del calendario y el
+  // Inicio: así las tres pantallas muestran siempre el mismo número del mismo turno.
+  const fechas = [...new Set(carreras.map((c) => diaTurno(c)))].sort();
+  let bruto = 0;
+  let comision = 0;
+  let km = 0;
+  let kmCarreras = 0;
+  let kmTablero = 0;
+  let kmEstimado = 0;
+  let bencina = 0;
+  let horas = 0;
+  let n = 0;
+  let comisionEstimada = false;
+
+  for (const fecha of fechas) {
+    const c = cuentaDelDia(fecha);
+    bruto += c.bruto;
+    comision += c.comision;
+    horas += c.horas;
+    n += c.pagadas.length;
+    kmCarreras += c.kmCarreras;
+    kmTablero += c.kmTablero;
+    if (c.comisionFuente === 'estimada') comisionEstimada = true;
+    // Km del día: el tablero si está, si no la suma de las carreras. Si ese día no
+    // tiene ningún km anotado, se estima con la tabla de valores, como antes.
+    let kmDia = c.km;
+    if (!(kmDia > 0)) {
+      for (const x of c.pagadas) kmDia += kmDesdeTarifa((Number(x.tarifa) || 0) + (Number(x.propina) || 0));
+      kmEstimado += kmDia;
+    }
+    km += kmDia;
+    if (costoKm !== null && kmDia > 0) bencina += Math.round(kmDia * costoKm);
+  }
+
+  const bencinaTotal = costoKm === null || km <= 0 ? null : bencina;
+  const real = bencinaTotal === null ? null : bruto - comision - bencinaTotal;
   return {
-    neto,
+    neto: bruto,
+    bruto,
+    comision,
+    comisionEstimada,
     horas,
     km,
     kmCarreras,
     kmTablero,
     kmEstimado,
     costoKm,
-    bencina,
+    bencina: bencinaTotal,
     real,
-    carreras: carreras.length,
-    porHora: horas >= 10 / 60 ? neto / horas : null,
+    carreras: n,
+    porHora: horas >= 10 / 60 ? (bruto - comision) / horas : null,
     realPorHora: real !== null && horas >= 10 / 60 ? real / horas : null,
     realPorKm: real !== null && km > 0 ? real / km : null,
   };
@@ -2324,7 +2336,8 @@ function formCarrera(c) {
       <div><label class="etiqueta">Desde (sector)</label><input class="campo" id="f-origen" value="${esc(c?.origen ?? '')}" placeholder="Cancha Rayada" /></div>
       <div><label class="etiqueta">Hasta (sector)</label><input class="campo" id="f-destino" value="${esc(c?.destino ?? '')}" placeholder="Mercado Agro" /></div>
       <div class="grilla2">
-        <div><label class="etiqueta">Tarifa</label><input class="campo numeros" type="number" inputmode="numeric" id="f-tarifa" value="${c ? Math.round(c.tarifa) : ''}" placeholder="1800" /></div>
+        <div><label class="etiqueta">Tarifa</label><input class="campo numeros" type="number" inputmode="numeric" id="f-tarifa" value="${c && Number(c.tarifa) > 0 ? Math.round(c.tarifa) : ''}" placeholder="1800" />
+          ${c && c.estado !== 'cancelada' && !(Number(c.tarifa) > 0) ? '<p class="suave mini" style="margin:4px 0 0;color:var(--amarillo)">Falta el monto de esta carrera</p>' : ''}</div>
         <div><label class="etiqueta">Propina</label><input class="campo numeros" type="number" inputmode="numeric" id="f-propina" value="${c && c.propina ? Math.round(c.propina) : ''}" placeholder="0" /></div>
       </div>
       <div><label class="etiqueta">Pagó con</label>
