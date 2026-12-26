@@ -1188,7 +1188,8 @@ function vistaInicio() {
     : notaBase;
 
   // Con el turno abierto, las horas son las del cronómetro, no las de la planilla.
-  const horas = abierto ? msTrabajado(j, ahora) / 3600000 : c.horas;
+  // Las horas son las de Jornadas (salida a termino), no el cronometro del telefono.
+  const horas = c.horas;
   // La hora "real" es después de la bencina: si la bencina todavía no se puede
   // calcular, no se muestra una hora que no descuenta nada.
   const porHora = real !== null && c.bencina !== null && horas >= 10 / 60 ? real / horas : null;
@@ -1351,7 +1352,7 @@ function vistaInicio() {
     <div class="c1"><span class="rot">Carreras</span><span class="val">${pagadas}</span></div>
     <div><span class="rot">Canceladas</span><span class="val">${canceladas}</span></div>
     <div><span class="rot">Horas</span><span class="val">${horas > 0 ? duracionCorta(msDeHoras(horas)) : '—'}</span></div>
-    <div><span class="rot">Por hora real</span><span class="val">${porHora === null ? '—' : pesos(porHora)}</span></div>
+    <div><span class="rot">Por hora real</span><span class="val">${porHora === null ? (c.horasProvisorias ? 'al cerrar' : '—') : pesos(porHora)}</span></div>
   </section>
 
   <div class="chips-inicio">
@@ -1559,20 +1560,23 @@ function cuentaDelDia(iso) {
   let horas = 0;
   let horasEfectivas = 0;
   let horasFuente = null;
-  if (dia && Number(dia.horasReloj) > 0) {
-    horas = Number(dia.horasReloj);
-    horasEfectivas = Number(dia.horasEfectivas) || 0;
+  // Horas del turno: manda Jornadas, de la salida al termino. Si estan anotadas las
+  // horas efectivas, esas; si no, el reloj de la jornada. Nunca las carreras ni la
+  // hora actual: el tiempo afuera es el que va de la salida al termino (Denni, 26-dic).
+  if (dia && Number(dia.horasEfectivas) > 0) {
+    horas = Number(dia.horasEfectivas);
+    horasEfectivas = horas;
     horasFuente = 'jornada';
-  } else if (dia && Number(dia.horas) > 0) {
+  } else if (dia && Number(dia.horasReloj) > 0) {
+    horas = Number(dia.horasReloj);
+    horasFuente = 'jornada';
+  } else if (dia && Number(dia.horas) > 0 && minutosDeHora(dia.salida) === null) {
+    // Dias viejos, anteriores a Jornadas: ahi las horas vienen de "Por dia".
     horas = Number(dia.horas);
     horasFuente = 'planilla';
-  } else if (dia && minutosDeHora(dia.salida) !== null && (iso === hoyISO() || iso === isoResta(hoyISO(), 1))) {
-    horas = horasDelDia(iso, pagadas);
-    horasFuente = 'abierto';
-  } else if (horasCarreras > 0) {
-    horas = horasCarreras;
-    horasFuente = 'carreras';
   }
+  // Turno con salida y sin termino: las horas todavia no existen, quedan provisorias.
+  const horasProvisorias = horas <= 0 && !!dia && minutosDeHora(dia.salida) !== null;
   const porHora = neto !== null && horas >= 10 / 60 ? neto / horas : null;
   const porHoraEfectiva = neto !== null && horasEfectivas > 0 ? neto / horasEfectivas : null;
   const valor = (t) => `<span class="texto">${t}</span>`;
@@ -1629,10 +1633,8 @@ function cuentaDelDia(iso) {
               }`
             : ''
         }.`
-      : horasFuente === 'abierto'
-        ? `Horas: de la salida (${String(dia.salida).slice(0, 5)}) hasta ahora, porque el turno sigue abierto.`
-      : horasFuente === 'carreras'
-        ? 'Horas: de la primera a la última carrera, porque ese día no tiene jornada anotada.'
+      : horasProvisorias
+        ? `Horas: se fijan cuando cierres el turno. Cuentan de la salida (${String(dia.salida).slice(0, 5)}) al término que quede en Jornadas, así que el $/hora de ahora es provisorio.`
         : '';
   const notaComision =
     (comisionFuente === 'planilla'
@@ -1644,7 +1646,7 @@ function cuentaDelDia(iso) {
       ? ` ${sinComision.length} carrera${sinComision.length === 1 ? '' : 's'} sin comisión: ${sinComision.length === 1 ? 'puede ser particular o faltarle el dato' : 'pueden ser particulares o faltarles el dato'}.`
       : '');
   const notaExtra = [notaKm, notaHoras].filter(Boolean).join(' ');
-  return { d, dia, carreras, pagadas, bruto, pct, comCarreras, comPlanilla, comision, comisionFuente, comisionEstimada, kmCarreras, sinKm, kmTablero, km, kmFuente, incompleto, rend, precio, costoKm, bencina, neto, horasCarreras, horas, horasEfectivas, horasFuente, porHora, porHoraEfectiva, detallesBencina, nombresSinKm, avisoIncompleto, avisoComision, comEsperada, comNoCalza, notaKm, notaHoras, notaComision, notaExtra, baseComision, comComparada, toleranciaComision, sinComision, sinValor, nombresSinValor, avisoSinValor, avisoComisionEstimada };
+  return { d, dia, carreras, pagadas, bruto, pct, comCarreras, comPlanilla, comision, comisionFuente, comisionEstimada, kmCarreras, sinKm, kmTablero, km, kmFuente, incompleto, rend, precio, costoKm, bencina, neto, horasCarreras, horas, horasEfectivas, horasFuente, horasProvisorias, porHora, porHoraEfectiva, detallesBencina, nombresSinKm, avisoIncompleto, avisoComision, comEsperada, comNoCalza, notaKm, notaHoras, notaComision, notaExtra, baseComision, comComparada, toleranciaComision, sinComision, sinValor, nombresSinValor, avisoSinValor, avisoComisionEstimada };
 }
 
 function detalleDia(iso) {
@@ -1767,24 +1769,14 @@ function minutosDeHora(v) {
 }
 function horasDelDia(iso, carreras) {
   const dia = diaEnPlanilla(iso);
-  if (dia) {
-    const reloj = Number(dia.horasReloj) > 0 ? Number(dia.horasReloj) : Number(dia.horas) || 0;
-    if (reloj > 0) return reloj;
-    // Turno abierto: si la planilla trae la hora de salida, se cuenta hasta ahora.
-    const salida = minutosDeHora(dia.salida);
-    if (salida !== null && (iso === hoyISO() || iso === isoResta(hoyISO(), 1))) {
-      const ahora = new Date();
-      let min = ahora.getHours() * 60 + ahora.getMinutes() - salida;
-      if (min < 0) min += 1440;
-      if (min > 0 && min < 16 * 60) return min / 60;
-    }
-  }
-  const j = S.jornadas.find((x) => x && fechaDe(x.inicio) === iso);
-  if (j) {
-    const h = msTrabajado(j) / 3600000;
-    if (h > 0) return h;
-  }
-  return horasDeCarreras(carreras || []);
+  if (!dia) return 0;
+  // Manda Jornadas: horas efectivas si estan, si no salida a termino.
+  if (Number(dia.horasEfectivas) > 0) return Number(dia.horasEfectivas);
+  if (Number(dia.horasReloj) > 0) return Number(dia.horasReloj);
+  // Turno con salida y sin termino: no se inventan horas.
+  if (minutosDeHora(dia.salida) !== null) return 0;
+  // Dias viejos, anteriores a Jornadas: ahi las horas vienen de "Por dia".
+  return Number(dia.horas) > 0 ? Number(dia.horas) : 0;
 }
 
 /* ---------- ganancia real y mejores horas ---------- */
