@@ -1533,7 +1533,9 @@ function cuentaDelDia(iso) {
   const comEsperada = Math.round((baseComision * pct) / 100);
   const toleranciaComision = Math.max(20, comEsperada * 0.02);
   const comNoCalza = comPlanilla === 0 && comComparada > 0 && comEsperada > 0 && Math.abs(comComparada - comEsperada) > toleranciaComision;
-  const sinComision = pagadas.filter((c) => !(Number(c.comision) > 0));
+  // Sin comision es solo cuando el dato falta (null). Un 0 es una carrera particular:
+  // el feed manda 0 explicito en ese caso, asi que no hay ambiguedad.
+  const sinComision = pagadas.filter((c) => c.comision === null || c.comision === undefined || c.comision === '');
   // Una carrera pagada sin monto no es una carrera de $0: el total del día se queda
   // corto y hay que decirlo, no mostrarlo como si fuera el número bueno.
   const sinValor = pagadas.filter((c) => !(Number(c.tarifa) > 0));
@@ -1643,7 +1645,7 @@ function cuentaDelDia(iso) {
         ? 'La comisión viene de las carreras.'
         : `La comisión es una estimación al ${numero(pct)}%.`) +
     (sinComision.length
-      ? ` ${sinComision.length} carrera${sinComision.length === 1 ? '' : 's'} sin comisión: ${sinComision.length === 1 ? 'puede ser particular o faltarle el dato' : 'pueden ser particulares o faltarles el dato'}.`
+      ? ` Falta la comisión de ${sinComision.length} carrera${sinComision.length === 1 ? '' : 's'} en la planilla.`
       : '');
   const notaExtra = [notaKm, notaHoras].filter(Boolean).join(' ');
   return { d, dia, carreras, pagadas, bruto, pct, comCarreras, comPlanilla, comision, comisionFuente, comisionEstimada, kmCarreras, sinKm, kmTablero, km, kmFuente, incompleto, rend, precio, costoKm, bencina, neto, horasCarreras, horas, horasEfectivas, horasFuente, horasProvisorias, porHora, porHoraEfectiva, detallesBencina, nombresSinKm, avisoIncompleto, avisoComision, comEsperada, comNoCalza, notaKm, notaHoras, notaComision, notaExtra, baseComision, comComparada, toleranciaComision, sinComision, sinValor, nombresSinValor, avisoSinValor, avisoComisionEstimada };
