@@ -1831,10 +1831,11 @@ function hojaGanancia() {
     <div class="tarjeta" style="margin-bottom:12px">
       <div class="suave chico">Te queda libre · ${ETIQUETA_FILTRO(f)}</div>
       <div class="cifra-grande">${g.real === null ? `<span class="texto">${faltaCombustible ? 'falta la bencina' : 'sin km'}</span>` : pesos(g.real)}</div>
-      <div class="suave chico">Entraron ${pesos(g.neto)} en ${g.carreras} carrera${g.carreras === 1 ? '' : 's'}</div>
+      <div class="suave chico">Entraron ${pesos(g.bruto)} · comisión −${pesos(g.comision)}${g.bencina === null ? '' : ` · bencina −${pesos(g.bencina)}`}</div>
     </div>
     <div class="grilla2">
-      <div class="tarjeta-cifra"><div class="rotulo">Bencina</div><div class="valor">${g.bencina === null ? `<span class="texto">${faltaCombustible ? 'falta el dato' : 'sin km'}</span>` : pesos(g.bencina)}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Comisión</div><div class="valor">${g.comision > 0 ? `−${pesos(g.comision)}` : `<span class="texto">sin comisión</span>`}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Bencina</div><div class="valor">${g.bencina === null ? `<span class="texto">${faltaCombustible ? 'falta el dato' : 'sin km'}</span>` : `−${pesos(g.bencina)}`}</div></div>
       <div class="tarjeta-cifra"><div class="rotulo">Km</div><div class="valor">${g.km > 0 ? numero(g.km) : `<span class="texto">sin km</span>`}</div></div>
       <div class="tarjeta-cifra"><div class="rotulo">Libre por hora</div><div class="valor">${g.realPorHora === null ? `<span class="texto">${g.real === null ? 'falta la bencina' : 'sin horas'}</span>` : pesos(g.realPorHora)}</div></div>
       <div class="tarjeta-cifra"><div class="rotulo">Libre por km</div><div class="valor">${g.realPorKm === null ? `<span class="texto">${g.real === null ? 'falta la bencina' : 'sin km'}</span>` : pesos(g.realPorKm)}</div></div>
@@ -1850,7 +1851,7 @@ function hojaGanancia() {
             .filter(Boolean)
             .join(' + ')}.`
         : 'No hay km anotados ni carreras para estimarlos en este período.'
-    } La comisión de InDrive no se descuenta otra vez, porque tus montos ya vienen netos.</p>
+    } La comisión de InDrive ya está descontada${g.comisionEstimada ? ' (calculada con el 12,61%)' : ' con el número de la planilla'}, igual que en el Inicio: los dos números son el mismo.</p>
     <button class="boton" style="margin-top:14px" data-accion="cerrar-ganancia">Volver</button>
   </div>`;
 }
