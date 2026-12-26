@@ -2338,7 +2338,8 @@ function formCarrera(c) {
       <div><label class="etiqueta">Hasta (sector)</label><input class="campo" id="f-destino" value="${esc(c?.destino ?? '')}" placeholder="Mercado Agro" /></div>
       <div class="grilla2">
         <div><label class="etiqueta">Tarifa</label><input class="campo numeros" type="number" inputmode="numeric" id="f-tarifa" value="${c && Number(c.tarifa) > 0 ? Math.round(c.tarifa) : ''}" placeholder="1800" />
-          ${c && c.estado !== 'cancelada' && !(Number(c.tarifa) > 0) ? '<p class="suave mini" style="margin:4px 0 0;color:var(--amarillo)">Falta el monto de esta carrera</p>' : ''}</div>
+          ${c && c.estado !== 'cancelada' && !(Number(c.tarifa) > 0) ? '<p class="suave mini" style="margin:4px 0 0;color:var(--amarillo)">Falta el monto de esta carrera</p>' : ''}
+          ${c && c.corregidoMonto && Number(c.tarifa) === Number(c.corregidoMonto.ahora) ? `<p class="suave mini" style="margin:4px 0 0">La planilla corrigió este monto: tenías ${pesos(c.corregidoMonto.antes)} y quedó en ${pesos(c.corregidoMonto.ahora)}.</p>` : ''}</div>
         <div><label class="etiqueta">Propina</label><input class="campo numeros" type="number" inputmode="numeric" id="f-propina" value="${c && c.propina ? Math.round(c.propina) : ''}" placeholder="0" /></div>
       </div>
       <div><label class="etiqueta">Pagó con</label>
@@ -2642,7 +2643,10 @@ function conectar() {
   }
 
   const btnSincro = $('#btn-sincro');
-  if (btnSincro) btnSincro.onclick = sincronizar;
+  // Ojo: sin la flecha, el navegador le pasa el evento del toque como primer
+  // argumento, y ese evento cuenta como "silencioso": la app sincronizaba pero no
+  // mostraba el resultado. Tocar el boton tiene que mostrar siempre el resumen.
+  if (btnSincro) btnSincro.onclick = () => sincronizar(false);
 
   document.querySelectorAll('[data-accion]').forEach((b) => {
     b.onclick = () => accion(b.dataset.accion, b.dataset);
@@ -3013,6 +3017,8 @@ function guardarDesdeFormulario(base) {
     destino,
     pasajero: $('#f-pasajero').value.trim(),
     tarifa: cancelada ? 0 : tarifa ?? 0,
+    // Se guardó con un monto puesto a mano: ya no falta el valor de la planilla.
+    sinValorPlanilla: false,
     pago: pagoActivo ? pagoActivo.dataset.pago : null,
     propina: cancelada ? 0 : aNumero($('#f-propina').value) ?? 0,
     km: aNumero($('#f-km').value),
@@ -3308,7 +3314,9 @@ async function sincronizar(silencioso = false) {
     const leer = (f, i) => (i >= 0 ? String(f[i] ?? '').trim() : '');
 
     const porPlanilla = new Map(S.carreras.filter((c) => c.idPlanilla).map((c) => [c.idPlanilla, c]));
-    let nuevas = 0, actualizadas = 0, iguales = 0, conflictos = 0;
+    let nuevas = 0, actualizadas = 0, iguales = 0;
+    // Montos que la planilla corrigió sobre un número escrito a mano en el teléfono.
+    const montosCorregidos = [];
 
     for (const f of filas.slice(1)) {
       const idP = (f[ix.id] || '').trim();
@@ -3344,6 +3352,12 @@ async function sincronizar(silencioso = false) {
         datos.kmFuente = origenKm || 'planilla';
       }
       const existente = porPlanilla.get(idP);
+      // El monto de la planilla manda siempre: si la celda trae un número, ese es el
+      // que vale, aunque en el teléfono se haya escrito otro a mano (la planilla es
+      // la fuente de verdad porque ahí se dictan las carreras, y lo del teléfono se
+      // corrige desde allá). Una celda vacía no es un cero: no borra lo que tenga
+      // el teléfono.
+      const montoPlanilla = datos.tarifa;
       if (!existente) {
         await guardarCarrera({
           id: nuevoId(), jornadaId: null, ...datos, pasajero: nombreP, pago: null, propina: 0, km: datos.km ?? null, kmFuente: datos.kmFuente ?? null, minutos: null,
@@ -3353,18 +3367,46 @@ async function sincronizar(silencioso = false) {
           idPlanilla: idP, notas: comentarioP, fotos: [], creadaEn: new Date().toISOString(), editadaEn: null,
         });
         nuevas++;
-      } else if (existente.editadaEn) {
-        // La carrera se editó en el teléfono: no se pisan sus datos, pero el nombre y
-        // las estrellas mandan desde la planilla (solo si la planilla trae algo).
-        const parche = {};
-        if (datos.pasajero && datos.pasajero !== existente.pasajero) parche.pasajero = datos.pasajero;
-        if (datos.estrellas !== undefined && datos.estrellas !== existente.estrellas) parche.estrellas = datos.estrellas;
-        if (datos.notas && datos.notas !== existente.notas) parche.notas = datos.notas;
-        if (Object.keys(parche).length) { await guardarCarrera({ ...existente, ...parche }); actualizadas++; }
-        else conflictos++;
       } else {
-        const cambios = Object.entries(datos).some(([k, v]) => existente[k] !== v);
-        if (cambios) { await guardarCarrera({ ...existente, ...datos }); actualizadas++; }
+        const parche = {};
+        // Monto: manda el de la planilla. Si el que había en el teléfono era otro
+        // número, se anota la corrección para avisarla después.
+        if (montoPlanilla !== null) {
+          const antes = Number(existente.tarifa) || 0;
+          if (antes !== montoPlanilla || existente.sinValorPlanilla) {
+            parche.tarifa = montoPlanilla;
+            parche.sinValorPlanilla = false;
+            if (antes > 0 && antes !== montoPlanilla) {
+              parche.corregidoMonto = { antes, ahora: montoPlanilla, cuando: new Date().toISOString() };
+              // Cómo nombrar la carrera en el aviso: el pasajero o, si no tiene
+              // nombre, la hora.
+              montosCorregidos.push({
+                quien: existente.pasajero || nombreP || `la carrera de las ${horaDe(existente.fechaHora)}`,
+                antes,
+                ahora: montoPlanilla,
+              });
+            }
+          }
+        }
+        // Km: manda el de la planilla cuando lo trae.
+        if (datos.km !== undefined && (Number(existente.km) !== Number(datos.km) || existente.kmFuente !== datos.kmFuente)) {
+          parche.km = datos.km;
+          parche.kmFuente = datos.kmFuente;
+        }
+        if (existente.editadaEn) {
+          // Lo que se editó en el teléfono se respeta (hora, sectores, pago, propina,
+          // fotos). El nombre, las estrellas y la nota se pisan solo si la planilla
+          // trae algo.
+          if (datos.pasajero && datos.pasajero !== existente.pasajero) parche.pasajero = datos.pasajero;
+          if (datos.estrellas !== undefined && datos.estrellas !== existente.estrellas) parche.estrellas = datos.estrellas;
+          if (datos.notas && datos.notas !== existente.notas) parche.notas = datos.notas;
+        } else {
+          for (const [k, v] of Object.entries(datos)) {
+            if (k === 'tarifa' || k === 'sinValorPlanilla') continue;
+            if (existente[k] !== v) parche[k] = v;
+          }
+        }
+        if (Object.keys(parche).length) { await guardarCarrera({ ...existente, ...parche }); actualizadas++; }
         else iguales++;
       }
     }
@@ -3386,13 +3428,32 @@ async function sincronizar(silencioso = false) {
     const resumen = `<section class="tarjeta">
       <h3 class="exito">Listo</h3>
       <p class="suave chico"><strong style="color:var(--tinta)">${nuevas}</strong> carreras nuevas · <strong style="color:var(--tinta)">${actualizadas}</strong> actualizadas · <strong style="color:var(--tinta)">${iguales}</strong> ya estaban al día</p>
-      ${conflictos ? `<p class="suave chico" style="color:var(--amarillo)">${conflictos} con cambios tuyos en el teléfono: esas no se tocan.</p>` : ''}
+      ${
+        montosCorregidos.length
+          ? `<div class="aviso-caja" style="margin-top:10px">
+        <strong>${montosCorregidos.length === 1 ? 'La planilla corrigió un monto' : `La planilla corrigió ${montosCorregidos.length} montos`}</strong>
+        <p class="mini" style="margin:4px 0 0">${montosCorregidos.map((m) => `${esc(m.quien)}: tenías ${pesos(m.antes)}, quedó en ${pesos(m.ahora)}`).join('<br>')}</p>
+      </div>`
+          : ''
+      }
       <p class="suave mini" style="margin-top:8px">En total la planilla trae ${filas.length - 1} carreras.</p>
       ${diasPlanilla ? `<p class="suave mini">Con horas, gastos y km de ${diasPlanilla.length} días de la planilla.</p>` : ''}
     </section>`;
     render();
     const caja2 = $('#resultado-sincro');
     if (caja2 && !silencioso) caja2.innerHTML = resumen;
+    // Aviso corto y discreto: la planilla cambió un monto que estaba a mano.
+    if (montosCorregidos.length) {
+      const uno = montosCorregidos[0];
+      avisar(
+        montosCorregidos.length === 1
+          ? `La planilla corrigió el monto de ${uno.quien}: quedó en ${pesos(uno.ahora)}`
+          : `La planilla corrigió ${montosCorregidos.length} montos que estaban a mano`,
+        null,
+        'Deshacer',
+        6500,
+      );
+    }
   } catch (e) {
     S.sinConexion = true;
     const resp = leerRespaldo();
