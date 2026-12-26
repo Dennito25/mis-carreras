@@ -1223,14 +1223,18 @@ function vistaInicio() {
     const pctLibre = Math.min(100, Math.round((libre / meta) * 100));
     const pctNafta = Math.min(100 - pctLibre, Math.round((b / meta) * 100));
     const prom = pagadas > 0 && real !== null ? real / pagadas : 0;
-    const carrerasBencina = prom > 0 && b > 0 ? Math.max(1, Math.ceil(b / prom)) : null;
+    // La bencina se cubre con lo que ENTRA por carrera (bruto menos comision), no con
+    // el neto, que ya viene con la bencina descontada: dividir por el neto contaba
+    // las carreras de menos y hacia ver la bencina como si se pagara antes.
+    const promEntra = pagadas > 0 ? Math.max(0, c.bruto - c.comision) / pagadas : 0;
+    const carrerasBencina = promEntra > 0 && b > 0 ? Math.max(1, Math.ceil(b / promEntra)) : null;
     const faltanMeta = prom > 0 ? Math.max(0, Math.ceil((meta - real) / prom)) : 0;
     const dichoBencina = c.bencina === null
       ? 'Falta el km del turno para saber la bencina'
       : carrerasBencina !== null && pagadas >= carrerasBencina
-        ? `Bencina del día: <b>${pesos(b)}</b> · pagada con la carrera ${carrerasBencina}`
+        ? `Bencina del día: <b>${pesos(b)}</b> · la cubren las primeras ${carrerasBencina} carrera${carrerasBencina === 1 ? '' : 's'} de lo que entra`
         : carrerasBencina !== null
-          ? `Bencina del día: <b>${pesos(b)}</b> · faltan ${carrerasBencina - pagadas} para pagarla`
+          ? `Bencina del día: <b>${pesos(b)}</b> · faltan ${carrerasBencina - pagadas} para cubrirla`
           : `Bencina del día: <b>${pesos(b)}</b>`;
     const dichoMeta = faltanMeta > 0
       ? `Faltan <b>${faltanMeta} carreras</b> para llenar el estanque`
