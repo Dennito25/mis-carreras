@@ -570,6 +570,11 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 .tarjeta.tarjeta-meta.cumplida { border-color: rgba(46, 230, 168, 0.5); }
 .tarjeta-bencina { padding: 12px 14px; }
 .bencina-tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 11px; }
+.bencina-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 11px; }
+.bencina-dos .linea-b { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bencina-dos .rot { font-size: 9.5px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--tinta2); line-height: 1.25; }
+.bencina-dos .val { font-size: 21px; font-weight: 800; color: var(--tinta); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; white-space: nowrap; }
+.bencina-dos .aprox { font-size: 9.5px; font-weight: 700; color: var(--tinta2); letter-spacing: 0; display: block; margin-top: -1px; }
 .bencina-tres .dato { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .bencina-tres .rot { font-size: 9.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--tinta2); }
 .bencina-tres .val { font-size: 16px; font-weight: 800; color: var(--tinta); font-variant-numeric: tabular-nums; }
@@ -666,7 +671,7 @@ const FECHA_PRECIO_BENCINA = '2026-12-26';
 
 const ESTADO_INICIAL = {
   vista: 'inicio',
-  ajustes: { nombre: 'Denni', comisionPct: 12.6, montosNetos: true, ultimaSync: null, clave: '', syncUrl: '', tema: 'oscuro', rendimiento: null, precioLitro: 1676, precioFecha: '2026-12-26', precioFuente: 'ticket', metaDia: 15000, metas: {} },
+  ajustes: { nombre: 'Denni', comisionPct: 12.6, montosNetos: true, ultimaSync: null, clave: '', syncUrl: '', tema: 'oscuro', rendimiento: null, precioLitro: 1676, precioFecha: '2026-12-26', precioFuente: 'ticket', cargaBencina: 7000, metaDia: 15000, metas: {} },
   mes: null,
   diaDetalle: null,
   modalTema: false,
@@ -1258,6 +1263,8 @@ function vistaInicio() {
 
   const lista = c.carreras.slice().sort((a, b) => momentoDe(a) - momentoDe(b));
   const precio = aNumero(S.ajustes.precioLitro);
+  // Para volver a salir: lo que carga normalmente en un turno (se ajusta en Ajustes).
+  const cargaHabitual = aNumero(S.ajustes.cargaBencina) > 0 ? aNumero(S.ajustes.cargaBencina) : 7000;
   const fuente =
     S.ajustes.precioFuente === 'planilla' ? 'de la planilla' : S.ajustes.precioFuente === 'ticket' ? 'Shell Santiago Arata' : 'puesto a mano';
   const fechaPrecio = /^\d{4}-\d{2}-\d{2}/.test(String(S.ajustes.precioFecha || '')) ? fechaDe(S.ajustes.precioFecha) : '';
@@ -1325,10 +1332,16 @@ function vistaInicio() {
       <h3 style="margin:0;font-size:13px">Bencina</h3>
       <span class="suave mini">${abierto ? 'en vivo' : 'del turno'}</span>
     </div>
-    <div class="bencina-tres">
-      <div class="dato"><span class="rot">Km</span><span class="val">${c.km > 0 ? numero(c.km) : '—'}</span></div>
-      <div class="dato"><span class="rot">Litros</span><span class="val">${litros !== null ? numero(litros) : '—'}</span></div>
-      <div class="dato"><span class="rot">Bencina</span><span class="val">${c.bencina === null ? '—' : pesos(c.bencina)}</span></div>
+    <div class="bencina-dos">
+      <div class="linea-b">
+        <span class="rot">Gastada en<br>el turno</span>
+        <span class="val">${c.bencina === null ? '—' : pesos(c.bencina)}</span>
+      </div>
+      <div class="linea-b">
+        <span class="rot">Para volver<br>a salir</span>
+        <span class="val">${pesos(cargaHabitual)}</span>
+        <span class="aprox">carga habitual por turno</span>
+      </div>
     </div>
     <p class="suave mini" style="margin:10px 0 0">${
       pctBencina === null
@@ -2163,7 +2176,10 @@ function formCombustible() {
           <input class="campo numeros" type="number" inputmode="decimal" id="g-rend" value="${S.ajustes.rendimiento ?? ''}" placeholder="Ej: 13" /></div>
         <div><label class="etiqueta">Bencina ($ el litro)</label>
           <input class="campo numeros" type="number" inputmode="numeric" id="g-precio" value="${S.ajustes.precioLitro ?? ''}" placeholder="Ej: 1676" /></div>
+        <div><label class="etiqueta">Carga habitual de bencina</label>
+          <input class="campo numeros" type="number" inputmode="numeric" id="g-carga" value="${S.ajustes.cargaBencina ?? 7000}" placeholder="Ej: 7000" /></div>
       </div>
+      <p class="suave mini" style="margin-top:6px">Lo que echas en un turno normal. Con eso muestro “para volver a salir” en Inicio.</p>
       <button class="boton chico verde" style="margin-top:10px" data-accion="guardar-combustible">Guardar</button>
       ${costoKm !== null ? `<p class="suave mini" style="margin-top:8px">La bencina te sale ${pesos(costoKm)} por km.</p>` : `<p class="mini" style="margin-top:8px;color:var(--amarillo)">Falta uno de los dos números: sin eso no puedo calcular la bencina.</p>`}
       ${precioHtml}
@@ -2767,12 +2783,14 @@ function vistaSincro() {
 function vistaAjustes() {
   const rendA = aNumero(S.ajustes.rendimiento);
   const precioA = aNumero(S.ajustes.precioLitro);
+  const cargaA = aNumero(S.ajustes.cargaBencina) > 0 ? aNumero(S.ajustes.cargaBencina) : 7000;
   const fuenteA = S.ajustes.precioFuente === 'planilla' ? 'de la planilla' : S.ajustes.precioFuente === 'ticket' ? 'ticket de la Shell Santiago Arata' : 'puesto a mano';
   const fechaA = /^\d{4}-\d{2}-\d{2}/.test(String(S.ajustes.precioFecha || '')) ? fechaDe(S.ajustes.precioFecha) : '';
   const fuenteCorta = S.ajustes.precioFuente === 'planilla' ? 'de la planilla' : S.ajustes.precioFuente === 'ticket' ? 'ticket Shell Arata' : 'puesto a mano';
   const resumenCombustible = [
     rendA > 0 ? `${numero(rendA)} km/L` : 'falta el rendimiento',
     precioA > 0 ? `${pesos(precioA)}/L` : 'falta el precio',
+    `${pesos(cargaA)} la carga`,  
     `${fuenteCorta}${fechaA ? ` del ${fechaCorta(fechaA + 'T12:00:00')}` : ''}`,
   ].join(' · ');
   const jTurno = activa();
@@ -2882,6 +2900,7 @@ function pintarCapa() {
       <input class="campo numeros" type="number" inputmode="numeric" id="meta-valor" value="${Math.round(metaDelDia(iso)) || ''}" placeholder="15000" style="margin-top:12px;font-size:22px" />
       <button class="boton grande verde" style="margin-top:14px" data-accion="guardar-meta">Guardar la meta</button>
     </div>`;
+    conectar();
     return;
   }
   if (S.combustible) {
@@ -2891,6 +2910,7 @@ function pintarCapa() {
         <button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-combustible">Cerrar</button></div>
       ${formCombustible()}
     </div>`;
+    conectar();
     return;
   }
   if (S.modalKm) {
@@ -3178,8 +3198,10 @@ async function accion(nombre, datos) {
     case 'guardar-combustible': {
       const rend = aNumero($('#g-rend').value);
       const precio = aNumero($('#g-precio').value);
+      const cargaEl = $('#g-carga');
+      const carga = cargaEl ? aNumero(cargaEl.value) : aNumero(S.ajustes.cargaBencina);
       const cambiaPrecio = Number(precio) > 0 && Number(precio) !== Number(S.ajustes.precioLitro);
-      S.ajustes = { ...S.ajustes, rendimiento: rend, precioLitro: precio, ...(cambiaPrecio ? { precioFecha: hoyISO(), precioFuente: 'manual' } : {}) };
+      S.ajustes = { ...S.ajustes, rendimiento: rend, precioLitro: precio, cargaBencina: carga > 0 ? carga : 7000, ...(cambiaPrecio ? { precioFecha: hoyISO(), precioFuente: 'manual' } : {}) };
       await DB.guardarAjustes(S.ajustes);
       render();
       avisar(rend > 0 && precio > 0 ? 'Listo, ya calculo la bencina' : 'Guardado. Falta uno de los dos números');
