@@ -1,4 +1,4 @@
-const CACHE = 'mis-carreras-v57';
+const CACHE = 'mis-carreras-v58';
 const BASE = self.registration.scope;
 
 self.addEventListener('install', (evento) => {
@@ -26,6 +26,21 @@ self.addEventListener('fetch', (evento) => {
   if (url.origin !== self.location.origin) return;
 
   const esNavegacion = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('index.html');
+  // Los datos del repo (datos/valores_netos.csv) van siempre a la red primero: si la
+  // lista cambia en GitHub, la app tiene que verla, no quedarse con la copia vieja.
+  const esDato = url.pathname.indexOf('/datos/') >= 0;
+  if (esDato) {
+    evento.respondWith(
+      fetch(req)
+        .then((res) => {
+          const copia = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copia));
+          return res;
+        })
+        .catch(() => caches.match(req)),
+    );
+    return;
+  }
   if (esNavegacion) {
     evento.respondWith(
       fetch(req, { cache: 'reload' })

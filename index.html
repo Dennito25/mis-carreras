@@ -669,9 +669,18 @@ const SYNC_ENDPOINT =
 const PRECIO_BENCINA_DEFECTO = 1676;
 const FECHA_PRECIO_BENCINA = '2026-12-26';
 
+/* La lista de carreras cuyo valor ya viene NETO de la app de InDrive, no bruto.
+   Vive en el repo, en datos/valores_netos.csv: cabecera "id,marca" y una fila por
+   carrera. Es la misma lista que usa la planilla de jornadas en su pestana Calculos,
+   asi que las dos tienen que dar el mismo neto. */
+const URL_VALORES_NETOS = 'datos/valores_netos.csv';
+const CACHE_NETOS = 'valores-netos-csv';
+const PCT_COMISION_POR_DEFECTO = 12.61;
+const VALORES_NETOS = { ids: new Set(), cargada: false, error: null };
+
 const ESTADO_INICIAL = {
   vista: 'inicio',
-  ajustes: { nombre: 'Denni', comisionPct: 12.6, montosNetos: true, ultimaSync: null, clave: '', syncUrl: '', tema: 'oscuro', rendimiento: null, precioLitro: 1676, precioFecha: '2026-12-26', precioFuente: 'ticket', cargaBencina: 7000, metaDia: 15000, metas: {} },
+  ajustes: { nombre: 'Denni', comisionPct: 12.61, montosNetos: true, ultimaSync: null, clave: '', syncUrl: '', tema: 'oscuro', rendimiento: null, precioLitro: 1676, precioFecha: '2026-12-26', precioFuente: 'ticket', cargaBencina: 7000, metaDia: 15000, metas: {} },
   mes: null,
   diaDetalle: null,
   modalTema: false,
@@ -924,16 +933,8 @@ function activa() {
 function resumenDe(carreras, jornada) {
   const pagadas = carreras.filter((c) => c.estado !== 'cancelada');
   const bruto = pagadas.reduce((s, c) => s + (c.tarifa || 0) + (c.propina || 0), 0);
-  // La comisión, en orden: la de las carreras, la que quedó anotada en la planilla
-  // (Jornadas) o, si no hay ninguna, la estimación con el %.
-  const comCarreras = pagadas.reduce((s, c) => s + (Number(c.comision) || 0), 0);
-  let comision = comCarreras;
-  if (!(comision > 0)) {
-    const f = pagadas.length ? fechaDe(pagadas[0].fechaHora) : hoyISO();
-    const diaP = diaEnPlanilla(f);
-    const comPlanilla = diaP ? Math.abs(Number(diaP.gastos) || 0) : 0;
-    comision = comPlanilla > 0 ? comPlanilla : (bruto * (aNumero(S.ajustes.comisionPct) || 0)) / 100;
-  }
+  // La comisión se resuelve carrera por carrera, igual que en el detalle del día.
+  const comision = pagadas.reduce((s, c) => s + comisionDeCarrera(c).valor, 0);
   const gastos = 0;
   const neto = S.ajustes.montosNetos ? bruto : bruto - comision - gastos;
   const horas = jornada ? msTrabajado(jornada) / 3600000 : 0;
@@ -1121,7 +1122,7 @@ function datosPorDia() {
     d.carreras.push(c);
     if (c.estado === 'cancelada') { d.canceladas++; continue; }
     d.bruto += (c.tarifa || 0) + (c.propina || 0);
-    d.comision += c.comision || 0;
+    d.comision += comisionDeCarrera(c).valor;
     d.cantidad++;
     if (c.km) d.km += Number(c.km) || 0;
     if (c.minutos) d.ms += (Number(c.minutos) || 0) * 60000;
@@ -1289,7 +1290,7 @@ function vistaInicio() {
     <div class="hero-cuenta">
       <div class="linea"><span>Bruto</span><b>${pesos(c.bruto)}</b></div>
       <div class="linea"><span>Comisión${c.comisionEstimada ? ' · estimada' : ''}</span><b>${Number(c.comision) > 0 ? `−${pesos(c.comision)}` : pesos(0)}</b></div>
-      ${c.sinComision.length && c.comisionFuente !== 'planilla' ? `<div class="linea mini"><span>Sin comisión</span><b>${c.sinComision.length} carrera${c.sinComision.length === 1 ? '' : 's'}</b></div>` : ''}
+      ${c.sinComision.length ? `<div class="linea mini"><span>Sin comisión</span><b>${c.sinComision.length} carrera${c.sinComision.length === 1 ? '' : 's'}</b></div>` : ''}
       <div class="linea"><span>Bencina</span><b>${c.bencina === null ? '—' : `−${pesos(c.bencina)}`}</b></div>
     </div>
     <div class="hero-tres">
@@ -1538,14 +1539,20 @@ function cuentaDelDia(iso) {
   const pagadas = carreras.filter((c) => c.estado !== 'cancelada');
   const bruto = pagadas.reduce((s, c) => s + (Number(c.tarifa) || 0) + (Number(c.propina) || 0), 0);
 
-  // Comisión: manda la que quedó anotada en la planilla (Jornadas). Si ese día no
-  // tiene jornada, se suman las de las carreras; si tampoco hay, se estima con el %.
-  const pct = aNumero(S.ajustes.comisionPct) || 0;
-  const comCarreras = pagadas.reduce((s, c) => s + (Number(c.comision) || 0), 0);
+  // Comisión: se resuelve carrera por carrera, con el mismo orden que la planilla
+  // (comisión anotada, particular, lista de valores netos y, si no, el porcentaje).
+  // Antes se usaba la comisión de Jornadas para todo el día o se estimaba el % sobre
+  // el bruto entero, y en los días sin comisión anotada le cobraba comisión a carreras
+  // cuyo valor ya venía neto de InDrive.
+  const pct = aNumero(S.ajustes.comisionPct) || PCT_COMISION_POR_DEFECTO;
+  const comDetalle = pagadas.map((c) => comisionDeCarrera(c));
+  const comision = comDetalle.reduce((s, x) => s + x.valor, 0);
+  const comCarreras = comision;
   const comPlanilla = dia ? Math.abs(Number(dia.gastos) || 0) : 0;
-  const comision = comPlanilla > 0 ? comPlanilla : comCarreras > 0 ? comCarreras : (bruto * pct) / 100;
-  const comisionFuente = comPlanilla > 0 ? 'planilla' : comCarreras > 0 ? 'carreras' : 'estimada';
-  const comisionEstimada = comisionFuente === 'estimada';
+  const comisionEstimada = comDetalle.some((x) => x.fuente === 'estimada');
+  const comisionFuente = comisionEstimada ? 'estimada' : 'planilla';
+  const nEstimadas = comDetalle.filter((x) => x.fuente === 'estimada').length;
+  const comEstimada = comDetalle.filter((x) => x.fuente === 'estimada').reduce((s, x) => s + x.valor, 0);
   // Chequeo: la comisión que se suma de las carreras tiene que dar el porcentaje que
   // usa InDrive. Si no da, es que alguna comisión está mal cargada, y eso se avisa en
   // pantalla en vez de mostrar un número que parece bueno.
@@ -1558,10 +1565,10 @@ function cuentaDelDia(iso) {
   const comComparada = pagadas.filter((c) => Number(c.comision) > 0 && Number(c.tarifa) > 0).reduce((s, c) => s + (Number(c.comision) || 0), 0);
   const comEsperada = Math.round((baseComision * pct) / 100);
   const toleranciaComision = Math.max(20, comEsperada * 0.02);
-  const comNoCalza = comPlanilla === 0 && comComparada > 0 && comEsperada > 0 && Math.abs(comComparada - comEsperada) > toleranciaComision;
-  // Sin comision es solo cuando el dato falta (null). Un 0 es una carrera particular:
-  // el feed manda 0 explicito en ese caso, asi que no hay ambiguedad.
-  const sinComision = pagadas.filter((c) => c.comision === null || c.comision === undefined || c.comision === '');
+  const comNoCalza = comComparada > 0 && comEsperada > 0 && Math.abs(comComparada - comEsperada) > toleranciaComision;
+  // Carreras que no pagan comision: particular, o cuyo valor ya viene neto de InDrive.
+  // Ya no es "falta el dato": si falta, se estima y queda marcada como estimada.
+  const sinComision = pagadas.filter((c, i) => comDetalle[i].fuente === 'particular' || comDetalle[i].fuente === 'neto');
   // Una carrera pagada sin monto no es una carrera de $0: el total del día se queda
   // corto y hay que decirlo, no mostrarlo como si fuera el número bueno.
   const sinValor = pagadas.filter((c) => c.tarifa === null || c.tarifa === undefined || c.sinValorPlanilla === true);
@@ -1637,10 +1644,10 @@ function cuentaDelDia(iso) {
       </section>`
     : '';
 
-  const avisoComisionEstimada = comisionFuente === 'estimada' && sinComision.length
+  const avisoComisionEstimada = comisionEstimada
     ? `<section class="tarjeta" style="border-left:4px solid var(--amarillo)">
         <div class="fila"><h3 style="margin:0;font-size:13px">La comisión es una estimación</h3></div>
-        <p class="suave mini" style="margin:6px 0 0">Ninguna carrera trae la comisión en la planilla, así que la calculo con el ${numero(pct)}% sobre todo el bruto (${pesos(bruto)}). Si alguna de las ${sinComision.length} carreras sin comisión es particular, la comisión real es menor y la ganancia de arriba se queda corta.</p>
+        <p class="suave mini" style="margin:6px 0 0">${nEstimadas} carrera${nEstimadas === 1 ? '' : 's'} de este día no trae${nEstimadas === 1 ? '' : 'n'} la comisión anotada ni está${nEstimadas === 1 ? '' : 'n'} en la lista de valores netos, así que la calculo con el ${numero(pct)}%: ${pesos(comEstimada)}. Las demás van con lo que dice la planilla.${VALORES_NETOS.cargada ? '' : ' OJO: no pude leer la lista de valores netos del repo (datos/valores_netos.csv), así que puede faltar comisión por descontar.'}</p>
       </section>`
     : '';
 
@@ -1664,17 +1671,9 @@ function cuentaDelDia(iso) {
       : horasProvisorias
         ? `Horas: se fijan cuando cierres el turno. Cuentan de la salida (${String(dia.salida).slice(0, 5)}) al término que quede en Jornadas, así que el $/hora de ahora es provisorio.`
         : '';
-  const notaComision =
-    (comisionFuente === 'planilla'
-      ? 'La comisión viene de la planilla (Jornadas).'
-      : comisionFuente === 'carreras'
-        ? 'La comisión viene de las carreras.'
-        : `La comisión es una estimación al ${numero(pct)}%.`) +
-    // Solo importa cuando la comision del dia sale de las carreras: si viene de Jornadas,
-    // que las celdas por carrera esten en blanco no cambia nada y avisar seria ruido.
-    (sinComision.length && comisionFuente !== 'planilla'
-      ? ` Falta la comisión de ${sinComision.length} carrera${sinComision.length === 1 ? '' : 's'} en la planilla.`
-      : '');
+  const notaComision = comisionEstimada
+    ? `La comisión es una estimación al ${numero(pct)}% en las carreras que no traen la comisión anotada ni están en la lista de valores netos.`
+    : 'La comisión sale de la planilla: la anotada en cada carrera y la lista de valores netos.';
   const notaExtra = [notaKm, notaHoras].filter(Boolean).join(' ');
   return { d, dia, carreras, pagadas, bruto, pct, comCarreras, comPlanilla, comision, comisionFuente, comisionEstimada, kmCarreras, sinKm, kmTablero, km, kmFuente, incompleto, rend, precio, costoKm, bencina, neto, horasCarreras, horas, horasEfectivas, horasFuente, horasProvisorias, porHora, porHoraEfectiva, detallesBencina, nombresSinKm, avisoIncompleto, avisoComision, comEsperada, comNoCalza, notaKm, notaHoras, notaComision, notaExtra, baseComision, comComparada, toleranciaComision, sinComision, sinValor, nombresSinValor, avisoSinValor, avisoComisionEstimada };
 }
@@ -2956,10 +2955,10 @@ function pintarCapa() {
     const { jornada, carreras } = S.resumen;
     const pagadas = carreras.filter((c) => c.estado !== 'cancelada');
     const bruto = pagadas.reduce((s, c) => s + (Number(c.tarifa) || 0) + (Number(c.propina) || 0), 0);
-    const pct = aNumero(S.ajustes.comisionPct) || 0;
-    const comCarreras = pagadas.reduce((s, c) => s + (Number(c.comision) || 0), 0);
-    const comision = comCarreras > 0 ? comCarreras : (bruto * pct) / 100;
-    const comisionEstimada = !(comCarreras > 0);
+    const pct = aNumero(S.ajustes.comisionPct) || PCT_COMISION_POR_DEFECTO;
+    const comDetalle = pagadas.map((c) => comisionDeCarrera(c));
+    const comision = comDetalle.reduce((s, x) => s + x.valor, 0);
+    const comisionEstimada = comDetalle.some((x) => x.fuente === 'estimada');
     let km = jornada.kmInicio !== null && jornada.kmFin !== null ? Math.max(0, jornada.kmFin - jornada.kmInicio) : 0;
     if (!(km > 0)) km = pagadas.reduce((s, c) => s + (Number(c.km) || 0), 0);
     const rend = aNumero(S.ajustes.rendimiento);
@@ -3425,7 +3424,7 @@ async function accion(nombre, datos) {
       break;
     case 'guardar-ajustes': {
       const nombre = $('#a-nombre').value.trim() || 'Denni';
-      const comisionPct = aNumero($('#a-comision').value) ?? 12.6;
+      const comisionPct = aNumero($('#a-comision').value) ?? PCT_COMISION_POR_DEFECTO;
       let clave = ($('#a-clave')?.value || '').trim();
       let syncUrl = S.ajustes.syncUrl || '';
       if (/^https?:/i.test(clave)) { syncUrl = clave; clave = ''; }
@@ -3731,6 +3730,60 @@ function parseCSV(texto) {
   return filas.filter((f) => f.some((x) => String(x).trim() !== ''));
 }
 
+/* ---------- valores netos: la lista del repo ---------- */
+function leerNetosCache() {
+  try { return localStorage.getItem(CACHE_NETOS) || ''; } catch (e) { return ''; }
+}
+function aplicarValoresNetos(texto) {
+  const filas = parseCSV(String(texto || ''));
+  const ids = new Set();
+  for (const f of filas.slice(1)) {
+    const id = String((f && f[0]) || '').trim();
+    if (id) ids.add(id);
+  }
+  if (ids.size) {
+    VALORES_NETOS.ids = ids;
+    VALORES_NETOS.cargada = true;
+    VALORES_NETOS.error = null;
+  }
+  return ids.size;
+}
+async function cargarValoresNetos() {
+  // Primero lo guardado en el telefono: sin internet la lista igual esta.
+  aplicarValoresNetos(leerNetosCache());
+  try {
+    const res = await fetch(URL_VALORES_NETOS, { cache: 'no-cache' });
+    if (!res.ok) throw new Error('el servidor respondio ' + res.status);
+    const texto = await res.text();
+    if (!aplicarValoresNetos(texto)) throw new Error('la lista vino vacia');
+    try { localStorage.setItem(CACHE_NETOS, texto); } catch (e) {}
+  } catch (e) {
+    VALORES_NETOS.error = (e && e.message) || String(e);
+  }
+  render();
+}
+
+/* La comision de una carrera, en el mismo orden que la planilla (Calculos):
+   1) si la planilla trae la comision anotada, esa;
+   2) si el canal es "particular", nada: el valor completo es para Denni;
+   3) si el ID esta en la lista de valores netos del repo, nada: InDrive ya pago neto;
+   4) si no, se estima con el porcentaje de InDrive.
+   Ojo: la base es la tarifa, igual que la columna Valor de la planilla (la propina
+   no paga comision). */
+function comisionDeCarrera(c) {
+  const anotada = aNumero(c.comision);
+  if (anotada !== null && anotada > 0) return { valor: anotada, fuente: 'planilla' };
+  if (String(c.canal || '').trim().toLowerCase() === 'particular') return { valor: 0, fuente: 'particular' };
+  // El feed manda 0 explicito cuando la carrera es particular (celda vacia = falta el dato).
+  if (anotada === 0) return { valor: 0, fuente: 'particular' };
+  const id = String(c.idPlanilla || c.id || '').trim();
+  if (id && VALORES_NETOS.ids.has(id)) return { valor: 0, fuente: 'neto' };
+  const pct = aNumero(S.ajustes.comisionPct);
+  const tasa = pct !== null && pct > 0 ? pct : PCT_COMISION_POR_DEFECTO;
+  const base = Number(c.tarifa) || 0;
+  return { valor: (base * tasa) / 100, fuente: 'estimada' };
+}
+
 async function sincronizar(silencioso = false) {
   const caja = $('#resultado-sincro');
   const boton = $('#btn-sincro');
@@ -3993,6 +4046,18 @@ async function iniciar() {
     S.ajustes = { ...S.ajustes, precioFuente: 'manual' };
     await DB.guardarAjustes(S.ajustes);
   }
+
+  // La planilla estima la comisión con 12,61% (1261/10000) cuando una carrera no trae
+  // comisión ni está en la lista de valores netos. Si el teléfono quedó con el 12,6
+  // viejo, se corrige una sola vez para que la app y la planilla den el mismo neto.
+  if (aNumero(S.ajustes.comisionPct) === 12.6) {
+    S.ajustes = { ...S.ajustes, comisionPct: 12.61 };
+    await DB.guardarAjustes(S.ajustes);
+  }
+
+  // La lista de valores netos vive en el repo (datos/valores_netos.csv). Se baja al
+  // arrancar y queda guardada en el teléfono para cuando no haya internet.
+  cargarValoresNetos();
 
   // El rendimiento del auto: si el teléfono no lo tiene, se usa el criterio con el que
   // vienen calculadas las jornadas en la planilla (10 km por litro). Se cambia en
