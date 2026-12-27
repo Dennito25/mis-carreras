@@ -570,6 +570,11 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 .tarjeta.tarjeta-meta.cumplida { border-color: rgba(46, 230, 168, 0.5); }
 .tarjeta-bencina { padding: 12px 14px; }
 .bencina-tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 11px; }
+.bencina-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 11px; }
+.bencina-dos .linea-b { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bencina-dos .rot { font-size: 9.5px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--tinta2); line-height: 1.25; }
+.bencina-dos .val { font-size: 21px; font-weight: 800; color: var(--tinta); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; white-space: nowrap; }
+.bencina-dos .aprox { font-size: 9.5px; font-weight: 700; color: var(--tinta2); letter-spacing: 0; display: block; margin-top: -1px; }
 .bencina-tres .dato { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .bencina-tres .rot { font-size: 9.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--tinta2); }
 .bencina-tres .val { font-size: 16px; font-weight: 800; color: var(--tinta); font-variant-numeric: tabular-nums; }
@@ -1258,6 +1263,16 @@ function vistaInicio() {
 
   const lista = c.carreras.slice().sort((a, b) => momentoDe(a) - momentoDe(b));
   const precio = aNumero(S.ajustes.precioLitro);
+  // Para volver a llenar: capacidad del estanque menos lo que queda, por litro.
+  // Lo que queda se estima con las cargas anotadas menos los km consumidos.
+  const capEstanque = aNumero(S.ajustes.litrosEstanque) > 0 ? aNumero(S.ajustes.litrosEstanque) : 41;
+  const diasTodos = diasDe('todo') || [];
+  const litrosCargados = diasTodos.reduce((s2, d) => s2 + (Number(d.litros) || 0), 0);
+  const kmTodos = diasTodos.reduce((s2, d) => s2 + (Number(d.km) || 0), 0);
+  const rendAuto = aNumero(S.ajustes.rendimiento);
+  const litrosGastados = rendAuto > 0 ? kmTodos / rendAuto : 0;
+  const quedan = Math.max(0, Math.min(capEstanque, litrosCargados - litrosGastados));
+  const paraLlenar = precio > 0 ? Math.round((capEstanque - quedan) * precio / 100) * 100 : null;
   const fuente =
     S.ajustes.precioFuente === 'planilla' ? 'de la planilla' : S.ajustes.precioFuente === 'ticket' ? 'Shell Santiago Arata' : 'puesto a mano';
   const fechaPrecio = /^\d{4}-\d{2}-\d{2}/.test(String(S.ajustes.precioFecha || '')) ? fechaDe(S.ajustes.precioFecha) : '';
@@ -1325,10 +1340,16 @@ function vistaInicio() {
       <h3 style="margin:0;font-size:13px">Bencina</h3>
       <span class="suave mini">${abierto ? 'en vivo' : 'del turno'}</span>
     </div>
-    <div class="bencina-tres">
-      <div class="dato"><span class="rot">Km</span><span class="val">${c.km > 0 ? numero(c.km) : '—'}</span></div>
-      <div class="dato"><span class="rot">Litros</span><span class="val">${litros !== null ? numero(litros) : '—'}</span></div>
-      <div class="dato"><span class="rot">Bencina</span><span class="val">${c.bencina === null ? '—' : pesos(c.bencina)}</span></div>
+    <div class="bencina-dos">
+      <div class="linea-b">
+        <span class="rot">Gastada en<br>el turno</span>
+        <span class="val">${c.bencina === null ? '—' : pesos(c.bencina)}</span>
+      </div>
+      <div class="linea-b">
+        <span class="rot">Para volver<br>a llenar</span>
+        <span class="val">${paraLlenar === null ? '—' : `~${pesos(paraLlenar)}`}</span>
+        ${paraLlenar === null ? '' : '<span class="aprox">aproximado</span>'}
+      </div>
     </div>
     <p class="suave mini" style="margin:10px 0 0">${
       pctBencina === null
