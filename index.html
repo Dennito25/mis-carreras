@@ -562,6 +562,10 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 .barra-meta.llena > span { background: var(--turquesa); }
 .meta-linea { font-size: 12.5px; color: var(--tinta2); font-variant-numeric: tabular-nums; }
 .meta-linea b { color: var(--tinta); font-weight: 800; }
+.meta-pct { font-size: 12.5px; font-weight: 800; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.meta-mensaje { margin: 9px 0 0; font-size: 14px; font-weight: 800; line-height: 1.25; color: var(--amarillo); }
+.meta-mensaje.ok { color: var(--turquesa); }
+.meta-aviso { margin: 7px 0 0; font-size: 12px; font-weight: 700; line-height: 1.3; color: var(--amarillo); }
 .meta-ayer { margin-top: 11px; padding-top: 9px; border-top: 1px solid var(--linea); display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .meta-ayer .rot { font-size: 9.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--tinta2); }
 .meta-ayer .val { font-size: 13px; font-weight: 800; color: var(--tinta); font-variant-numeric: tabular-nums; }
@@ -758,6 +762,48 @@ function metaDelDia(iso) {
   if (propia > 0) return propia;
   const siempre = aNumero(S.ajustes.metaDia);
   return siempre > 0 ? siempre : 0;
+}
+
+/* La meta del día medida con la ganancia real (comisión y bencina ya descontadas), y
+   el aviso cuando la bencina salió de los km de las carreras y no del tablero del
+   turno. La usan el Inicio y el detalle del día, para que digan lo mismo. */
+function cuentaMeta(iso, c) {
+  const real = c.neto !== null ? c.neto : c.incompleto ? c.bruto - c.comision : null;
+  const meta = metaDelDia(iso);
+  const falta = meta > 0 && real !== null ? Math.max(0, meta - real) : null;
+  // El porcentaje va sin tope: si va en 112%, se dice 112%, no 100%.
+  const pctMetaReal = meta > 0 && real !== null ? real / meta : 0;
+  const pctMeta = Math.min(1, pctMetaReal);
+  const metaCumplida = meta > 0 && real !== null && real >= meta;
+  const promCarrera = c.pagadas.length > 0 && real !== null ? real / c.pagadas.length : null;
+  const faltanCarreras = falta > 0 && promCarrera > 0 ? Math.ceil(falta / promCarrera) : 0;
+  // Si la bencina no salió del tablero del turno, la meta se está midiendo con un km
+  // estimado a la baja: se dice acá mismo, y más fuerte si ya se dio por cumplida.
+  const avisoKm =
+    c.kmFuente === 'tablero'
+      ? ''
+      : c.bencina === null
+        ? 'La bencina todavía no está descontada: falta el km del tablero del turno. La meta se está midiendo sin bencina.'
+        : `Bencina estimada con ${numero(c.km)} km (la suma de las carreras). Con los km del tablero del turno la ganancia real y la meta cambian${metaCumplida ? ', y puede quedar bajo la meta' : ''}.`;
+  const mensaje =
+    meta > 0 && real !== null
+      ? metaCumplida
+        ? `Meta cumplida${real - meta >= 0.5 ? `: te pasaste por ${pesos(real - meta)}` : ''}.`
+        : `Te faltan ${pesos(falta)}${faltanCarreras ? `, unas ${faltanCarreras} carreras más` : ''}.`
+      : '';
+  return { real, meta, falta, pctMetaReal, pctMeta, metaCumplida, promCarrera, faltanCarreras, avisoKm, mensaje };
+}
+
+/* El cuerpo de la tarjeta de la meta: lo que llevas, el porcentaje, la barra, cuánto
+   falta y el aviso del km. Va igual en el Inicio y en el detalle del día. */
+function cuerpoMeta(m) {
+  return `<div class="fila meta-linea">
+      <span>${m.real === null ? 'Todavía sin ganancia' : `Llevas <b>${pesos(m.real)}</b> de ${pesos(m.meta)}`}</span>
+      <span class="meta-pct">${m.meta > 0 && m.real !== null ? `${Math.round(m.pctMetaReal * 100)}%` : ''}</span>
+    </div>
+    ${m.meta > 0 && m.real !== null ? `<div class="barra-meta${m.pctMeta >= 1 ? ' llena' : ''}"><span style="width:${Math.round(m.pctMeta * 100)}%"></span></div>` : ''}
+    ${m.mensaje ? `<p class="meta-mensaje${m.metaCumplida ? ' ok' : ''}">${m.mensaje}</p>` : ''}
+    ${m.avisoKm ? `<p class="meta-aviso">${m.avisoKm}</p>` : ''}`;
 }
 
 /* Cuánto llevaba ayer al mismo punto del turno. Se mide desde la primera carrera
@@ -1175,7 +1221,9 @@ function vistaInicio() {
   // c.neto ya viene después de la comisión y de la bencina. Si al día le falta el km
   // de alguna carrera, la app no da el total; acá se muestra lo que va hasta la
   // comisión y la nota de abajo avisa que la bencina todavía no está descontada.
-  const real = c.neto !== null ? c.neto : c.incompleto ? c.bruto - c.comision : null;
+  // La ganancia real y la meta salen de la misma cuenta que usa el detalle del día.
+  const m = cuentaMeta(fecha, c);
+  const real = m.real;
   const porKm = real !== null && c.km > 0 ? real / c.km : null;
   const porCarrera = real !== null && pagadas > 0 ? real / pagadas : null;
 
@@ -1188,7 +1236,9 @@ function vistaInicio() {
         : c.costoKm === null
           ? 'Falta el rendimiento o el precio del litro para descontar la bencina'
           : 'Sin km del turno todavía: la bencina se descuenta al cerrarlo'
-      : 'Neto después de comisión y bencina';
+      : c.kmFuente === 'carreras'
+        ? `Bencina estimada con ${numero(c.km)} km de las carreras · al cerrar con el tablero cambia`
+        : 'Neto después de comisión y bencina';
   // Si a una carrera le falta el monto, el total de arriba no la incluye: se dice ahí
   // mismo, al lado del número, y no solo en la lista de abajo.
   const nota = c.sinValor.length
@@ -1204,12 +1254,12 @@ function vistaInicio() {
 
 
   // Meta del día y comparación con ayer.
-  const meta = metaDelDia(fecha);
-  const falta = meta > 0 && real !== null ? Math.max(0, meta - real) : null;
-  const pctMeta = meta > 0 && real !== null ? Math.min(1, real / meta) : 0;
-  const metaCumplida = meta > 0 && real !== null && real >= meta;
-  const promCarrera = pagadas > 0 && real !== null ? real / pagadas : null;
-  const faltanCarreras = falta > 0 && promCarrera > 0 ? Math.ceil(falta / promCarrera) : 0;
+  const meta = m.meta;
+  const falta = m.falta;
+  const pctMeta = m.pctMeta;
+  const metaCumplida = m.metaCumplida;
+  const promCarrera = m.promCarrera;
+  const faltanCarreras = m.faltanCarreras;
   const ayer = comparacionAyer(fecha, c, abierto, j);
   const deltaAyer = ayer.hay && real !== null ? real - ayer.valor : null;
 
@@ -1307,17 +1357,7 @@ function vistaInicio() {
       <h3 style="margin:0;font-size:13px">Meta del día</h3>
       <span class="meta-objetivo">${pesos(meta)}<span class="lapiz"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L20 8l-4-4L4 16v4z"/></svg></span></span>
     </div>
-    <div class="fila meta-linea">
-      <span>${real === null ? 'Todavía sin ganancia' : `Llevas <b>${pesos(real)}</b> de ${pesos(meta)}`}</span>
-      <span class="suave mini">${Math.round(pctMeta * 100)}%</span>
-    </div>
-    <p class="suave mini" style="margin:5px 0 0">${
-      metaCumplida
-        ? `Meta cumplida, y te pasaste por ${pesos(real - meta)}.`
-        : falta > 0
-          ? `Te faltan ${pesos(falta)}${faltanCarreras ? `, unas ${faltanCarreras} carreras más` : ''}.`
-          : ''
-    }</p>
+    ${cuerpoMeta(m)}
     <div class="meta-ayer">
       <span class="rot">Ayer a esta altura</span>
       ${
@@ -1589,11 +1629,19 @@ function cuentaDelDia(iso) {
   // corto y hay que decirlo, no mostrarlo como si fuera el número bueno.
   const sinValor = pagadas.filter((c) => c.tarifa === null || c.tarifa === undefined || c.sinValorPlanilla === true);
 
-  // Km: manda el tablero del turno. Si no está, se suman los de las carreras, y si a
-  // alguna le falta el km el día queda incompleto: no se da un total a medias.
+  // Km: manda el tablero del turno. Primero el de la planilla (Jornadas); si ese día
+  // todavía no está cerrado allá, el del turno cerrado en el teléfono (odómetro de
+  // salida a odómetro de término). Si no hay tablero, se suman los de las carreras y
+  // queda marcado como estimado: con eso la bencina sale a la baja y la meta se infla.
   const kmCarreras = pagadas.reduce((s, c) => s + (Number(c.km) || 0), 0);
   const sinKm = pagadas.filter((c) => !(Number(c.km) > 0));
-  const kmTablero = dia && Number(dia.km) > 0 ? Number(dia.km) : 0;
+  const kmPlanilla = dia && Number(dia.km) > 0 ? Number(dia.km) : 0;
+  const jdDia = S.jornadas.filter((x) => fechaDe(x.inicio) === iso).sort((a, b) => (a.inicio < b.inicio ? 1 : -1))[0] || null;
+  const kmTelefono =
+    jdDia && jdDia.kmInicio !== null && jdDia.kmInicio !== undefined && jdDia.kmFin !== null && jdDia.kmFin !== undefined
+      ? Math.max(0, Number(jdDia.kmFin) - Number(jdDia.kmInicio))
+      : 0;
+  const kmTablero = kmPlanilla > 0 ? kmPlanilla : kmTelefono > 0 ? kmTelefono : 0;
   const km = kmTablero > 0 ? kmTablero : kmCarreras;
   const kmFuente = kmTablero > 0 ? 'tablero' : kmCarreras > 0 ? 'carreras' : null;
   const incompleto = !(kmTablero > 0) && sinKm.length > 0;
@@ -1695,8 +1743,10 @@ function cuentaDelDia(iso) {
 }
 
 function detalleDia(iso) {
-  const { dia, carreras, pagadas, bruto, pct, comision, comisionEstimada, km, incompleto, rend, precio, bencina, neto, horas, porHora, avisoIncompleto, avisoComision, avisoSinValor, avisoComisionEstimada, notaComision, notaExtra } =
-    cuentaDelDia(iso);
+  const cuenta = cuentaDelDia(iso);
+  const { dia, carreras, pagadas, bruto, pct, comision, comisionEstimada, km, incompleto, rend, precio, bencina, neto, horas, porHora, avisoIncompleto, avisoComision, avisoSinValor, avisoComisionEstimada, notaComision, notaExtra } = cuenta;
+  // La meta del día, con la misma cuenta que el Inicio.
+  const m = cuentaMeta(iso, cuenta);
   // Helper local: sin esto la hoja del dia reventaba con "valor is not defined".
   const valor = (t) => `<span class="texto">${t}</span>`;
 
@@ -1708,6 +1758,13 @@ function detalleDia(iso) {
       <div class="cifra-grande">${neto === null ? valor('día incompleto') : pesos(neto)}</div>
       <div class="suave chico">${porHora === null ? '' : `${pesos(porHora)} por hora · `}${pagadas.length} carrera${pagadas.length === 1 ? '' : 's'}${carreras.length - pagadas.length ? ` · ${carreras.length - pagadas.length} cancelada${carreras.length - pagadas.length === 1 ? '' : 's'}` : ''}${horas > 0 ? ` · ${duracion(msDeHoras(horas))}` : ''}</div>
     </div>
+    ${m.meta > 0 && pagadas.length ? `<section class="tarjeta tarjeta-meta${m.metaCumplida ? ' cumplida' : ''}" style="margin-top:12px">
+      <div class="fila">
+        <h3 style="margin:0;font-size:13px">Meta del día</h3>
+        <span class="meta-objetivo">${pesos(m.meta)}</span>
+      </div>
+      ${cuerpoMeta(m)}
+    </section>` : ''}
     ${avisoIncompleto}${avisoComision}${avisoSinValor}${avisoComisionEstimada}
     <div class="grilla2"${incompleto ? ' style="margin-top:12px"' : ''}>
       <div class="tarjeta-cifra"><div class="rotulo">Bruto</div><div class="valor">${pesos(bruto)}</div></div>
