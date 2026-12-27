@@ -3819,11 +3819,18 @@ async function sincronizar(silencioso = false) {
           // La comision la manda la planilla aunque la carrera se haya editado en el
           // telefono: el porcentaje no se edita a mano, y si alla estaba en 0 o en la
           // estimacion vieja, la app se quedaba con ese numero para siempre.
-          // Si el telefono la tiene vacia y la planilla trae 0 (particular), tambien se aplica:
-          // si no, la carrera queda marcada para siempre como 'falta la comision'.
+          // La comision nunca se inventa en el telefono. Celda de la planilla con valor
+          // (incluido el 0 de una particular): manda ese valor. Celda vacia: no se
+          // descuenta nada por esa carrera y queda el aviso de "falta la comision", para
+          // que Denni la llene. Antes se quedaba el numero viejo del telefono.
           const comTelefono = existente.comision;
           const comVaciaTelefono = comTelefono === null || comTelefono === undefined || comTelefono === '';
-          if (datos.comision !== undefined && datos.comision !== null && (comVaciaTelefono || Number(datos.comision) !== Number(comTelefono))) parche.comision = datos.comision;
+          const comPlanillaOk = datos.comision !== undefined && datos.comision !== null;
+          if (!comPlanillaOk) {
+            if (!comVaciaTelefono) parche.comision = null;
+          } else if (comVaciaTelefono || Number(datos.comision) !== Number(comTelefono)) {
+            parche.comision = datos.comision;
+          }
         } else {
           for (const [k, v] of Object.entries(datos)) {
             if (k === 'tarifa' || k === 'sinValorPlanilla') continue;
@@ -3995,6 +4002,7 @@ if ('serviceWorker' in navigator) {
 </script>
   </body>
 </html>
+
 
 
 
