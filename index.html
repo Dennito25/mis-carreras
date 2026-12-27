@@ -1382,7 +1382,9 @@ function estrellasDe(c) {
   // Regla de Denni (23-dic): al que cancela se le pone 1 estrella, sin preguntar.
   if (c && c.estado === 'cancelada') return 1;
   if (Number.isFinite(n) && n >= 1) return Math.min(5, Math.round(n));
-  return null;
+  // Regla de Denni (26-dic): por defecto toda carrera lleva cinco estrellas. Solo
+  // baja cuando él cuenta algo del pasajero.
+  return 5;
 }
 
 /* Comentarios: en la app se muestran solo los que escribió Denni. Los textos que
