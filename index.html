@@ -3812,6 +3812,10 @@ async function sincronizar(silencioso = false) {
           if (datos.pasajero && datos.pasajero !== existente.pasajero) parche.pasajero = datos.pasajero;
           if (datos.estrellas !== undefined && datos.estrellas !== existente.estrellas) parche.estrellas = datos.estrellas;
           if (datos.notas && datos.notas !== existente.notas) parche.notas = datos.notas;
+          // La comision la manda la planilla aunque la carrera se haya editado en el
+          // telefono: el porcentaje no se edita a mano, y si alla estaba en 0 o en la
+          // estimacion vieja, la app se quedaba con ese numero para siempre.
+          if (datos.comision !== undefined && datos.comision !== null && Number(datos.comision) !== Number(existente.comision)) parche.comision = datos.comision;
         } else {
           for (const [k, v] of Object.entries(datos)) {
             if (k === 'tarifa' || k === 'sinValorPlanilla') continue;
