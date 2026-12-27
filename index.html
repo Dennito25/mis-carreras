@@ -1633,7 +1633,7 @@ function cuentaDelDia(iso) {
   const avisoComision = comNoCalza
     ? `<section class="tarjeta" style="border-left:4px solid var(--amarillo)">
         <div class="fila"><h3 style="margin:0;font-size:13px">La comisión no calza</h3></div>
-        <p class="suave mini" style="margin:6px 0 0">La app suma ${pesos(comComparada)} de comisión, pero el ${numero(pct)}% de InDrive sobre ${pesos(baseComision)} (las carreras que traen comisión y monto) daría unos ${pesos(comEsperada)}. La ganancia real de arriba no es confiable hasta que calce.</p>
+        <p class="suave mini" style="margin:6px 0 0">La app suma ${pesos(comComparada)} de comisión, pero el ${numero(pct, 2)}% de InDrive sobre ${pesos(baseComision)} (las carreras que traen comisión y monto) daría unos ${pesos(comEsperada)}. La ganancia real de arriba no es confiable hasta que calce.</p>
       </section>`
     : '';
 
@@ -1647,7 +1647,7 @@ function cuentaDelDia(iso) {
   const avisoComisionEstimada = comisionEstimada
     ? `<section class="tarjeta" style="border-left:4px solid var(--amarillo)">
         <div class="fila"><h3 style="margin:0;font-size:13px">La comisión es una estimación</h3></div>
-        <p class="suave mini" style="margin:6px 0 0">${nEstimadas} carrera${nEstimadas === 1 ? '' : 's'} de este día no trae${nEstimadas === 1 ? '' : 'n'} la comisión anotada ni está${nEstimadas === 1 ? '' : 'n'} en la lista de valores netos, así que la calculo con el ${numero(pct)}%: ${pesos(comEstimada)}. Las demás van con lo que dice la planilla.${VALORES_NETOS.cargada ? '' : ' OJO: no pude leer la lista de valores netos del repo (datos/valores_netos.csv), así que puede faltar comisión por descontar.'}</p>
+        <p class="suave mini" style="margin:6px 0 0">${nEstimadas} carrera${nEstimadas === 1 ? '' : 's'} de este día no trae${nEstimadas === 1 ? '' : 'n'} la comisión anotada ni está${nEstimadas === 1 ? '' : 'n'} en la lista de valores netos, así que la calculo con el ${numero(pct, 2)}%: ${pesos(comEstimada)}. Las demás van con lo que dice la planilla.${VALORES_NETOS.cargada ? '' : ' OJO: no pude leer la lista de valores netos del repo (datos/valores_netos.csv), así que puede faltar comisión por descontar.'}</p>
       </section>`
     : '';
 
@@ -1672,7 +1672,7 @@ function cuentaDelDia(iso) {
         ? `Horas: se fijan cuando cierres el turno. Cuentan de la salida (${String(dia.salida).slice(0, 5)}) al término que quede en Jornadas, así que el $/hora de ahora es provisorio.`
         : '';
   const notaComision = comisionEstimada
-    ? `La comisión es una estimación al ${numero(pct)}% en las carreras que no traen la comisión anotada ni están en la lista de valores netos.`
+    ? `La comisión es una estimación al ${numero(pct, 2)}% en las carreras que no traen la comisión anotada ni están en la lista de valores netos.`
     : 'La comisión sale de la planilla: la anotada en cada carrera y la lista de valores netos.';
   const notaExtra = [notaKm, notaHoras].filter(Boolean).join(' ');
   return { d, dia, carreras, pagadas, bruto, pct, comCarreras, comPlanilla, comision, comisionFuente, comisionEstimada, kmCarreras, sinKm, kmTablero, km, kmFuente, incompleto, rend, precio, costoKm, bencina, neto, horasCarreras, horas, horasEfectivas, horasFuente, horasProvisorias, porHora, porHoraEfectiva, detallesBencina, nombresSinKm, avisoIncompleto, avisoComision, comEsperada, comNoCalza, notaKm, notaHoras, notaComision, notaExtra, baseComision, comComparada, toleranciaComision, sinComision, sinValor, nombresSinValor, avisoSinValor, avisoComisionEstimada };
@@ -1695,7 +1695,7 @@ function detalleDia(iso) {
     ${avisoIncompleto}${avisoComision}${avisoSinValor}${avisoComisionEstimada}
     <div class="grilla2"${incompleto ? ' style="margin-top:12px"' : ''}>
       <div class="tarjeta-cifra"><div class="rotulo">Bruto</div><div class="valor">${pesos(bruto)}</div></div>
-      <div class="tarjeta-cifra"><div class="rotulo">Comisión${comisionEstimada ? ` estimada ${numero(pct)}%` : ''}</div><div class="valor">${bruto > 0 ? '−' + pesos(comision) : pesos(0)}</div></div>
+      <div class="tarjeta-cifra"><div class="rotulo">Comisión${comisionEstimada ? ` estimada ${numero(pct, 2)}%` : ''}</div><div class="valor">${comision > 0 ? '−' + pesos(comision) : pesos(0)}</div></div>
       <div class="tarjeta-cifra"><div class="rotulo">Bencina</div><div class="valor">${bencina === null ? valor(incompleto ? 'falta el km' : 'falta el dato') : '−' + pesos(bencina)}</div></div>
       <div class="tarjeta-cifra"><div class="rotulo">Km${incompleto ? ' (parcial)' : ''}</div><div class="valor">${km > 0 ? numero(km) : valor('sin km')}</div></div>
       <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${horas > 0 ? duracion(msDeHoras(horas)) : valor('sin horas')}</div></div>
@@ -2231,7 +2231,7 @@ function hojaGanancia() {
         : 'No hay km anotados ni carreras para estimarlos en este período.'
     } La comisión de InDrive ya está descontada${
       g.comisionEstimada
-        ? ` con una estimación al ${numero(aNumero(S.ajustes.comisionPct) || 0)}%, porque esos días no tienen la comisión ni en las carreras ni en Jornadas`
+        ? ` con una estimación al ${numero(aNumero(S.ajustes.comisionPct) || 0, 2)}%, porque esos días no tienen la comisión ni en las carreras ni en Jornadas`
         : g.comisionFuente === 'carreras'
           ? ' con el número de cada carrera'
           : g.comisionFuente === 'mixta'
@@ -2980,7 +2980,7 @@ function pintarCapa() {
       </div>
       <div class="grilla2">
         <div class="tarjeta-cifra"><div class="rotulo">Bruto</div><div class="valor">${pesos(bruto)}</div></div>
-        <div class="tarjeta-cifra"><div class="rotulo">Comisión${comisionEstimada ? ` estimada ${numero(pct)}%` : ''}</div><div class="valor">${bruto > 0 ? '−' + pesos(comision) : pesos(0)}</div></div>
+        <div class="tarjeta-cifra"><div class="rotulo">Comisión${comisionEstimada ? ` estimada ${numero(pct, 2)}%` : ''}</div><div class="valor">${comision > 0 ? '−' + pesos(comision) : pesos(0)}</div></div>
         <div class="tarjeta-cifra"><div class="rotulo">Bencina</div><div class="valor">${bencina === null ? valor('falta el dato') : '−' + pesos(bencina)}</div></div>
         <div class="tarjeta-cifra"><div class="rotulo">Km</div><div class="valor">${km > 0 ? numero(km) : valor('sin km')}</div></div>
         <div class="tarjeta-cifra"><div class="rotulo">Horas</div><div class="valor">${horas > 0 ? duracion(msTrabajado(jornada)) : valor('sin horas')}</div></div>
@@ -2990,7 +2990,7 @@ function pintarCapa() {
         bencina === null
           ? 'La bencina queda sin calcular: falta el km del turno o los datos del auto (rinde y precio del litro, en Ganancia real).'
           : `Bencina: ${numero(km)} km × ${pesos(precio)} el litro ÷ ${numero(rend)} km por litro.`
-      } La comisión ${comisionEstimada ? `es una estimación al ${numero(pct)}%` : 'viene de la planilla'}.</p>
+      } La comisión ${comisionEstimada ? `es una estimación al ${numero(pct, 2)}%` : 'viene de la planilla'}.</p>
       <p class="suave mini">Pausas: ${duracion(msPausado(jornada))}.</p>
       <button class="boton grande verde" style="margin-top:16px" data-accion="cerrar-resumen">Listo</button>
     </div>`;
