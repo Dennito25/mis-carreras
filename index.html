@@ -3815,7 +3815,11 @@ async function sincronizar(silencioso = false) {
           // La comision la manda la planilla aunque la carrera se haya editado en el
           // telefono: el porcentaje no se edita a mano, y si alla estaba en 0 o en la
           // estimacion vieja, la app se quedaba con ese numero para siempre.
-          if (datos.comision !== undefined && datos.comision !== null && Number(datos.comision) !== Number(existente.comision)) parche.comision = datos.comision;
+          // Si el telefono la tiene vacia y la planilla trae 0 (particular), tambien se aplica:
+          // si no, la carrera queda marcada para siempre como 'falta la comision'.
+          const comTelefono = existente.comision;
+          const comVaciaTelefono = comTelefono === null || comTelefono === undefined || comTelefono === '';
+          if (datos.comision !== undefined && datos.comision !== null && (comVaciaTelefono || Number(datos.comision) !== Number(comTelefono))) parche.comision = datos.comision;
         } else {
           for (const [k, v] of Object.entries(datos)) {
             if (k === 'tarifa' || k === 'sinValorPlanilla') continue;
@@ -3987,4 +3991,5 @@ if ('serviceWorker' in navigator) {
 </script>
   </body>
 </html>
+
 
