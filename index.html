@@ -1906,27 +1906,28 @@ function gananciaReal(filtro) {
 
 /* ---------- semana: qué día conviene ---------- */
 function diasReales() {
-  const mapa = datosPorDia();
-  const rend = aNumero(S.ajustes.rendimiento);
-  const precio = aNumero(S.ajustes.precioLitro);
-  const costoKm = rend > 0 && precio > 0 ? precio / rend : null;
+  // Cada día con la MISMA cuenta del Inicio y del detalle: la comisión de la planilla,
+  // si no la de las carreras y, si tampoco hay, la estimación (marcada como tal). Antes
+  // esta vista armaba su propio número y podía mostrar una ganancia distinta del día.
   const salida = [];
   for (const dia of diasPlanilla()) {
     // Solo los días con jornada anotada en la planilla (salida y término).
     if (!(Number(dia.horasReloj) > 0)) continue;
-    const fecha = dia.fecha;
-    const d = mapa.get(fecha);
-    const pagadas = (d ? d.carreras : []).filter((c) => c.estado !== 'cancelada');
-    const bruto = pagadas.reduce((s, c) => s + (Number(c.tarifa) || 0) + (Number(c.propina) || 0), 0);
-    const comCarreras = pagadas.reduce((s, c) => s + (Number(c.comision) || 0), 0);
-    const comPlanilla = Math.abs(Number(dia.gastos) || 0);
-    const comision = comPlanilla > 0 ? comPlanilla : comCarreras;
-    const km = Number(dia.km) > 0 ? Number(dia.km) : pagadas.reduce((s, c) => s + (Number(c.km) || 0), 0);
-    const bencina = costoKm !== null && km > 0 ? km * costoKm : 0;
-    const horas = Number(dia.horasReloj) > 0 ? Number(dia.horasReloj) : Number(dia.horas) || 0;
-    const neto = bruto - comision - bencina;
-    if (!(bruto > 0) && !(horas > 0)) continue;
-    salida.push({ fecha, bruto, comision, bencina, km, neto, horas, netoHora: horas >= 0.25 ? neto / horas : null });
+    const c = cuentaDelDia(dia.fecha);
+    // Día incompleto (le falta el km de alguna carrera): no entra en el promedio.
+    if (c.neto === null) continue;
+    if (!(c.bruto > 0) && !(c.horas > 0)) continue;
+    salida.push({
+      fecha: dia.fecha,
+      bruto: c.bruto,
+      comision: c.comision,
+      comisionEstimada: c.comisionEstimada,
+      bencina: c.bencina || 0,
+      km: c.km,
+      neto: c.neto,
+      horas: c.horas,
+      netoHora: c.horas >= 0.25 ? c.neto / c.horas : null,
+    });
   }
   return salida.sort((a, b) => (a.fecha < b.fecha ? -1 : 1));
 }
@@ -2068,7 +2069,7 @@ function hojaSemana() {
                   (d) => `<li><button class="item" data-accion="ver-dia" data-dia="${d.fecha}">
                     <span style="min-width:0;flex:1">
                       <span class="pasajero">${fechaCorta(d.fecha + 'T12:00:00')}</span>
-                      <span class="suave chico">${d.carreras ? d.carreras + ' carrera' + (d.carreras === 1 ? '' : 's') + ' · ' : ''}${d.horas > 0 ? duracion(d.msDeHoras(horas)) + ' arriba del auto · ' : ''}${d.netoHora !== null ? pesos(d.netoHora) + ' la hora' : 'sin por hora'}</span>
+                      <span class="suave chico">${d.carreras ? d.carreras + ' carrera' + (d.carreras === 1 ? '' : 's') + ' · ' : ''}${d.horas > 0 ? duracion(msDeHoras(d.horas)) + ' arriba del auto · ' : ''}${d.netoHora !== null ? pesos(d.netoHora) + ' la hora' : 'sin por hora'}</span>
                     </span>
                     <span class="plata">${pesos(d.neto)}</span>
                   </button></li>`,
@@ -2079,6 +2080,8 @@ function hojaSemana() {
       </section>`
     : '';
 
+  const estimados = metrica === 'carrera' ? 0 : usados.filter((d) => d && d.comisionEstimada).length;
+  const pctComision = aNumero(S.ajustes.comisionPct) || 0;
   const aviso =
     conDato.length && !conDato.some((a) => a.suficiente)
       ? `<div class="tarjeta" style="margin-bottom:12px;border-left:4px solid var(--amarillo)">
@@ -2102,7 +2105,7 @@ function hojaSemana() {
           : metrica === 'hora'
             ? 'Plata por hora trabajada (de la salida al término del turno). Toca un día para ver sus jornadas. ' + usados.length + ' día' + (usados.length === 1 ? '' : 's') + ' con jornada en el rango.'
             : 'Plata que queda por jornada, promedio de ese día. Toca un día para ver sus jornadas. ' + usados.length + ' día' + (usados.length === 1 ? '' : 's') + ' con jornada en el rango.'
-      }</p>
+      }${estimados ? ` Ojo: ${estimados === 1 ? 'uno de esos días tiene' : `${estimados} de esos días tienen`} la comisión estimada al ${numero(pctComision)}%, porque no está ni en las carreras ni en Jornadas.` : ''}</p>
     </section>
     ${
       mejor && peor
