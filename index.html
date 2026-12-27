@@ -780,8 +780,10 @@ function cuentaMeta(iso, c) {
   // Si la bencina no salió del tablero del turno, la meta se está midiendo con un km
   // estimado a la baja: se dice acá mismo, y más fuerte si ya se dio por cumplida.
   const avisoKm =
-    c.kmFuente === 'tablero'
+    c.pagadas.length === 0
       ? ''
+      : c.kmFuente === 'tablero'
+        ? ''
       : c.bencina === null
         ? 'La bencina todavía no está descontada: falta el km del tablero del turno. La meta se está midiendo sin bencina.'
         : `Bencina estimada con ${numero(c.km)} km (la suma de las carreras). Con los km del tablero del turno la ganancia real y la meta cambian${metaCumplida ? ', y puede quedar bajo la meta' : ''}.`;
