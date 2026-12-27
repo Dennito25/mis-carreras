@@ -1282,7 +1282,7 @@ function vistaInicio() {
     <div class="hero-cuenta">
       <div class="linea"><span>Bruto</span><b>${pesos(c.bruto)}</b></div>
       <div class="linea"><span>Comisión</span><b>${Number(c.comision) > 0 ? `−${pesos(c.comision)}` : pesos(0)}</b></div>
-      ${c.sinComision.length ? `<div class="linea mini"><span>Sin comisión</span><b>${c.sinComision.length} carrera${c.sinComision.length === 1 ? '' : 's'}</b></div>` : ''}
+      ${c.sinComision.length && c.comisionFuente !== 'planilla' ? `<div class="linea mini"><span>Sin comisión</span><b>${c.sinComision.length} carrera${c.sinComision.length === 1 ? '' : 's'}</b></div>` : ''}
       <div class="linea"><span>Bencina</span><b>${c.bencina === null ? '—' : `−${pesos(c.bencina)}`}</b></div>
     </div>
     <div class="hero-tres">
@@ -1649,7 +1649,9 @@ function cuentaDelDia(iso) {
       : comisionFuente === 'carreras'
         ? 'La comisión viene de las carreras.'
         : `La comisión es una estimación al ${numero(pct)}%.`) +
-    (sinComision.length
+    // Solo importa cuando la comision del dia sale de las carreras: si viene de Jornadas,
+    // que las celdas por carrera esten en blanco no cambia nada y avisar seria ruido.
+    (sinComision.length && comisionFuente !== 'planilla'
       ? ` Falta la comisión de ${sinComision.length} carrera${sinComision.length === 1 ? '' : 's'} en la planilla.`
       : '');
   const notaExtra = [notaKm, notaHoras].filter(Boolean).join(' ');
@@ -1659,6 +1661,8 @@ function cuentaDelDia(iso) {
 function detalleDia(iso) {
   const { dia, carreras, pagadas, bruto, pct, comision, comisionEstimada, km, incompleto, rend, precio, bencina, neto, horas, porHora, avisoIncompleto, avisoComision, avisoSinValor, avisoComisionEstimada, notaComision, notaExtra } =
     cuentaDelDia(iso);
+  // Helper local: sin esto la hoja del dia reventaba con "valor is not defined".
+  const valor = (t) => `<span class="texto">${t}</span>`;
 
   return `<div class="hoja">
     <div class="fila"><h2>${capitalizar(fechaLarga(iso))}</h2>
@@ -3991,5 +3995,6 @@ if ('serviceWorker' in navigator) {
 </script>
   </body>
 </html>
+
 
 
