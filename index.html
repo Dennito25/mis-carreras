@@ -625,6 +625,82 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 /* Nombre + icono en la misma linea, sin mover nada: el nombre se recorta si es largo. */
 .linea-pasajero { display: flex; align-items: center; gap: 6px; min-width: 0; margin-bottom: 1px; }
 .linea-pasajero .pasajero { flex: 0 1 auto; min-width: 0; margin-bottom: 0; }
+/* ---------- mapa de plata: rediseño 28-dic-2026 ----------
+   Patrones tomados de Uber Earnings Trends (dónde + cuándo), Gridwise "When to Work"
+   (grilla con la métrica a la vista) y popular times de Google Maps (la hora más
+   movida como referencia). Las barras mandan y el mapa de calor va con números
+   adentro, como pide la guía de accesibilidad para no depender solo del color. */
+.mp-hero { background: linear-gradient(165deg, #e8fbf7 0%, #ffffff 58%); border-color: #b8efe6; }
+:root[data-tema="oscuro"] .mp-hero { background: linear-gradient(165deg, #0f312c 0%, #1a1a2a 58%); border-color: #1d5b52; }
+.mp-chip { display: inline-block; font-size: 10.5px; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: #067d70; background: #cdf6ec; border-radius: 999px; padding: 4px 10px; }
+:root[data-tema="oscuro"] .mp-chip { color: #04302b; background: #2ee6a8; }
+.mp-etiqueta { margin: 10px 0 0; font-size: 12.5px; font-weight: 700; color: var(--tinta2); }
+.mp-titulo { font-size: 27px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.12; margin: 10px 0 5px; color: var(--tinta); overflow-wrap: anywhere; }
+.mp-sub { margin: 0; font-size: 14px; line-height: 1.42; color: var(--tinta2); }
+.mp-periodo { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--linea); font-size: 11.5px; color: var(--tinta2); }
+
+/* el mapa: sector por fila, hora por columna */
+.mp-mapa { padding: 16px 14px 12px; }
+.mp-cab, .mp-fila { display: flex; align-items: center; gap: 6px; }
+.mp-lbl { width: 96px; flex: none; font-size: 11.5px; font-weight: 700; color: var(--tinta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-hs, .mp-celdas { flex: 1; display: flex; gap: 3px; min-width: 0; }
+.mp-h { flex: 1; text-align: center; font-size: 10px; font-weight: 700; color: var(--tinta2); font-variant-numeric: tabular-nums; }
+.mp-h.ahora { color: #067d70; }
+:root[data-tema="oscuro"] .mp-h.ahora { color: #2ee6a8; }
+.mp-fila { padding: 4px 0; border-radius: 12px; cursor: pointer; }
+.mp-fila.abierta { background: rgba(15, 185, 166, 0.09); }
+:root[data-tema="oscuro"] .mp-fila.abierta { background: rgba(46, 230, 168, 0.1); }
+.mp-cel { flex: 1; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 8px; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--tinta); background: rgba(15, 185, 166, var(--a, 0)); }
+.mp-cel[data-n="2"], .mp-cel[data-n="3"] { color: #04302b; }
+.mp-cel.vacia { background: rgba(120, 140, 170, 0.14); }
+:root[data-tema="oscuro"] .mp-cel { background: rgba(46, 230, 168, var(--a, 0)); color: #d9fff4; }
+:root[data-tema="oscuro"] .mp-cel[data-n="2"],
+:root[data-tema="oscuro"] .mp-cel[data-n="3"] { color: #04302b; }
+:root[data-tema="oscuro"] .mp-cel[data-n="2"], .mp-cel[data-n="3"] { color: #04302b; }
+:root[data-tema="oscuro"] .mp-cel.vacia { background: rgba(255, 255, 255, 0.07); }
+.mp-leyenda-nota { font-size: 10px; }
+.mp-leyenda { display: flex; align-items: center; gap: 8px; margin: 12px 0 6px; font-size: 10.5px; color: var(--tinta2); font-variant-numeric: tabular-nums; }
+.mp-grad { flex: 1; height: 8px; border-radius: 99px; background: linear-gradient(90deg, rgba(15, 185, 166, 0.08), rgba(15, 185, 166, 0.9)); }
+:root[data-tema="oscuro"] .mp-grad { background: linear-gradient(90deg, rgba(46, 230, 168, 0.08), rgba(46, 230, 168, 0.9)); }
+.mp-det { margin: 2px 0 8px; padding: 10px 12px; border-radius: 14px; background: rgba(15, 185, 166, 0.08); font-size: 12.5px; line-height: 1.4; color: var(--tinta2); }
+:root[data-tema="oscuro"] .mp-det { background: rgba(46, 230, 168, 0.09); }
+.mp-det b { color: var(--tinta); }
+.mp-det ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.mp-det li { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; font-variant-numeric: tabular-nums; }
+.mp-det li span:last-child { color: var(--tinta); font-weight: 700; }
+
+/* franjas de la noche */
+.mp-bloques { list-style: none; margin: 10px 0 0; padding: 0; }
+.mp-bloque { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
+.mp-bloque-h { width: 86px; flex: none; font-size: 12.5px; font-weight: 700; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.mp-bloque-barra { flex: 1; height: 12px; border-radius: 99px; background: rgba(120, 140, 170, 0.16); overflow: hidden; }
+.mp-bloque-barra span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #fb923c, #f97316); }
+.mp-bloque.mejor .mp-bloque-barra span { background: linear-gradient(90deg, #2ee6a8, #0fb9a6); }
+.mp-bloque-n { width: 36px; text-align: right; font-size: 13px; font-weight: 800; color: var(--tinta); font-variant-numeric: tabular-nums; }
+
+/* turnos */
+.mp-turno { border-top: 1px solid var(--linea); padding: 11px 0; }
+.mp-turno:first-child { border-top: 0; padding-top: 2px; }
+.mp-turno.mejor { background: rgba(15, 185, 166, 0.07); border-top: 0; border-radius: 16px; padding: 12px; margin: 4px 0 8px; }
+:root[data-tema="oscuro"] .mp-turno.mejor { background: rgba(46, 230, 168, 0.09); }
+.mp-turno-h { font-size: 16px; font-weight: 800; color: var(--tinta); font-variant-numeric: tabular-nums; }
+.mp-turno-datos { font-size: 12px; color: var(--tinta2); margin-top: 3px; }
+.mp-turno-plata { font-size: 15.5px; font-weight: 800; color: #067d70; margin-top: 5px; font-variant-numeric: tabular-nums; }
+:root[data-tema="oscuro"] .mp-turno-plata { color: #2ee6a8; }
+.mp-turno-plata span { font-size: 11px; font-weight: 600; color: var(--tinta2); }
+.mp-turno.apagado .mp-turno-h { color: var(--tinta2); }
+
+/* sectores */
+.mp-sectores .sector-barra { background: rgba(120, 140, 170, 0.16); }
+.mp-sectores .sector-fila { padding: 9px 0; }
+.mp-separador { display: flex; align-items: center; gap: 8px; margin: 14px 0 2px; font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--tinta2); }
+.mp-separador::after { content: ""; flex: 1; height: 1px; background: var(--linea); }
+
+/* nota de muestra chica */
+.mp-nota { border-left: 4px solid var(--amarillo); background: var(--amarillo-suave); border-radius: 16px; padding: 12px 14px; margin-bottom: 14px; font-size: 12.5px; line-height: 1.45; color: var(--tinta2); }
+.mp-nota strong { color: var(--tinta); }
+:root[data-tema="oscuro"] .mp-nota { background: #221c08; }
+
 </style>
   </head>
   <body>
@@ -699,6 +775,7 @@ const ESTADO_INICIAL = {
   confirmarBorrado: false,
   estrellasForm: 5,
   sectores: false,
+  plataSector: null,
   ganancia: false,
   horas: false,
   filtroG: 'todas',
@@ -2578,14 +2655,48 @@ function sectorDe(c) {
     .trim();
   return limpio || bruto;
 }
+/* ---------- mapa de plata: dónde esperar y a qué hora ---------- */
+/* La hoja responde dos preguntas, como Uber Earnings Trends y el "When to Work" de
+   Gridwise: dónde (sectores) y cuándo (horas). Primero el dato de ahora, después el
+   mapa sector x hora, después las franjas y los turnos. */
+const MP_HORAS_DEFECTO = [20, 21, 22, 23, 0, 1, 2, 3];
+
+/* Las 8 horas seguidas donde hay más carreras: si un día corre hasta las 04:00 o
+   empieza a las 18:00, el mapa se corre solo en vez de mostrar horas vacías. */
+function horasDelMapa(conHora) {
+  const cuenta = new Array(24).fill(0);
+  for (const c of conHora) cuenta[new Date(c.fechaHora).getHours()] += 1;
+  let mejorIni = 20;
+  let mejorPuntaje = -1;
+  for (let ini = 0; ini < 24; ini += 1) {
+    let suma = 0;
+    let deNoche = 0;
+    for (let k = 0; k < 8; k += 1) {
+      const h = (ini + k) % 24;
+      suma += cuenta[h];
+      if (h >= 20 || h < 4) deNoche += 1;
+    }
+    const puntaje = suma + deNoche * 0.001;
+    if (puntaje > mejorPuntaje) {
+      mejorPuntaje = puntaje;
+      mejorIni = ini;
+    }
+  }
+  if (mejorPuntaje <= 0) return MP_HORAS_DEFECTO.slice();
+  return Array.from({ length: 8 }, (_, k) => (mejorIni + k) % 24);
+}
+
 function datosPlata() {
   const pagadas = S.carreras.filter((c) => c.estado !== 'cancelada' && Number(c.tarifa) > 0);
   const conHora = pagadas.filter((c) => !isNaN(new Date(c.fechaHora).getTime()));
   const hora = (c) => new Date(c.fechaHora).getHours();
-  const prom = (l) => (l.length ? l.reduce((s, c) => s + (Number(c.tarifa) || 0), 0) / l.length : 0);
+  const plata = (c) => Number(c.tarifa) || 0;
+  const suma = (l) => l.reduce((s, c) => s + plata(c), 0);
+  const prom = (l) => (l.length ? suma(l) / l.length : 0);
+
   const bloques = [[20, 22], [22, 24], [0, 2], [2, 4]].map(([ini, fin]) => {
     const l = conHora.filter((c) => enFranja(hora(c), ini, fin));
-    return { ini, fin, n: l.length, promedio: prom(l) };
+    return { ini, fin, n: l.length, promedio: prom(l), total: suma(l) };
   });
   const noches = conHora.filter((c) => hora(c) >= 20 || hora(c) < 4);
   const franjas = [[20, 0], [22, 2], [0, 4]].map(([ini, fin]) => ({
@@ -2593,35 +2704,95 @@ function datosPlata() {
     fin,
     n: noches.filter((c) => enFranja(hora(c), ini, fin)).length,
   }));
-  const mejorFranja = franjas.reduce((a, b) => (b.n > a.n ? b : a), franjas[0]);
+  let mejorFranja = franjas.reduce((a, b) => (b.n > a.n ? b : a), franjas[0]);
+  /* Sin carreras de noche no tiene sentido hablar de "la noche": se busca el mejor
+     bloque de 4 horas corridas en todo el día. */
+  if (noches.length < 3) {
+    let mejor = { ini: 20, fin: 0, n: 0 };
+    for (let ini = 0; ini < 24; ini += 1) {
+      const fin = (ini + 4) % 24;
+      const n = conHora.filter((c) => enFranja(hora(c), ini, fin)).length;
+      if (n > mejor.n) mejor = { ini, fin, n };
+    }
+    if (mejor.n > 0) mejorFranja = mejor;
+  }
   const promedios = bloques.filter((b) => b.n >= 3).map((b) => b.promedio);
+
   const turnos = TURNOS_PLATA.map((t) => {
     const l = conHora.filter((c) => enFranja(hora(c), t.ini, t.fin));
     const dias = new Set(l.map((c) => diaTurno(c)));
+    const porDia = dias.size ? l.length / dias.size : 0;
+    const promedio = prom(l);
     return {
       ...t,
       n: l.length,
       dias: dias.size,
-      porDia: dias.size ? l.length / dias.size : 0,
-      promedio: prom(l),
+      porDia,
+      promedio,
+      porTurno: porDia * promedio,
       unidad: t.fin <= t.ini ? 'noche' : 'día',
     };
   });
+
+  /* Sectores: el total, el promedio por carrera y el detalle por hora. */
   const mapa = new Map();
   for (const c of pagadas) {
     const s = sectorDe(c);
     if (!s) continue;
-    const r = mapa.get(s) || { sector: s, n: 0, total: 0 };
+    const r = mapa.get(s) || { sector: s, n: 0, total: 0, horas: new Map() };
     r.n += 1;
-    r.total += Number(c.tarifa) || 0;
+    r.total += plata(c);
+    const h = hora(c);
+    if (!isNaN(h)) {
+      const x = r.horas.get(h) || { n: 0, total: 0 };
+      x.n += 1;
+      x.total += plata(c);
+      r.horas.set(h, x);
+    }
     mapa.set(s, r);
   }
   const sectores = [...mapa.values()].map((r) => ({ ...r, promedio: r.total / r.n }));
-  const mejores = sectores.slice().sort((a, b) => b.total - a.total).slice(0, 3);
+  const porTotal = sectores.slice().sort((a, b) => b.total - a.total);
+  const mejores = porTotal.slice(0, 5);
   const peores = sectores
     .filter((r) => r.n >= 3)
     .sort((a, b) => a.promedio - b.promedio)
     .slice(0, 3);
+  const filas = porTotal.filter((r) => r.n >= 2).slice(0, 6);
+  const horas = horasDelMapa(conHora);
+
+  /* El mapa de calor: cuánto paga cada carrera en cada cuadro. */
+  let celdaMin = Infinity;
+  let celdaMax = 0;
+  for (const r of filas) {
+    for (const h of horas) {
+      const x = r.horas.get(h);
+      if (x && x.n) {
+        const p = x.total / x.n;
+        if (p < celdaMin) celdaMin = p;
+        if (p > celdaMax) celdaMax = p;
+      }
+    }
+  }
+  if (!isFinite(celdaMin)) celdaMin = 0;
+
+  const porHora = horas.map((h) => {
+    const l = conHora.filter((c) => hora(c) === h);
+    return { h, n: l.length, promedio: prom(l), total: suma(l) };
+  });
+
+  const hAhora = new Date().getHours();
+  const ahora = porHora.find((x) => x.h === hAhora) || { h: hAhora, n: 0, promedio: 0, total: 0 };
+  let sectorAhora = null;
+  for (const r of sectores) {
+    const x = r.horas.get(hAhora);
+    if (!x || !x.n) continue;
+    const p = x.total / x.n;
+    if (!sectorAhora || x.n > sectorAhora.n || (x.n === sectorAhora.n && p > sectorAhora.promedio)) {
+      sectorAhora = { sector: r.sector, n: x.n, promedio: p, total: x.total };
+    }
+  }
+
   const fechas = pagadas.map((c) => fechaDe(c.fechaHora)).sort();
   return {
     n: pagadas.length,
@@ -2635,87 +2806,184 @@ function datosPlata() {
     turnos,
     mejores,
     peores,
+    filas,
+    horas,
+    porHora,
+    ahora,
+    sectorAhora,
+    celdaMin,
+    celdaMax,
   };
 }
 
 function vistaPlata() {
   const d = datosPlata();
   const p2 = (n) => String(n).padStart(2, '0');
-  const valor = (t) => `<span class="texto">${t}</span>`;
   if (!d.n) {
     return `<section class="tarjeta centro"><p class="suave">Todavía no hay carreras con monto para armar el mapa.</p></section>`;
   }
-  const maxBloque = Math.max(1, ...d.bloques.map((b) => b.n));
-  const mejorTurno = d.turnos.reduce((a, b) => (b.promedio > a.promedio ? b : a), d.turnos[0]);
+  const porDia = d.dias ? d.n / d.dias : 0;
   const minProm = d.promedios.length ? Math.min(...d.promedios) : 0;
   const maxProm = d.promedios.length ? Math.max(...d.promedios) : 0;
-  const porDia = d.dias ? d.n / d.dias : 0;
-  const filaBloque = (b) => `<li class="hora-fila">
-      <div class="hora-cab">
-        <span class="hora-nombre">${p2(b.ini)}:00 a ${p2(b.fin % 24)}:00</span>
-        <span class="sector-total numeros">${b.n}<span class="hora-unidad">carreras</span></span>
-      </div>
-      <div class="sector-barra" style="height:8px;margin:7px 0 3px"><span style="width:${Math.round((b.n / maxBloque) * 100)}%"></span></div>
-      <div class="sector-datos suave mini">${pesos(b.promedio)} por carrera</div>
+  const maxBloque = Math.max(1, ...d.bloques.map((b) => b.n));
+  const mejorBloque = d.bloques.reduce((a, b) => (b.n > a.n ? b : a), d.bloques[0]);
+  const conDatos = d.turnos.filter((t) => t.n > 0);
+  const mejorTurno = conDatos.length ? conDatos.reduce((a, b) => (b.porTurno > a.porTurno ? b : a), conDatos[0]) : null;
+  const hAhora = d.ahora.h;
+  const esNoche = hAhora >= 20 || hAhora < 4;
+  const franja = `${p2(d.mejorFranja.ini)}:00 a ${p2(d.mejorFranja.fin % 24)}:00`;
+
+  /* --- 1. lo de ahora: dónde pararse a esta hora --- */
+  let hero;
+  if (esNoche && d.ahora.n >= 3 && d.sectorAhora) {
+    hero = `<span class="mp-chip">Ahora · ${p2(hAhora)}:00</span>
+      <p class="mp-etiqueta">Conviene esperar en</p>
+      <div class="mp-titulo">${esc(d.sectorAhora.sector)}</div>
+      <p class="mp-sub"><strong style="color:var(--tinta)">${pesos(d.sectorAhora.promedio)}</strong> por carrera · ${d.sectorAhora.n} carrera${d.sectorAhora.n === 1 ? '' : 's'} a esta hora</p>`;
+  } else if (esNoche) {
+    hero = `<span class="mp-chip">Ahora · ${p2(hAhora)}:00</span>
+      <div class="mp-titulo">Pocos datos a esta hora</div>
+      <p class="mp-sub">A las ${p2(hAhora)}:00 tienes ${d.ahora.n} carrera${d.ahora.n === 1 ? '' : 's'} anotada${d.ahora.n === 1 ? '' : 's'}. Lo que más se mueve es <strong style="color:var(--tinta)">${franja}</strong>.</p>`;
+  } else {
+    hero = `<span class="mp-chip">Ahora · ${p2(hAhora)}:00</span>
+      <div class="mp-titulo">A esta hora no hay datos</div>
+      <p class="mp-sub">${d.noches ? 'Tus carreras son de noche. ' : ''}La franja que más se mueve es <strong style="color:var(--tinta)">${franja}</strong>: ${d.mejorFranja.n} de ${d.noches || d.n}.</p>`;
+  }
+
+  /* --- 2. el mapa: sector por fila, hora por columna --- */
+  const nivel = (p) => {
+    const span = d.celdaMax - d.celdaMin;
+    const t = span > 0 ? (p - d.celdaMin) / span : 0.6;
+    return Math.max(0, Math.min(1, t));
+  };
+  const celda = (r, h) => {
+    const x = r.horas.get(h);
+    if (!x || !x.n) return `<span class="mp-cel vacia"></span>`;
+    const p = x.total / x.n;
+    const t = nivel(p);
+    const alfa = (0.08 + t * 0.82).toFixed(2);
+    const tono = t < 0.34 ? 1 : t < 0.58 ? 2 : 3;
+    return `<span class="mp-cel" data-n="${tono}" style="--a:${alfa}">${x.n}</span>`;
+  };
+  /* Las horas del sector en orden de noche: 20, 21, 22, 23, 0, 1, 2, 3 y después
+     las que caen fuera de la noche, para que la suma calce con el total. */
+  const ordenNoche = (h) => (h >= 20 ? h - 20 : h + 4);
+  const detalleSector = (r) => {
+    const horas = [...r.horas.keys()]
+      .sort((a, b) => ordenNoche(a) - ordenNoche(b))
+      .map((h) => {
+        const x = r.horas.get(h);
+        return `<li><span>${p2(h)}:00 · ${x.n} carrera${x.n === 1 ? '' : 's'}</span><span>${pesos(x.total / x.n)}</span></li>`;
+      });
+    return `<div class="mp-det">
+      <div class="fila"><b>${esc(r.sector)}</b><b>${pesos(r.total)}</b></div>
+      <div>${r.n} carreras · ${pesos(r.promedio)} por carrera</div>
+      <ul>${horas.join('')}</ul>
+    </div>`;
+  };
+  const filaMapa = (r) => {
+    const abierta = S.plataSector === r.sector;
+    return `<div class="mp-fila${abierta ? ' abierta' : ''}" data-accion="mp-sector" data-sector="${esc(r.sector)}">
+        <span class="mp-lbl">${esc(r.sector)}</span>
+        <span class="mp-celdas">${d.horas.map((h) => celda(r, h)).join('')}</span>
+      </div>${abierta ? detalleSector(r) : ''}`;
+  };
+
+  /* --- 3. las franjas --- */
+  const filaBloque = (b) => `<li class="mp-bloque${b === mejorBloque ? ' mejor' : ''}">
+      <span class="mp-bloque-h">${p2(b.ini)}–${p2(b.fin % 24)}</span>
+      <span class="mp-bloque-barra"><span style="width:${Math.round((b.n / maxBloque) * 100)}%"></span></span>
+      <span class="mp-bloque-n">${b.n}</span>
     </li>`;
-  const filaTurno = (t) => `<li class="hora-fila">
-      <div class="hora-cab">
-        <span class="hora-nombre" style="font-size:16px">${p2(t.ini)}:00 → ${p2(t.fin % 24)}:00</span>
-        ${t === mejorTurno ? '<span class="pastilla">Mejor promedio</span>' : ''}
+
+  /* --- 4. turnos --- */
+  const filaTurno = (t) => {
+    const vacio = t.n === 0;
+    const esMejor = mejorTurno && t === mejorTurno;
+    if (vacio) {
+      return `<div class="mp-turno apagado">
+        <div class="fila"><span class="mp-turno-h">${p2(t.ini)}:00 → ${p2(t.fin % 24)}:00</span></div>
+        <div class="mp-turno-datos">Sin carreras anotadas en este turno.</div>
+      </div>`;
+    }
+    return `<div class="mp-turno${esMejor ? ' mejor' : ''}">
+      <div class="fila">
+        <span class="mp-turno-h">${p2(t.ini)}:00 → ${p2(t.fin % 24)}:00</span>
+        ${esMejor ? '<span class="pastilla">La que más deja</span>' : ''}
       </div>
-      <div class="sector-datos suave mini">${numero(t.porDia)} viajes por ${t.unidad} · ${pesos(t.promedio)} por viaje · ${t.dias} ${t.unidad === 'noche' ? 'noche' : 'día'}${t.dias === 1 ? '' : 's'} medido${t.dias === 1 ? '' : 's'}</div>
-    </li>`;
-  const filaMejor = (r, i) => `<li class="hora-fila">
-      <div class="hora-cab">
+      <div class="mp-turno-datos">${numero(t.porDia)} viaje${t.porDia === 1 ? '' : 's'} por ${t.unidad} · ${pesos(t.promedio)} por viaje · ${t.dias} ${t.unidad}${t.dias === 1 ? '' : 's'} medido${t.dias === 1 ? '' : 's'}</div>
+      <div class="mp-turno-plata">${pesos(t.porTurno)} <span>por ${t.unidad}</span></div>
+    </div>`;
+  };
+
+  /* --- 5. sectores --- */
+  const maxTotal = d.mejores.length ? d.mejores[0].total : 0;
+  const filaMejor = (r, i) => `<li class="sector-fila">
+      <div class="sector-cab">
         <span class="sector-puesto">${i + 1}</span>
         <span class="sector-nombre">${esc(r.sector)}</span>
         <span class="sector-total numeros">${pesos(r.total)}</span>
       </div>
+      <div class="sector-barra"><span style="width:${maxTotal ? Math.max(6, Math.round((r.total / maxTotal) * 100)) : 6}%"></span></div>
       <div class="sector-datos suave mini">${r.n} carrera${r.n === 1 ? '' : 's'} · ${pesos(r.promedio)} por carrera</div>
     </li>`;
-  const filaPeor = (r) => `<li class="hora-fila">
-      <div class="hora-cab">
+  const filaPeor = (r) => `<li class="sector-fila">
+      <div class="sector-cab">
         <span class="sector-nombre">${esc(r.sector)}</span>
         <span class="sector-total numeros" style="color:var(--rojo)">${pesos(r.promedio)}</span>
       </div>
       <div class="sector-datos suave mini">${r.n} carrera${r.n === 1 ? '' : 's'} · ${pesos(r.total)} en total</div>
     </li>`;
+
   return `
-  <section class="tarjeta" style="margin-bottom:12px">
-    <div class="fila"><h2 style="margin:0">Mapa de plata</h2><span class="suave mini">${d.n} carreras</span></div>
-    <p class="suave mini" style="margin:6px 0 0">De ${fechaCorta(d.desde)} a ${fechaCorta(d.hasta)}, con las carreras que tienes en la app. Se actualiza sola al sincronizar.</p>
+  <section class="tarjeta mp-hero">
+    ${hero}
+    <p class="mp-periodo">${d.n} carreras · ${d.dias} días · ${fechaCorta(d.desde)} a ${fechaCorta(d.hasta)}</p>
   </section>
 
-  <section class="tarjeta" style="margin-bottom:12px">
+  <section class="tarjeta mp-mapa">
+    <h3 style="margin:0 0 2px">Dónde y a qué hora</h3>
+    <p class="suave mini" style="margin:0 0 10px">Las 8 horas con más carreras. El número dice cuántas salieron en ese sector a esa hora.</p>
+    ${d.filas.length ? `<div class="mp-cab">
+      <span class="mp-lbl"></span>
+      <span class="mp-hs">${d.horas.map((h) => `<span class="mp-h${h === hAhora ? ' ahora' : ''}">${p2(h)}</span>`).join('')}</span>
+    </div>
+    ${d.filas.map(filaMapa).join('')}` : '<p class="suave chico">Todavía no hay sectores anotados en el origen de las carreras.</p>'}
+    <div class="mp-leyenda">
+      <span>${pesos(d.celdaMin)}</span>
+      <span class="mp-grad"></span>
+      <span>${pesos(d.celdaMax)}</span>
+      <span class="mp-leyenda-nota">por carrera</span>
+    </div>
+    <p class="suave mini" style="margin:0">Más intenso el color, mejor paga cada carrera. Toca un sector para ver sus horas.</p>
+  </section>
+
+  <section class="tarjeta">
     <h3 style="margin:0 0 2px">Las mejores horas</h3>
-    <div class="cifra-grande">${p2(d.mejorFranja.ini)}:00 a ${p2(d.mejorFranja.fin % 24)}:00</div>
-    <p class="suave chico" style="margin:6px 0 0">${d.mejorFranja.n} de las ${d.noches} carreras de la noche caen en esa franja.</p>
-    <p class="suave chico" style="margin:6px 0 0">El precio por carrera casi no cambia (${pesos(minProm)} a ${pesos(maxProm)}). Lo que cambia es cuántos viajes salen.</p>
-    <ul class="lista" style="margin-top:10px">${d.bloques.map(filaBloque).join('')}</ul>
+    <div class="mp-titulo" style="margin:6px 0 4px">${franja}</div>
+    <p class="mp-sub">${d.mejorFranja.n} de las ${d.noches || d.n} carreras${d.noches ? ' de la noche' : ''} caen en esa franja.</p>
+    ${d.bloques.some((b) => b.n > 0) ? `<ul class="mp-bloques">${d.bloques.map(filaBloque).join('')}</ul>` : ''}
+    ${d.promedios.length >= 2 ? `<p class="suave mini" style="margin:10px 0 0">El precio por carrera casi no cambia (${pesos(minProm)} a ${pesos(maxProm)}). Lo que cambia es cuántos viajes salen.</p>` : ''}
   </section>
 
-  <section class="tarjeta" style="margin-bottom:12px">
+  <section class="tarjeta">
     <h3 style="margin:0 0 2px">Turnos recomendados</h3>
-    <p class="suave mini" style="margin:6px 0 0">Elige uno y síguelo unas semanas.</p>
-    <ul class="lista">${d.turnos.map(filaTurno).join('')}</ul>
+    <p class="suave mini" style="margin:0 0 6px">Elige uno y síguelo unas semanas.</p>
+    ${d.turnos.map(filaTurno).join('')}
   </section>
 
-  <section class="tarjeta" style="margin-bottom:12px">
-    <h3 style="margin:0 0 2px">Los 3 sectores que más te suman</h3>
-    <p class="suave mini" style="margin:6px 0 0">Ordenados por lo que te dejan en total.</p>
+  <section class="tarjeta mp-sectores">
+    <h3 style="margin:0 0 2px">Dónde te deja más plata</h3>
+    <p class="suave mini" style="margin:0 0 4px">Los ${d.mejores.length} sectores que más suman en total.</p>
     <ul class="lista">${d.mejores.map(filaMejor).join('') || '<li class="suave chico">Sin sectores anotados.</li>'}</ul>
-  </section>
-
-  <section class="tarjeta" style="margin-bottom:12px">
-    <h3 style="margin:0 0 2px">Los que peor pagan por viaje</h3>
-    <p class="suave mini" style="margin:6px 0 0">Sectores con 3 carreras o más, del promedio más bajo al más alto.</p>
+    <div class="mp-separador">Los que peor pagan por viaje</div>
     <ul class="lista">${d.peores.map(filaPeor).join('') || '<li class="suave chico">Todavía no hay sectores con 3 carreras.</li>'}</ul>
+    <p class="suave mini" style="margin:10px 0 0">El total no lo dice todo: al lado va lo que paga cada carrera.</p>
   </section>
 
-  <section class="tarjeta" style="margin-bottom:12px;border-left:4px solid var(--amarillo)">
-    <strong>Muestra chica</strong>
-    <p class="suave chico" style="margin:6px 0 0">${d.n} carreras en ${d.dias} días, unas ${numero(porDia)} por día. Los sectores con 1 a 3 viajes se mueven con un solo viaje largo.</p>
-  </section>`;
+  <div class="mp-nota">
+    <strong>Muestra chica.</strong> ${d.n} carreras en ${d.dias} días, unas ${numero(porDia)} por día. Los sectores con 1 a 3 viajes se mueven con un solo viaje largo.
+  </div>`;
 }
 
 function vistaAgregar() {
@@ -3163,6 +3431,10 @@ async function accion(nombre, datos) {
   switch (nombre) {
     case 'ir':
       S.vista = datos.vista;
+      render();
+      break;
+    case 'mp-sector':
+      S.plataSector = S.plataSector === datos.sector ? null : datos.sector;
       render();
       break;
     case 'filtro':
