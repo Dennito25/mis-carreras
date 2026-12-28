@@ -902,7 +902,7 @@ function comparacionAyer(fecha, cuenta, abierto, j) {
   const alla = cAyer.pagadas.slice().sort((a, b) => momentoDe(a) - momentoDe(b));
   if (!alla.length || !hoy.length) return { hay: false };
   const desdeHoy = momentoDe(hoy[0]);
-  const avance = abierto && j && j.inicio ? Date.now() - desdeHoy : momentoDe(hoy[hoy.length - 1]) - desdeHoy;
+  const avance = abierto ? Date.now() - desdeHoy : momentoDe(hoy[hoy.length - 1]) - desdeHoy;
   const corte = momentoDe(alla[0]) + Math.max(0, avance);
   const brutoAyer = alla
     .filter((x) => momentoDe(x) <= corte)
@@ -1291,7 +1291,10 @@ function vistaInicio() {
   const c = cuentaDelDia(fecha);
   const pagadas = c.pagadas.length;
   const canceladas = c.carreras.length - pagadas;
-  const abierto = !!j;
+  // En curso si lo dice el teléfono o si lo dice la planilla. Manda la planilla:
+  // un día con salida y sin término es un turno abierto (Denni, 28-dic).
+  const planillaAbierta = turnoPlanillaAbierto(fecha);
+  const abierto = !!j || planillaAbierta;
   const estado = j ? j.estado : 'fuera';
 
   // Horario del turno: manda la jornada del teléfono; si no está, la de la planilla.
@@ -1301,7 +1304,15 @@ function vistaInicio() {
   const horario = turnoHoras.texto;
   const horarioAprox = turnoHoras.estimado;
 
-  const titulo = abierto ? (estado === 'servicio' ? 'En servicio' : 'En pausa') : c.carreras.length || c.horas > 0 ? 'Turno cerrado' : 'Sin turno abierto';
+  const titulo = !abierto
+    ? c.carreras.length || c.horas > 0
+      ? 'Turno cerrado'
+      : 'Sin turno abierto'
+    : j
+      ? estado === 'servicio'
+        ? 'En servicio'
+        : 'En pausa'
+      : 'Turno en curso';
 
   // c.neto ya viene después de la comisión y de la bencina. Si al día le falta el km
   // de alguna carrera, la app no da el total; acá se muestra lo que va hasta la
@@ -1761,6 +1772,15 @@ function cuentaDelDia(iso) {
   }
   // Turno con salida y sin termino: las horas todavia no existen, quedan provisorias.
   const horasProvisorias = horas <= 0 && !!dia && minutosDeHora(dia.salida) !== null;
+  // ...y si la planilla dice que el turno está en curso, las horas que van son las
+  // transcurridas desde la salida, no las de la última carrera (Denni, 28-dic).
+  if (horas <= 0 && horasProvisorias && iso === diaTurnoActual()) {
+    const hEnCurso = horasEnCurso(iso, dia.salida);
+    if (hEnCurso > 0) {
+      horas = hEnCurso;
+      horasFuente = 'encurso';
+    }
+  }
   const porHora = neto !== null && horas >= 10 / 60 ? neto / horas : null;
   const porHoraEfectiva = neto !== null && horasEfectivas > 0 ? neto / horasEfectivas : null;
   const valor = (t) => `<span class="texto">${t}</span>`;
@@ -1818,7 +1838,9 @@ function cuentaDelDia(iso) {
             : ''
         }.`
       : horasProvisorias
-        ? `Horas: se fijan cuando cierres el turno. Cuentan de la salida (${String(dia.salida).slice(0, 5)}) al término que quede en Jornadas, así que el $/hora de ahora es provisorio.`
+        ? horasFuente === 'encurso'
+          ? `Horas: el turno sigue abierto, así que van de la salida (${String(dia.salida).slice(0, 5)}) hasta ahora. Quedan fijas cuando se anote el término en Jornadas.`
+          : `Horas: se fijan cuando cierres el turno. Cuentan de la salida (${String(dia.salida).slice(0, 5)}) al término que quede en Jornadas, así que el $/hora de ahora es provisorio.`
         : '';
   const notaComision = comisionEstimada
     ? `La comisión es una estimación al ${numero(pct, 2)}% en las carreras que no traen la comisión anotada ni están en la lista de valores netos.`
@@ -1879,6 +1901,26 @@ function diasPlanilla() {
 }
 function diaEnPlanilla(iso) {
   return diasPlanilla().find((x) => x && x.fecha === iso) || null;
+}
+
+/* La planilla manda sobre el botón del teléfono (Denni, 28-dic): si el día tiene
+   hora de salida y todavía no tiene hora de término, el turno está EN CURSO aunque
+   él no haya apretado "Salir a trabajar". Antes la app lo daba por cerrado y tomaba
+   como término la hora de la última carrera. */
+function turnoPlanillaAbierto(iso) {
+  const dia = diaEnPlanilla(iso);
+  return !!dia && minutosDeHora(dia.salida) !== null && minutosDeHora(dia.termino) === null;
+}
+/* Horas que lleva un turno abierto: de la salida a ahora. Si la salida fue anoche
+   (turno que cruza la medianoche), se cuenta desde ayer. */
+function horasEnCurso(iso, salida) {
+  const min = minutosDeHora(salida);
+  if (min === null) return 0;
+  const base = new Date(String(iso) + 'T00:00:00');
+  if (isNaN(base.getTime())) return 0;
+  let ms = Date.now() - (base.getTime() + min * 60000);
+  if (ms < 0) ms += 24 * 3600000;
+  return ms > 0 && ms < 24 * 3600000 ? ms / 3600000 : 0;
 }
 function diasDe(filtro) {
   const diaHoy = diaTurnoActual();
@@ -1962,8 +2004,9 @@ function horasDelDia(iso, carreras) {
   // Manda Jornadas: horas efectivas si estan, si no salida a termino.
   if (Number(dia.horasEfectivas) > 0) return Number(dia.horasEfectivas);
   if (Number(dia.horasReloj) > 0) return Number(dia.horasReloj);
-  // Turno con salida y sin termino: no se inventan horas.
-  if (minutosDeHora(dia.salida) !== null) return 0;
+  // Turno con salida y sin termino: si es el turno que está corriendo, cuentan las
+  // horas transcurridas desde la salida; si es un día viejo sin cerrar, no se inventan.
+  if (minutosDeHora(dia.salida) !== null) return iso === diaTurnoActual() ? horasEnCurso(iso, dia.salida) : 0;
   // Dias viejos, anteriores a Jornadas: ahi las horas vienen de "Por dia".
   return Number(dia.horas) > 0 ? Number(dia.horas) : 0;
 }
@@ -3142,14 +3185,18 @@ function vistaAjustes() {
     `${fuenteCorta}${fechaA ? ` del ${fechaCorta(fechaA + 'T12:00:00')}` : ''}`,
   ].join(' · ');
   const jTurno = activa();
-  const estadoTurno = jTurno ? jTurno.estado : 'fuera';
+  // La planilla manda: si el turno de hoy tiene salida y no tiene término, está en
+  // curso aunque el botón "Salir a trabajar" no se haya apretado. El botón sigue
+  // ahí para el kilometraje, pero ya no dice "Fuera de servicio".
+  const enCursoPlanilla = !jTurno && turnoPlanillaAbierto(diaTurnoActual());
+  const estadoTurno = jTurno ? jTurno.estado : enCursoPlanilla ? 'servicio' : 'fuera';
   const ahoraTurno = Date.now();
   return `
   <section class="tarjeta" style="padding:14px">
     <h2 style="margin:0 0 10px">Turno</h2>
     <section class="tira-turno ${estadoTurno}" style="margin:0">
       <span class="punto ${estadoTurno}"></span>
-      <span class="tira-texto">${estadoTurno === 'servicio' ? 'En servicio' : estadoTurno === 'pausa' ? 'En pausa' : 'Fuera de servicio'}</span>
+      <span class="tira-texto">${enCursoPlanilla ? 'En curso (planilla)' : estadoTurno === 'servicio' ? 'En servicio' : estadoTurno === 'pausa' ? 'En pausa' : 'Fuera de servicio'}</span>
       ${
         !jTurno
           ? `<span class="tira-der"><button class="boton chico tira-btn" data-accion="abrir-km" data-modo="iniciar">Iniciar</button></span>`
@@ -4539,6 +4586,7 @@ document.addEventListener('touchcancel', () => { desliz = null; }, { passive: tr
 </script>
   </body>
 </html>
+
 
 
 
