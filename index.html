@@ -1295,11 +1295,11 @@ function vistaInicio() {
   // un día con salida y sin término es un turno abierto (Denni, 28-dic).
   const planillaAbierta = turnoPlanillaAbierto(fecha);
   const abierto = !!j || planillaAbierta;
-  const estado = j ? j.estado : 'fuera';
+  const estado = j ? j.estado : planillaAbierta ? 'servicio' : 'fuera';
 
   // Horario del turno: manda la jornada del teléfono; si no está, la de la planilla.
   const delDia = S.jornadas.filter((x) => fechaDe(x.inicio) === fecha).sort((a, b) => (a.inicio < b.inicio ? 1 : -1));
-  const jd = abierto && fechaDe(j.inicio) === fecha ? j : delDia[0] || null;
+  const jd = j && fechaDe(j.inicio) === fecha ? j : delDia[0] || null;
   const turnoHoras = horarioDelTurno(c, abierto, jd);
   const horario = turnoHoras.texto;
   const horarioAprox = turnoHoras.estimado;
