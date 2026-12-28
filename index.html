@@ -936,8 +936,11 @@ function promedioBencina(isoHoy, maxDias = 8) {
    cruza la medianoche se lee 22:15 → 01:49. */
 function horarioDelTurno(cuenta, abierto, jd) {
   const dia = cuenta.dia || null;
-  const realInicio = jd && jd.inicio ? horaDe(jd.inicio) : horaDePlanilla(dia && dia.salida);
-  const realFin = jd && jd.fin ? horaDe(jd.fin) : horaDePlanilla(dia && dia.termino);
+  // La planilla manda: si el día tiene salida y término anotados, esas son las horas
+  // del turno. La jornada del teléfono queda de respaldo para cuando la planilla
+  // todavía no tiene el dato (Denni, 28-dic).
+  const realInicio = horaDePlanilla(dia && dia.salida) || (jd && jd.inicio ? horaDe(jd.inicio) : '');
+  const realFin = horaDePlanilla(dia && dia.termino) || (jd && jd.fin ? horaDe(jd.fin) : '');
   // Primera y última carrera del turno. Se miran las pagadas, que son las mismas que
   // cuentan para las horas; si ese día no hay ninguna, todas.
   const pagadas = (cuenta.carreras || []).filter((x) => x.estado !== 'cancelada');
