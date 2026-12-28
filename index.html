@@ -701,6 +701,12 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 .mp-nota strong { color: var(--tinta); }
 :root[data-tema="oscuro"] .mp-nota { background: #221c08; }
 
+/* deslizar entre pantallas: la que entra viene del lado hacia donde se movio el dedo */
+@keyframes mc-entra-der { from { opacity: .4; transform: translateX(26px); } to { opacity: 1; transform: none; } }
+@keyframes mc-entra-izq { from { opacity: .4; transform: translateX(-26px); } to { opacity: 1; transform: none; } }
+#vista.entra-der { animation: mc-entra-der .18s ease-out; }
+#vista.entra-izq { animation: mc-entra-izq .18s ease-out; }
+@media (prefers-reduced-motion: reduce) { #vista.entra-der, #vista.entra-izq { animation: none; } }
 </style>
   </head>
   <body>
@@ -4456,6 +4462,80 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
 
+
+/* ---------- deslizar entre pantallas ---------- */
+/* El mismo orden de la barra de abajo: el dedo pasa de una pantalla a la siguiente.
+   Los botones siguen funcionando igual; esto es un atajo, no un reemplazo. */
+const VISTAS_DESLIZ = ['inicio', 'calendario', 'carreras', 'plata', 'agregar', 'sincro', 'ajustes'];
+
+/* Si el toque empieza en algo que ya se mueve solo en horizontal, el deslizamiento
+   es de ese elemento y no cambia de pantalla: el calendario (que cambia de mes con
+   el dedo), un carrusel, una tabla ancha. Lo mismo con la barra, las hojas y los campos. */
+function zonaConSuPropioDesliz(el) {
+  if (!el || !el.closest) return false;
+  if (el.closest('.barra, #capa, #aviso, #aviso-respaldo, input, textarea, select, [data-sin-deslizar]')) return true;
+  for (let n = el; n && n !== document.body; n = n.parentElement) {
+    if (n.id === 'cal-swipe' || (n.dataset && n.dataset.sinDeslizar !== undefined)) return true;
+    const ox = getComputedStyle(n).overflowX;
+    if ((ox === 'auto' || ox === 'scroll') && n.scrollWidth - n.clientWidth > 4) return true;
+  }
+  return false;
+}
+
+/* direccion 1 = la proxima pantalla (el dedo va hacia la izquierda), -1 = la anterior */
+function cambiarPantallaDeslizando(direccion) {
+  const i = VISTAS_DESLIZ.indexOf(S.vista);
+  if (i < 0) return;
+  const j = i + direccion;
+  if (j < 0 || j >= VISTAS_DESLIZ.length) return;
+  S.vista = VISTAS_DESLIZ[j];
+  S.editando = null;
+  S.fechaNueva = null;
+  S.diaDetalle = null;
+  S.modalTema = false;
+  render();
+  const vista = $('#vista');
+  if (vista) {
+    vista.classList.remove('entra-der', 'entra-izq');
+    void vista.offsetWidth;
+    vista.classList.add(direccion > 0 ? 'entra-der' : 'entra-izq');
+  }
+  window.scrollTo(0, 0);
+}
+
+let desliz = null;
+document.addEventListener('touchstart', (e) => {
+  desliz = null;
+  if (e.touches.length !== 1) return;
+  if (zonaConSuPropioDesliz(e.target)) return;
+  const t = e.touches[0];
+  desliz = { x: t.clientX, y: t.clientY, id: t.identifier, vertical: false };
+}, { passive: true });
+
+document.addEventListener('touchmove', (e) => {
+  if (!desliz) return;
+  const t = Array.prototype.find.call(e.touches, (x) => x.identifier === desliz.id);
+  if (!t) return;
+  const dx = t.clientX - desliz.x;
+  const dy = t.clientY - desliz.y;
+  /* el dedo se fue en vertical: es el scroll de siempre, no un cambio de pantalla */
+  if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) desliz.vertical = true;
+}, { passive: true });
+
+document.addEventListener('touchend', (e) => {
+  const d = desliz;
+  desliz = null;
+  if (!d || d.vertical) return;
+  const t = Array.prototype.find.call(e.changedTouches, (x) => x.identifier === d.id) || e.changedTouches[0];
+  if (!t) return;
+  const dx = t.clientX - d.x;
+  const dy = t.clientY - d.y;
+  /* mismo umbral que el calendario: 60 px y bien horizontal */
+  if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  cambiarPantallaDeslizando(dx < 0 ? 1 : -1);
+}, { passive: true });
+
+document.addEventListener('touchcancel', () => { desliz = null; }, { passive: true });
 </script>
   </body>
 </html>
