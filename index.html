@@ -835,6 +835,405 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 }
 #carga img { width: 128px; height: 128px; display: block; border-radius: 50%; }
 #carga.oculto { opacity: 0; pointer-events: none; }
+
+/* =========================================================================
+   ESTILO NEÓN (elegido por Denni el 1-ene-2027)
+   Misma paleta de siempre: menta y oscuro. Cambia la forma: letra, tarjetas
+   de vidrio, botones y la barra de abajo. Va al final para pisar lo anterior.
+   ========================================================================= */
+
+@font-face {
+  font-family: 'Outfit';
+  font-style: normal;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url('outfit-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Outfit';
+  font-style: normal;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url('outfit-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* ---- colores: día (claro) ---- */
+:root {
+  --tinta: #0f2026;
+  --tinta2: #5c7382;
+  --linea: rgba(15, 32, 38, 0.10);
+  --papel: #ffffff;
+  --hoja: #ffffff;
+  --campo: #f4faf9;
+  --fondo: #edf6f5;
+  --turquesa: #0a8a74;
+  --turquesa-suave: #dff5ef;
+  --superficie: #ffffff;
+  --superficie2: #f1f7f6;
+  --brillo: rgba(10, 138, 116, 0.16);
+  --borde-vidrio: rgba(15, 32, 38, 0.09);
+  --sombra-tarjeta: 0 14px 30px rgba(15, 32, 38, 0.08);
+  --barra-fondo: rgba(255, 255, 255, 0.96);
+  --barra-icono: #6f8590;
+  color-scheme: light;
+}
+
+/* ---- colores: noche ---- */
+:root[data-tema="oscuro"] {
+  --tinta: #f2fbf9;
+  --tinta2: #93a9b4;
+  --linea: rgba(255, 255, 255, 0.09);
+  --papel: rgba(255, 255, 255, 0.055);
+  --hoja: #0b151d;
+  --campo: rgba(255, 255, 255, 0.05);
+  --fondo: #050d13;
+  --turquesa: #31ecc0;
+  --turquesa-suave: rgba(49, 236, 192, 0.13);
+  --naranja-suave: rgba(249, 115, 22, 0.14);
+  --fucsia-suave: rgba(245, 166, 35, 0.12);
+  --amarillo-suave: rgba(245, 166, 35, 0.12);
+  --superficie: rgba(255, 255, 255, 0.05);
+  --superficie2: rgba(255, 255, 255, 0.09);
+  --brillo: rgba(49, 236, 192, 0.30);
+  --borde-vidrio: rgba(255, 255, 255, 0.12);
+  --sombra-tarjeta: 0 20px 44px rgba(0, 0, 0, 0.45);
+  --barra-fondo: rgba(10, 20, 27, 0.95);
+  --barra-icono: #6a8492;
+}
+
+/* ---- base ---- */
+body {
+  font-family: 'Outfit', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+  padding-bottom: calc(104px + var(--alto));
+}
+body {
+  background-image:
+    radial-gradient(90% 40% at 6% 0%, rgba(10, 138, 116, 0.16) 0%, rgba(10, 138, 116, 0) 60%),
+    radial-gradient(80% 45% at 100% 12%, rgba(92, 224, 255, 0.14) 0%, rgba(92, 224, 255, 0) 62%),
+    linear-gradient(180deg, #edf6f5 0%, #f2f8f7 55%, #eaf3f2 100%);
+}
+:root[data-tema="oscuro"] body {
+  background-image:
+    radial-gradient(90% 40% at 6% 0%, rgba(49, 236, 192, 0.18) 0%, rgba(49, 236, 192, 0) 60%),
+    radial-gradient(80% 45% at 100% 14%, rgba(92, 224, 255, 0.13) 0%, rgba(92, 224, 255, 0) 62%),
+    linear-gradient(180deg, #050d13 0%, #08161f 48%, #06121a 100%);
+}
+
+h1, h2, h3, .reloj, .cal-cabecera .mes { letter-spacing: -0.02em; }
+.numeros, .hero-cifra, .cifra-grande, .reloj, .meta-pct, .meta-objetivo, .tarjeta-cifra .valor { font-variant-numeric: tabular-nums; }
+
+/* ---- cabecera ---- */
+.cabecera {
+  background: transparent;
+  border-bottom: 0;
+  padding: 14px 16px 8px;
+}
+.cabecera::after {
+  content: '';
+  position: absolute; left: 16px; right: 16px; bottom: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--borde-vidrio) 18%, var(--borde-vidrio) 82%, transparent);
+}
+.cabecera h1 { font-weight: 600; }
+#btn-tema {
+  background: var(--papel);
+  border: 1px solid var(--borde-vidrio);
+  border-radius: 999px;
+  font-weight: 400;
+  box-shadow: none;
+  backdrop-filter: blur(12px);
+}
+:root[data-tema="oscuro"] #btn-tema { background: rgba(255, 255, 255, 0.055); color: var(--tinta); }
+#btn-tema svg { stroke: var(--turquesa); }
+
+/* ---- tarjetas de vidrio ---- */
+.tarjeta {
+  background: var(--papel);
+  border: 1px solid var(--borde-vidrio);
+  border-radius: 24px;
+  box-shadow: var(--sombra-tarjeta), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  backdrop-filter: blur(16px);
+  padding: 16px 17px;
+}
+:root[data-tema="oscuro"] .tarjeta { box-shadow: var(--sombra-tarjeta), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+.tarjeta h2, .tarjeta h3 { font-weight: 600; }
+
+.tarjeta.estado.servicio { background: linear-gradient(160deg, rgba(49, 236, 192, 0.16), var(--papel) 62%); border-color: rgba(49, 236, 192, 0.35); }
+.tarjeta.estado.pausa { background: linear-gradient(160deg, rgba(245, 166, 35, 0.16), var(--papel) 62%); border-color: rgba(245, 166, 35, 0.35); }
+.tarjeta.estado.fuera { background: linear-gradient(160deg, rgba(92, 224, 255, 0.12), var(--papel) 62%); border-color: rgba(92, 224, 255, 0.3); }
+:root[data-tema="oscuro"] .tarjeta.estado.servicio { background: linear-gradient(160deg, rgba(49, 236, 192, 0.16), rgba(255, 255, 255, 0.045) 62%); border-color: rgba(49, 236, 192, 0.35); }
+:root[data-tema="oscuro"] .tarjeta.estado.pausa { background: linear-gradient(160deg, rgba(245, 166, 35, 0.16), rgba(255, 255, 255, 0.045) 62%); border-color: rgba(245, 166, 35, 0.35); }
+:root[data-tema="oscuro"] .tarjeta.estado.fuera { background: linear-gradient(160deg, rgba(92, 224, 255, 0.12), rgba(255, 255, 255, 0.045) 62%); border-color: rgba(92, 224, 255, 0.3); }
+
+.tarjeta-cifra {
+  border-radius: 18px;
+  border: 1px solid var(--borde-vidrio);
+  background: var(--papel);
+  backdrop-filter: blur(12px);
+}
+.tarjeta-cifra:nth-child(1) { background: var(--turquesa-suave); border-color: rgba(49, 236, 192, 0.30); }
+.tarjeta-cifra:nth-child(2) { background: var(--naranja-suave); border-color: rgba(249, 115, 22, 0.28); }
+.tarjeta-cifra:nth-child(3) { background: var(--fucsia-suave); border-color: rgba(245, 166, 35, 0.26); }
+:root[data-tema="oscuro"] .tarjeta-cifra:nth-child(1) { background: rgba(49, 236, 192, 0.13); border-color: rgba(49, 236, 192, 0.30); }
+:root[data-tema="oscuro"] .tarjeta-cifra:nth-child(2) { background: rgba(249, 115, 22, 0.14); border-color: rgba(249, 115, 22, 0.28); }
+:root[data-tema="oscuro"] .tarjeta-cifra:nth-child(3) { background: rgba(245, 166, 35, 0.12); border-color: rgba(245, 166, 35, 0.26); }
+
+.chip-inicio { border-radius: 16px; border-color: var(--borde-vidrio); background: var(--papel); backdrop-filter: blur(12px); font-weight: 500; }
+:root[data-tema="oscuro"] .chip-inicio { background: var(--papel); border-color: var(--borde-vidrio); }
+
+.pastilla {
+  color: var(--turquesa);
+  background: var(--turquesa-suave);
+  border: 1px solid rgba(49, 236, 192, 0.30);
+  border-radius: 999px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+:root[data-tema="oscuro"] .pastilla { background: rgba(49, 236, 192, 0.13); color: var(--turquesa); }
+
+/* ---- tarjeta grande de Inicio ---- */
+.hero {
+  border-radius: 28px;
+  background:
+    radial-gradient(80% 60% at 0% 0%, rgba(49, 236, 192, 0.20) 0%, rgba(49, 236, 192, 0) 62%),
+    radial-gradient(70% 50% at 100% 0%, rgba(92, 224, 255, 0.16) 0%, rgba(92, 224, 255, 0) 60%),
+    linear-gradient(160deg, #071a20 0%, #071319 55%, #050f15 100%);
+  border: 1px solid rgba(49, 236, 192, 0.26);
+  box-shadow: 0 24px 52px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --hero-nota: #9fb6c2;
+  --hero-pie: #8aa4b1;
+}
+.hero::after {
+  content: '';
+  position: absolute; right: -70px; top: -90px; width: 230px; height: 230px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(49, 236, 192, 0.22), rgba(49, 236, 192, 0) 70%);
+  pointer-events: none;
+}
+.hero-pill {
+  border: 1px solid rgba(49, 236, 192, 0.45);
+  background: rgba(49, 236, 192, 0.12);
+  color: var(--turquesa);
+  border-radius: 999px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  box-shadow: 0 0 18px rgba(49, 236, 192, 0.22);
+}
+.hero-fecha { font-weight: 600; letter-spacing: -0.03em; }
+.hero-rotulo { font-weight: 300; letter-spacing: 0.2em; }
+.hero-cifra { font-weight: 700; letter-spacing: -0.045em; text-shadow: 0 0 28px rgba(49, 236, 192, 0.28); }
+.hero-cuenta .linea b, .hero-tres .val { font-weight: 600; }
+.hero-tres { border-top-color: rgba(255, 255, 255, 0.10); }
+.hero-tres .rot { font-weight: 300; letter-spacing: 0.14em; }
+.hero-horario { font-weight: 300; letter-spacing: 0.06em; }
+.tanque-dicho { font-weight: 300; }
+.tanque-dicho b { font-weight: 600; }
+
+/* ---- botones ---- */
+.boton {
+  border-radius: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+  border: 1px solid var(--borde-vidrio);
+  background: var(--papel);
+}
+.boton:not(.verde):not(.naranja):not(.amarillo):not(.rojo):not(.rojo-fuerte) { border: 1px solid var(--borde-vidrio); }
+.boton.verde {
+  background: linear-gradient(135deg, #31ecc0 0%, #5ce0ff 100%);
+  color: #04211c;
+  border: 0;
+  font-weight: 600;
+  box-shadow: 0 12px 28px rgba(49, 236, 192, 0.30);
+}
+.boton.activo { background: linear-gradient(135deg, #31ecc0 0%, #5ce0ff 100%); color: #04211c; box-shadow: 0 12px 28px rgba(49, 236, 192, 0.30); }
+.boton.grande { border-radius: 24px; font-weight: 600; }
+.boton.chico { border-radius: 14px; }
+.boton.amarillo { background: linear-gradient(135deg, #ffd84d, var(--amarillo)); color: #3d2c00; border: 0; }
+.boton.naranja { background: linear-gradient(135deg, #ffa04d, var(--naranja)); color: #4a1d00; border: 0; }
+:root[data-tema="oscuro"] .boton { background: var(--papel); color: var(--tinta); border: 1px solid var(--borde-vidrio); }
+:root[data-tema="oscuro"] .boton.verde, :root[data-tema="oscuro"] .boton.activo { background: linear-gradient(135deg, #31ecc0 0%, #5ce0ff 100%); color: #04211c; border: 0; }
+:root[data-tema="oscuro"] .boton.amarillo { background: linear-gradient(135deg, #ffd84d, var(--amarillo)); color: #3d2c00; border: 0; }
+:root[data-tema="oscuro"] .boton.naranja { background: linear-gradient(135deg, #ffa04d, var(--naranja)); color: #4a1d00; border: 0; }
+:root[data-tema="oscuro"] .boton.rojo { background: rgba(255, 107, 129, 0.14); color: #ff9db1; border-color: rgba(255, 107, 129, 0.35); }
+
+/* ---- campos ---- */
+.campo {
+  border-radius: 16px;
+  border: 1px solid var(--borde-vidrio);
+  background: var(--campo);
+  font-family: inherit;
+  font-weight: 400;
+}
+.campo:focus { border-color: var(--turquesa); background: var(--campo); box-shadow: 0 0 0 3px var(--brillo); }
+:root[data-tema="oscuro"] .campo { background: var(--campo); border-color: var(--borde-vidrio); }
+:root[data-tema="oscuro"] .campo:focus { background: rgba(255, 255, 255, 0.07); border-color: var(--turquesa); }
+label.etiqueta { font-weight: 400; letter-spacing: 0.01em; }
+
+/* ---- barra de abajo: dock flotante, siempre fijo y arriba de la barra de gestos ---- */
+.barra {
+  position: fixed; z-index: 30;
+  left: 12px; right: 12px; bottom: calc(10px + var(--alto));
+  height: 70px;
+  align-items: stretch;
+  padding: 6px;
+  border-radius: 26px;
+  border: 1px solid var(--borde-vidrio);
+  background: var(--barra-fondo);
+  backdrop-filter: blur(22px);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+:root[data-tema="oscuro"] .barra { background: var(--barra-fondo); border-color: var(--borde-vidrio); }
+.barra button {
+  border-radius: 20px;
+  color: var(--barra-icono);
+  font-weight: 400;
+  font-size: 8.5px;
+  letter-spacing: 0;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 1px;
+}
+:root[data-tema="oscuro"] .barra button { color: var(--barra-icono); }
+.barra button.activo,
+:root[data-tema="oscuro"] .barra button.activo,
+.barra button:nth-child(3).activo {
+  background: linear-gradient(160deg, #31ecc0 0%, #5ce0ff 100%);
+  color: #04211c;
+  font-weight: 600;
+  box-shadow: 0 10px 24px rgba(49, 236, 192, 0.35);
+}
+.barra button .ico svg { width: 20px; height: 20px; }
+.barra button .ico { height: 20px; }
+
+/* ---- hojas y avisos ---- */
+.capa { background: rgba(2, 10, 14, 0.55); backdrop-filter: blur(3px); }
+.capa .hoja {
+  background: var(--hoja);
+  border-radius: 28px 28px 0 0;
+  padding-bottom: calc(108px + var(--alto));
+  border-top: 1px solid var(--borde-vidrio);
+}
+.aviso {
+  background: var(--hoja);
+  border: 1px solid var(--borde-vidrio);
+  border-left: 4px solid var(--turquesa);
+  border-radius: 18px;
+  bottom: calc(112px + var(--alto));
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.30);
+  font-weight: 400;
+}
+:root[data-tema="oscuro"] .aviso { background: var(--hoja); }
+.aviso button { color: var(--turquesa); font-weight: 600; }
+.aviso-caja { background: var(--amarillo-suave); border-color: rgba(245, 166, 35, 0.35); border-radius: 16px; }
+:root[data-tema="oscuro"] .aviso-caja { background: rgba(245, 166, 35, 0.12); border-color: rgba(245, 166, 35, 0.35); color: #ffd27a; }
+
+/* ---- calendario y listas ---- */
+.cal-dia { border-radius: 14px; border-color: var(--borde-vidrio); background: var(--papel); backdrop-filter: blur(10px); }
+.cal-dia.hoy { outline: 1.5px solid var(--turquesa); outline-offset: -1.5px; box-shadow: 0 0 16px rgba(49, 236, 192, 0.28); }
+.cal-flecha { border-radius: 14px; border-color: var(--borde-vidrio); background: var(--papel); }
+.item .plata { font-weight: 600; }
+.item .ruta { font-weight: 400; }
+.lista li + li { border-top-color: var(--linea); }
+
+/* ---- meta ---- */
+.barra-meta { height: 8px; background: rgba(127, 148, 160, 0.22); }
+.barra-meta > span { background: linear-gradient(90deg, #31ecc0, #5ce0ff); box-shadow: 0 0 14px rgba(49, 236, 192, 0.45); }
+.barra-meta.llena > span { background: linear-gradient(90deg, #31ecc0, #5ce0ff); }
+.meta-mensaje { font-weight: 600; }
+
+/* ---- el estanque: vidrio, menta y una ola cuando entra plata ---- */
+.hero-tanque .tanque {
+  width: 52px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.20), inset 0 0 24px rgba(0, 0, 0, 0.45);
+}
+.hero-tanque .agua {
+  background: linear-gradient(180deg, #8ff5dc 0%, #31ecc0 55%, #1cc4a1 100%);
+  box-shadow: 0 0 20px rgba(49, 236, 192, 0.45);
+  border-radius: 4px 4px 0 0;
+  overflow: hidden;
+}
+.hero-tanque .agua::after {
+  content: '';
+  position: absolute; left: -40%; right: -40%; top: -4px; height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(50% 100% at 50% 100%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 72%);
+  opacity: 0;
+}
+.hero-tanque .nafta { background: linear-gradient(180deg, #ff9db0, #ff5470); }
+.hero-tanque .corte { background: rgba(255, 255, 255, 0.85); box-shadow: 0 0 8px rgba(255, 255, 255, 0.6); }
+.hero-tanque .rot { font-weight: 300; letter-spacing: 0.14em; }
+.hero-tanque .pct { font-weight: 600; }
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes subeNivel {
+    0% { transform: translateY(12px); }
+    58% { transform: translateY(-2px); }
+    100% { transform: translateY(0); }
+  }
+  @keyframes crestaOla {
+    0% { opacity: 0; transform: scaleX(0.55); }
+    28% { opacity: 0.95; transform: scaleX(1); }
+    100% { opacity: 0; transform: scaleX(1); }
+  }
+  .tanque.sube .agua { animation: subeNivel 0.85s cubic-bezier(0.22, 0.68, 0.28, 1) both; }
+  .tanque.sube .nafta { animation: subeNivel 0.85s cubic-bezier(0.22, 0.68, 0.28, 1) both; }
+  .tanque.sube .agua::after { animation: crestaOla 1.1s ease-out both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tanque.sube .agua, .tanque.sube .nafta { animation: none; }
+}
+
+
+/* ---- ajustes finos del estilo Neón (especificidad del modo noche) ---- */
+.barra { position: fixed; z-index: 30; bottom: calc(10px + var(--alto)); }
+:root[data-tema="oscuro"] .cabecera { background: transparent; border-bottom: 0; box-shadow: none; }
+:root[data-tema="oscuro"] .tarjeta,
+:root[data-tema="oscuro"] .gr-card {
+  background: var(--papel);
+  border: 1px solid var(--borde-vidrio);
+  box-shadow: var(--sombra-tarjeta), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+:root[data-tema="oscuro"] .tarjeta.estado.servicio { background: linear-gradient(160deg, rgba(49, 236, 192, 0.16), rgba(255, 255, 255, 0.045) 62%); border-color: rgba(49, 236, 192, 0.35); }
+:root[data-tema="oscuro"] .tarjeta.estado.pausa { background: linear-gradient(160deg, rgba(245, 166, 35, 0.16), rgba(255, 255, 255, 0.045) 62%); border-color: rgba(245, 166, 35, 0.35); }
+:root[data-tema="oscuro"] .tarjeta.estado.fuera { background: linear-gradient(160deg, rgba(92, 224, 255, 0.12), rgba(255, 255, 255, 0.045) 62%); border-color: rgba(92, 224, 255, 0.30); }
+:root[data-tema="oscuro"] .barra {
+  position: fixed; left: 12px; right: 12px; bottom: calc(10px + var(--alto)); z-index: 30;
+  background: var(--barra-fondo);
+  border: 1px solid var(--borde-vidrio);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  backdrop-filter: blur(22px);
+}
+:root[data-tema="oscuro"] .pastilla { background: var(--turquesa-suave); color: var(--turquesa); border-color: rgba(49, 236, 192, 0.30); }
+:root[data-tema="oscuro"] .cifra-grande { color: var(--turquesa); }
+:root[data-tema="oscuro"] .hero-tanque .tanque { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.20), inset 0 0 24px rgba(0, 0, 0, 0.45); }
+
+
+/* ---- botones de filtro activos: ganarle a las reglas viejas con :not() ---- */
+.boton.activo,
+.boton:not(.verde):not(.naranja):not(.amarillo):not(.rojo):not(.rojo-fuerte).activo,
+:root[data-tema="oscuro"] .boton.activo,
+:root[data-tema="oscuro"] .boton:not(.verde):not(.naranja):not(.amarillo):not(.rojo):not(.rojo-fuerte).activo {
+  background: linear-gradient(135deg, #31ecc0 0%, #5ce0ff 100%);
+  color: #04211c;
+  border: 0;
+  font-weight: 600;
+  box-shadow: 0 10px 24px rgba(49, 236, 192, 0.26);
+}
+
+
+/* ---- modo día: la píldora del estado tiene que leerse sobre el fondo claro ---- */
+:root:not([data-tema="oscuro"]) .hero-pill {
+  border-color: rgba(6, 125, 112, 0.45);
+  background: rgba(6, 125, 112, 0.10);
+  color: #067d70;
+  box-shadow: none;
+}
+:root:not([data-tema="oscuro"]) .hero-tanque .rot { color: #4d6076; }
+
 </style>
   </head>
   <body>
@@ -932,6 +1331,8 @@ const ESTADO_INICIAL = {
 };
 
 let S = { ...ESTADO_INICIAL };
+/* Ultimo nivel dibujado del estanque, para animarlo solo cuando entra plata. */
+let ULTIMO_NIVEL_ESTANQUE = null;
 let relojTimer = null;
 
 /* ---------- utilidades ---------- */
@@ -1543,8 +1944,12 @@ function vistaInicio() {
     const normalBencina = pctBencina !== null && promBencina
       ? `<div class="normal">Bencina: <b>${Math.round(pctBencina * 100)}%</b> del bruto · tu normal <b>${(promBencina.pct * 100).toFixed(1).replace('.', ',')}%</b></div>`
       : '';
+    // La ola se anima solo cuando el nivel sube: no se mueve todo el rato.
+    const nivelEstanque = pctLibre + pctNafta;
+    const subioNivel = ULTIMO_NIVEL_ESTANQUE !== null && nivelEstanque > ULTIMO_NIVEL_ESTANQUE;
+    ULTIMO_NIVEL_ESTANQUE = nivelEstanque;
     return [`<div class="hero-tanque">
-        <span class="tanque"><i class="nafta" style="height:${pctNafta}%"></i><i class="agua" style="bottom:${pctNafta}%;height:${pctLibre}%"></i><b class="corte" style="bottom:${pctNafta}%"></b></span>
+        <span class="tanque${subioNivel ? ' sube' : ''}"><i class="nafta" style="height:${pctNafta}%"></i><i class="agua" style="bottom:${pctNafta}%;height:${pctLibre}%"></i><b class="corte" style="bottom:${pctNafta}%"></b></span>
         <span class="rot">estanque</span>
         <span class="pct">${pctLibre + pctNafta}%</span>
       </div>`,
