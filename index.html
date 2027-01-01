@@ -824,9 +824,21 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
   backdrop-filter: blur(14px);
 }
 
+
+/* Pantalla de carga: el mismo oscuro del icono, para que no se vea el cuadro
+   ni un fondo blanco mientras la app arranca. Se quita sola al terminar de pintar. */
+#carga {
+  position: fixed; inset: 0; z-index: 999;
+  background: #0d1917;
+  display: flex; align-items: center; justify-content: center;
+  transition: opacity .28s ease;
+}
+#carga img { width: 128px; height: 128px; display: block; border-radius: 50%; }
+#carga.oculto { opacity: 0; pointer-events: none; }
 </style>
   </head>
   <body>
+    <div id="carga" aria-hidden="true"><img src="icono-192.png" alt="" width="128" height="128" /></div>
     <header class="cabecera">
       <div class="marca-fila">
         <div class="marca">
@@ -4651,6 +4663,15 @@ async function aplicarSetup() {
 
 window.addEventListener('hashchange', () => { aplicarSetup(); });
 
+
+/* Se va la pantalla de carga: primero se desvanece y después se saca del árbol. */
+function quitarCarga() {
+  const c = document.getElementById('carga');
+  if (!c) return;
+  c.classList.add('oculto');
+  setTimeout(() => c.remove(), 320);
+}
+
 async function iniciar() {
   render();
   const [ajustes, jornadas, carreras] = await Promise.all([DB.leerAjustes(), DB.todos('jornadas'), DB.todos('carreras')]);
@@ -4725,6 +4746,7 @@ async function iniciar() {
 
   await aplicarSetup();
   render();
+  quitarCarga();
 
   // Al abrir, se intenta traer la planilla sin molestar. Si falla, queda el respaldo con su aviso.
   if (urlSync()) {
