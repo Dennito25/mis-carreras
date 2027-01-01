@@ -1,11 +1,11 @@
-const CACHE = 'mis-carreras-v65';
+const CACHE = 'mis-carreras-v66';
 const BASE = self.registration.scope;
 
 self.addEventListener('install', (evento) => {
   evento.waitUntil(
     caches
       .open(CACHE)
-      .then((c) => c.addAll([BASE, BASE + 'index.html', BASE + 'manifest.webmanifest', BASE + 'icono-192.png', BASE + 'logo.png', BASE + 'rutero-wordmark.png', BASE + 'favicon-32.png', BASE + 'apple-touch-icon.png']))
+      .then((c) => c.addAll([BASE, BASE + 'index.html', BASE + 'manifest.webmanifest', BASE + 'icono-192.png', BASE + 'logo.png', BASE + 'rutero-wordmark.png', BASE + 'rutero-wordmark-oscuro.png', BASE + 'favicon-32.png', BASE + 'apple-touch-icon.png']))
       .then(() => self.skipWaiting()),
   );
 });

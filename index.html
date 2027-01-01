@@ -329,11 +329,20 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
   width: 38px; height: 38px; border-radius: 11px; display: block; flex: none;
   box-shadow: 0 2px 7px rgba(4, 24, 50, 0.16);
 }
-/* Marca con el wordmark: solo en modo noche (en modo día el menta no se lee sobre el fondo claro) */
-.logo-marca { display: none; height: 42px; width: auto; max-width: 100%; }
-:root[data-tema="oscuro"] .logo-marca { display: block; }
-:root[data-tema="oscuro"] .logo-app, :root[data-tema="oscuro"] .cabecera h1 { display: none; }
+/* Marca: ícono redondo + wordmark. De día el wordmark va en tinta oscura, porque el menta no se lee sobre el fondo claro. */
+.fila-marca { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.icono-marca { width: 44px; height: 44px; display: block; flex: none; border-radius: 50%; }
+.logo-marca { display: block; height: 38px; width: auto; max-width: 100%; flex: none; }
+.logo-marca-noche { display: none; }
+:root[data-tema="oscuro"] .logo-marca-noche { display: block; }
+:root[data-tema="oscuro"] .logo-marca-dia { display: none; }
 :root[data-tema="oscuro"] .marca { gap: 3px; }
+.oculto-visual { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (min-width: 600px) {
+  .icono-marca { width: 48px; height: 48px; }
+  .logo-marca { height: 40px; }
+  .fila-marca { gap: 14px; }
+}
 .marca { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .driver-nombre { font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--turquesa); }
 .pasajero {
@@ -396,8 +405,6 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 @media (max-width: 380px) {
   .cabecera { padding: 14px 12px 10px; }
   .cabecera h1 { font-size: 18.5px; }
-  .logo-app { width: 34px; height: 34px; border-radius: 10px; }
-  .logo-marca { height: 38px; }
   #btn-tema { padding: 6px 9px 6px 7px; font-size: 11.5px; }
 }
 
@@ -822,10 +829,13 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
   <body>
     <header class="cabecera">
       <div class="marca-fila">
-        <img class="logo-app" src="logo.png" alt="Rutero" />
         <div class="marca">
-          <img class="logo-marca" src="rutero-wordmark.png" alt="Rutero" />
-          <h1>Rutero</h1>
+          <div class="fila-marca">
+            <img class="icono-marca" src="icono-192.png" alt="" />
+            <img class="logo-marca logo-marca-noche" src="rutero-wordmark.png" alt="" />
+            <img class="logo-marca logo-marca-dia" src="rutero-wordmark-oscuro.png" alt="" />
+          </div>
+          <h1 class="oculto-visual">Rutero</h1>
           <span class="marca-sub"><span id="nombre-driver" class="driver-nombre"></span><span class="marca-punto">·</span><span id="fecha-hoy" class="fecha-header"></span></span>
         </div>
       </div>
