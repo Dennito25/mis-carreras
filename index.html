@@ -1246,6 +1246,42 @@ label.etiqueta { font-weight: 400; letter-spacing: 0.01em; }
   box-shadow: 0 18px 40px rgba(10, 60, 50, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
+
+/* ---- pedir un cambio: micrófono chico en cada carrera ---- */
+.lista li.li-carrera { display: flex; align-items: center; gap: 6px; }
+.lista li.li-carrera > .item { flex: 1; min-width: 0; }
+.btn-cambio {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--borde-vidrio);
+  background: var(--hoja);
+  color: #17b892;
+  transition: transform 0.12s ease;
+}
+.btn-cambio:active { transform: scale(0.94); }
+:root[data-tema="oscuro"] .btn-cambio { color: #4fe9bd; }
+.resumen-cambio {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 4px 10px;
+  align-items: baseline;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--borde-vidrio);
+  background: var(--hoja);
+}
+.rc-hora { font-weight: 700; }
+.rc-ruta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-ruta .flecha { color: var(--turquesa); font-weight: 700; }
+.rc-plata { font-weight: 800; font-variant-numeric: tabular-nums; }
+.rc-fecha { grid-column: 1 / -1; font-size: 12px; opacity: 0.72; }
+textarea.campo { width: 100%; resize: vertical; font: inherit; line-height: 1.35; padding: 12px 14px; }
+
 </style>
   </head>
   <body>
@@ -2130,6 +2166,173 @@ function iconoNota() {
   return `<span class="ico-nota" title="Tiene comentario" aria-label="Tiene comentario"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="4"/><path d="M8.4 9.4h7.2"/><path d="M8.4 14h4.8"/></svg></span>`;
 }
 
+/* ---------- pedir un cambio: dictado y mensaje para Pancha ----------
+   Solo arma el mensaje: no escribe en la planilla ni toca los datos. */
+const ICO_MIC = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.6" width="6" height="10.8" rx="3"/><path d="M5.6 11.2a6.4 6.4 0 0 0 12.8 0"/><path d="M12 17.6v3.2"/></svg>';
+const ReconoceVoz = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+let recCambio = null;
+
+function carreraDe(id) {
+  return (S.carreras || []).find((c) => String(c.id) === String(id)) || null;
+}
+
+function mensajeCambio(c, dicho) {
+  let cabeza = 'Pancha, un cambio en Rutero.';
+  if (c) {
+    const f = c.fechaHora ? fechaLarga(String(c.fechaHora).slice(0, 10)) : '';
+    const h = c.sinHora ? 'sin hora' : horaDe(c.fechaHora);
+    const plata = c.tarifa === null || c.tarifa === undefined ? 'sin monto' : pesos(c.tarifa);
+    cabeza += `\nCarrera del ${f}, ${h}: ${c.origen || 'sin origen'} a ${c.destino || 'sin destino'}, ${plata}.`;
+  }
+  return `${cabeza}\nCambio: ${String(dicho || '').trim()}`;
+}
+
+async function copiarTexto(t) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(t);
+      return true;
+    }
+  } catch (e) {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = t;
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, t.length);
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch (e) {
+    return false;
+  }
+}
+
+function avisoCambio(t) {
+  if (!S.pedirCambio) return;
+  S.pedirCambio.aviso = t;
+  const n = document.getElementById('cambio-aviso');
+  if (n) n.textContent = t;
+}
+
+function pintarPedirCambio(capa) {
+  const est = S.pedirCambio;
+  const c = carreraDe(est.id);
+  capa.className = 'capa';
+  capa.innerHTML = `<div class="hoja">
+    <div class="fila"><h2 style="font-size:19px;line-height:1.2">Pedir un cambio</h2>
+      <button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-cambio">Cerrar</button></div>
+    <p class="suave chico">Arma un mensaje con los datos de la carrera para mandarlo al chat. No cambia nada en la planilla.</p>
+    <div class="resumen-cambio">
+      <span class="rc-hora numeros">${c ? (c.sinHora ? 'sin hora' : horaDe(c.fechaHora)) : '—'}</span>
+      <span class="rc-ruta">${c ? `${esc(c.origen || 'sin origen')} <span class="flecha">→</span> ${esc(c.destino || 'sin destino')}` : 'No encontré la carrera'}</span>
+      <span class="rc-plata numeros">${c ? (c.tarifa === null || c.tarifa === undefined ? 'falta el monto' : pesos(c.tarifa)) : ''}</span>
+      <span class="rc-fecha">${c && c.fechaHora ? fechaLarga(String(c.fechaHora).slice(0, 10)) : ''}</span>
+    </div>
+    <label class="rot" for="cambio-texto" style="display:block;margin:14px 0 6px">Qué hay que cambiar</label>
+    <textarea id="cambio-texto" class="campo" rows="4" placeholder="Ej: esa carrera del aeropuerto eran $6.200, no $5.400">${esc(est.texto)}</textarea>
+    <div class="grilla2" style="margin-top:10px">
+      <button class="boton chico ${est.dictando ? 'verde' : ''}" data-accion="dictar-cambio">${est.dictando ? 'Escuchando…' : 'Dictar'}</button>
+      <button class="boton chico" data-accion="limpiar-cambio">Borrar</button>
+    </div>
+    <p class="suave mini" id="cambio-aviso" style="margin-top:8px;min-height:18px">${esc(est.aviso || '')}</p>
+    <button class="boton grande verde" data-accion="compartir-cambio">Mandar al chat</button>
+    <button class="boton chico" style="margin-top:8px" data-accion="copiar-cambio">Copiar el texto</button>
+  </div>`;
+  const ta = document.getElementById('cambio-texto');
+  if (ta) ta.oninput = () => { if (S.pedirCambio) S.pedirCambio.texto = ta.value; };
+  conectar();
+}
+
+function dictarCambio() {
+  const est = S.pedirCambio;
+  if (!est) return;
+  const ta = document.getElementById('cambio-texto');
+  if (ta) est.texto = ta.value;
+  if (!ReconoceVoz) {
+    avisoCambio('Este navegador no tiene dictado. Escribe el cambio a mano.');
+    return;
+  }
+  if (recCambio) {
+    try { recCambio.stop(); } catch (e) {}
+    recCambio = null;
+  }
+  const base = String(est.texto || '').trim();
+  const rec = new ReconoceVoz();
+  recCambio = rec;
+  rec.lang = 'es-CL';
+  rec.continuous = false;
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
+  est.dictando = true;
+  avisoCambio('Te escucho…');
+  const btn = document.querySelector('[data-accion="dictar-cambio"]');
+  if (btn) { btn.textContent = 'Escuchando…'; btn.classList.add('verde'); }
+  rec.onresult = (ev) => {
+    let dicho = '';
+    for (let i = 0; i < ev.results.length; i++) dicho += ev.results[i][0].transcript;
+    const texto = (base ? base + ' ' : '') + dicho.trim();
+    if (ta) ta.value = texto;
+    est.texto = texto;
+  };
+  rec.onerror = (ev) => {
+    const e = ev && ev.error;
+    est.dictando = false;
+    avisoCambio(
+      e === 'not-allowed' || e === 'service-not-allowed'
+        ? 'Falta darle permiso al micrófono. Actívalo en el candado de la barra de arriba.'
+        : e === 'no-speech'
+          ? 'No te escuché. Prueba de nuevo o escríbelo.'
+          : 'El dictado no funcionó. Escríbelo a mano.'
+    );
+  };
+  rec.onend = () => {
+    est.dictando = false;
+    recCambio = null;
+    if (ta) est.texto = ta.value;
+    const b = document.querySelector('[data-accion="dictar-cambio"]');
+    if (b) { b.textContent = 'Dictar otra vez'; b.classList.remove('verde'); }
+    if (!String(est.texto || '').trim()) avisoCambio('No quedó nada dicho. Prueba de nuevo o escríbelo.');
+    else avisoCambio('Revisa lo que entendió y mándalo cuando esté bien.');
+  };
+  try {
+    rec.start();
+  } catch (e) {
+    est.dictando = false;
+    recCambio = null;
+    avisoCambio('No se pudo abrir el micrófono.');
+  }
+}
+
+async function compartirCambio() {
+  const est = S.pedirCambio;
+  if (!est) return;
+  const ta = document.getElementById('cambio-texto');
+  if (ta) est.texto = ta.value;
+  if (!String(est.texto || '').trim()) {
+    avisoCambio('Falta decir qué hay que cambiar.');
+    if (ta) ta.focus();
+    return;
+  }
+  const texto = mensajeCambio(carreraDe(est.id), est.texto);
+  if (navigator.share) {
+    try {
+      await navigator.share({ text: texto });
+      avisoCambio('Listo: elegiste la app y se mandó.');
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') {
+        avisoCambio('No se mandó. Puedes copiar el texto y pegarlo en el chat.');
+        return;
+      }
+    }
+  }
+  const ok = await copiarTexto(texto);
+  avisoCambio(ok ? 'Copiado. Pégalo en el chat de Instinct.' : 'No se pudo copiar. Mantén apretado el texto y cópialo a mano.');
+}
+
 function filaCarrera(c, conFecha, avisarKm, sinCanal) {
   const cancelada = c.estado === 'cancelada';
   const nombre = (c.pasajero || '').trim();
@@ -2140,7 +2343,7 @@ function filaCarrera(c, conFecha, avisarKm, sinCanal) {
   // como la vuelta de una ida y vuelta que ya viene cobrada en la ida.
   const sinMonto = !cancelada && (c.tarifa === null || c.tarifa === undefined);
   const ruta = `${esc(c.origen || 'sin origen')} <span class="flecha">→</span> ${esc(c.destino || 'sin destino')}`;
-  return `<li class="${cancelada ? 'cancelada-fila' : ''}">
+  return `<li class="li-carrera ${cancelada ? 'cancelada-fila' : ''}">
     <button class="item" data-accion="editar" data-id="${c.id}">
       <span style="min-width:0;flex:1">
         ${nombre ? `<span class="linea-pasajero"><span class="pasajero">${esc(nombre)}</span>${nota ? iconoNota() : ''}</span>` : ''}
@@ -2160,6 +2363,7 @@ function filaCarrera(c, conFecha, avisarKm, sinCanal) {
       </span>
       <span class="plata ${cancelada ? 'cancelada' : sinMonto ? 'sin-monto' : ''}">${sinMonto ? 'falta el monto' : pesos(c.tarifa)}</span>
     </button>
+    <button class="btn-cambio" data-accion="pedir-cambio" data-id="${c.id}" aria-label="Pedir un cambio de esta carrera" title="Pedir un cambio">${ICO_MIC}</button>
   </li>`;
 }
 
@@ -3960,6 +4164,7 @@ function render() {
 
 function pintarCapa() {
   const capa = $('#capa');
+  if (S.pedirCambio) { pintarPedirCambio(capa); return; }
   if (S.metaEdit) {
     const iso = S.metaEdit.fecha;
     capa.className = 'capa';
@@ -4371,6 +4576,34 @@ async function accion(nombre, datos) {
       await guardarJornada({ ...j, estado: 'servicio', pausas });
       avisar('De vuelta al servicio.');
       render();
+      break;
+    }
+    case 'pedir-cambio':
+      S.pedirCambio = { id: datos.id, texto: '', aviso: '', dictando: false };
+      pintarCapa();
+      break;
+    case 'cerrar-cambio':
+      if (recCambio) { try { recCambio.stop(); } catch (e) {} recCambio = null; }
+      S.pedirCambio = null;
+      pintarCapa();
+      break;
+    case 'dictar-cambio':
+      dictarCambio();
+      break;
+    case 'limpiar-cambio':
+      if (S.pedirCambio) { S.pedirCambio.texto = ''; S.pedirCambio.aviso = ''; pintarCapa(); }
+      break;
+    case 'compartir-cambio':
+      compartirCambio();
+      break;
+    case 'copiar-cambio': {
+      if (!S.pedirCambio) break;
+      const taCop = document.getElementById('cambio-texto');
+      if (taCop) S.pedirCambio.texto = taCop.value;
+      if (!String(S.pedirCambio.texto || '').trim()) { S.pedirCambio.aviso = 'Falta decir qué hay que cambiar.'; pintarCapa(); break; }
+      const okCop = await copiarTexto(mensajeCambio(carreraDe(S.pedirCambio.id), S.pedirCambio.texto));
+      S.pedirCambio.aviso = okCop ? 'Copiado. Pégalo en el chat de Instinct.' : 'No se pudo copiar.';
+      pintarCapa();
       break;
     }
     case 'editar':
