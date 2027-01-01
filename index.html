@@ -1520,17 +1520,26 @@ function vistaInicio() {
     const promEntra = pagadas > 0 ? Math.max(0, c.bruto - c.comision) / pagadas : 0;
     const carrerasBencina = promEntra > 0 && b > 0 ? Math.max(1, Math.ceil(b / promEntra)) : null;
     const faltanMeta = prom > 0 ? Math.max(0, Math.ceil((meta - real) / prom)) : 0;
+    // Sin carreras el estanque no está lleno ni vacío por mérito: no hay nada todavía.
+    const sinCarreras = pagadas === 0;
     const dichoBencina = c.bencina === null
-      ? 'Falta el km del turno para saber la bencina'
+      ? sinCarreras
+        ? 'Sin bencina todavía: no hay carreras en el turno'
+        : 'Falta el km del turno para saber la bencina'
       : carrerasBencina !== null && pagadas >= carrerasBencina
         ? `Bencina del día: <b>${pesos(b)}</b> · la cubren las primeras ${carrerasBencina} carrera${carrerasBencina === 1 ? '' : 's'} de lo que entra`
         : carrerasBencina !== null
           ? `Bencina del día: <b>${pesos(b)}</b> · faltan ${carrerasBencina - pagadas} para cubrirla`
           : `Bencina del día: <b>${pesos(b)}</b>`;
-    const dichoMeta = faltanMeta > 0
-      ? `Faltan <b>${faltanMeta} carreras</b> para llenar el estanque`
-      : `El estanque está lleno`;
-    const dichoLibre = `Libres: <b>${pesos(libre)}</b>`;
+    const dichoMeta = sinCarreras
+      ? 'El estanque está vacío: todavía no entra nada'
+      : !(real > 0)
+        ? 'El estanque está vacío: entre comisión y bencina no queda nada'
+        : faltanMeta > 0
+          ? `Faltan <b>${faltanMeta} carreras</b> para llenar el estanque`
+          : `El estanque está lleno`;
+    // Con el turno sin carreras no hay "libres" que mostrar: $0 ahí confunde.
+    const dichoLibre = pagadas > 0 ? `Libres: <b>${pesos(libre)}</b>` : '';
     const normalBencina = pctBencina !== null && promBencina
       ? `<div class="normal">Bencina: <b>${Math.round(pctBencina * 100)}%</b> del bruto · tu normal <b>${(promBencina.pct * 100).toFixed(1).replace('.', ',')}%</b></div>`
       : '';
