@@ -216,22 +216,22 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 
 /* ---------- tema oscuro ---------- */
 :root[data-tema="oscuro"] {
-  --tinta: #ffffff;
-  --tinta2: #a9b0c8;
-  --linea: #232338;
-  --papel: #1a1a2a;
-  --fondo: #0b0b14;
+  --tinta: #f4f7f8;
+  --tinta2: #8a919e;
+  --linea: #1e2024;
+  --papel: #121316;
+  --fondo: #08090b;
   --turquesa: #2ee6a8;
-  --turquesa-suave: #1a1a2a;
+  --turquesa-suave: #12201c;
   --naranja: #f97316;
-  --naranja-suave: #1a1a2a;
+  --naranja-suave: #121316;
   --fucsia: #f5a623;
-  --fucsia-suave: #1a1a2a;
+  --fucsia-suave: #121316;
   --amarillo: #f5a623;
-  --amarillo-suave: #1a1a2a;
+  --amarillo-suave: #121316;
   --rojo: #ff6b81;
-  --superficie: #22223a;
-  --superficie2: #2b2b48;
+  --superficie: #16181c;
+  --superficie2: #1d2025;
   color-scheme: dark;
 }
 :root[data-tema="oscuro"] body {
@@ -420,8 +420,8 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 /* ---------- paleta MercadoPago (aprobada por Denni, 23-dic) ---------- */
 :root[data-tema="oscuro"] body {
   background: var(--fondo);
-  background-image: radial-gradient(120% 45% at 50% -10%, #24244d 0%, rgba(36, 36, 77, 0) 62%),
-    radial-gradient(90% 40% at 100% 0%, #1b1b38 0%, rgba(27, 27, 56, 0) 55%);
+  background-image: radial-gradient(120% 45% at 50% -10%, #0d1512 0%, rgba(13, 21, 18, 0) 62%),
+    radial-gradient(90% 40% at 100% 0%, #101312 0%, rgba(16, 19, 18, 0) 55%);
   background-attachment: fixed;
 }
 :root[data-tema="oscuro"] .cabecera { background: rgba(11, 11, 20, 0.82); border-bottom: 1px solid #1d1d33; }
@@ -437,6 +437,24 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 :root[data-tema="oscuro"] .barra { background: rgba(13, 13, 24, 0.92); border-top: 1px solid #1e1e33; }
 :root[data-tema="oscuro"] .pastilla { background: #2a2a4d; color: #b9b4ff; }
 :root[data-tema="oscuro"] .cifra-grande { color: #2ee6a8; }
+
+/* ---------- gráficos estilo menta sobre negro (1-ene-2027) ---------- */
+.gr-card { background: var(--papel); border: 1px solid var(--linea); border-radius: 20px; padding: 16px 14px 12px; margin: 0 0 12px; }
+.gr-card h3 { margin: 0 0 2px; font-size: 15.5px; font-weight: 800; letter-spacing: -0.01em; color: var(--tinta); }
+.gr-sub { margin: 0 0 10px; font-size: 11.5px; color: var(--tinta2); }
+.gr-serie { display: block; width: 100%; height: 120px; overflow: visible; }
+.gr-serie .area { fill: url(#grDegradado); }
+.gr-serie .linea { fill: none; stroke: var(--turquesa); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.gr-serie .punto { fill: var(--turquesa); }
+.gr-barras { display: grid; gap: 6px; align-items: end; height: 150px; }
+.gr-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; }
+.gr-valor { font-size: 10.5px; font-weight: 700; color: var(--tinta); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gr-pista { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.gr-barra { width: 80%; min-height: 4px; border-radius: 8px 8px 3px 3px; background: linear-gradient(180deg, #7ff2cf, var(--turquesa)); }
+.gr-col.vacia .gr-barra { background: #1c1f22; }
+:root:not([data-tema="oscuro"]) .gr-col.vacia .gr-barra { background: #e3ebf6; }
+.gr-etq { font-size: 11px; color: var(--tinta2); font-weight: 600; }
+.gr-pie { margin: 8px 0 0; font-size: 11px; color: var(--tinta2); }
 
 /* gráfico de la semana */
 .semana-barras { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; height: 210px; align-items: stretch; overflow: hidden; }
@@ -478,7 +496,7 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
   --hero-titulo: #ffffff; --hero-cifra: var(--turquesa); --hero-nota: #a9c3d8; --hero-pie: #8fb3c9;
   --hero-pill: #8ff5dc; --hero-borde: #1d5b52;
   position: relative; overflow: hidden; border-radius: 26px; padding: 17px 18px 16px; margin-bottom: 12px;
-  background: linear-gradient(158deg, #10423b 0%, #12303a 52%, #16233a 100%);
+  background: linear-gradient(158deg, #0f3d34 0%, #122e35 52%, #141f2e 100%);
   border: 1px solid var(--hero-borde); box-shadow: 0 16px 32px rgba(0, 0, 0, 0.42);
 }
 .hero::after {
@@ -707,6 +725,92 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 #vista.entra-der { animation: mc-entra-der .18s ease-out; }
 #vista.entra-izq { animation: mc-entra-izq .18s ease-out; }
 @media (prefers-reduced-motion: reduce) { #vista.entra-der, #vista.entra-izq { animation: none; } }
+
+/* ---------- textura del modo noche: halo menta, grano leve, tarjetas con cuerpo ---------- */
+:root[data-tema="oscuro"] body {
+  background-color: #08090b;
+  background-image:
+    radial-gradient(130% 55% at 50% -12%, rgba(46, 230, 168, 0.10) 0%, rgba(46, 230, 168, 0.035) 34%, rgba(8, 9, 11, 0) 66%),
+    radial-gradient(80% 40% at 100% 4%, rgba(46, 230, 168, 0.05) 0%, rgba(8, 9, 11, 0) 58%),
+    radial-gradient(90% 50% at 0% 100%, rgba(46, 230, 168, 0.04) 0%, rgba(8, 9, 11, 0) 60%);
+  background-attachment: fixed;
+}
+:root[data-tema="oscuro"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 140px 140px;
+}
+:root[data-tema="oscuro"] .hero {
+  background:
+    radial-gradient(120% 90% at 8% -20%, rgba(46, 230, 168, 0.16) 0%, rgba(46, 230, 168, 0) 62%),
+    linear-gradient(180deg, #101513 0%, #0b0d0c 100%);
+  border: 1px solid #1f2a26;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 18px 34px rgba(0, 0, 0, 0.55);
+}
+:root[data-tema="oscuro"] .contenido, :root[data-tema="oscuro"] .cabecera, :root[data-tema="oscuro"] .barra { position: relative; z-index: 1; }
+:root[data-tema="oscuro"] .cabecera { background: rgba(10, 11, 13, 0.82); border-bottom: 1px solid #191b1f; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); }
+:root[data-tema="oscuro"] .tarjeta,
+:root[data-tema="oscuro"] .gr-card {
+  background: linear-gradient(180deg, #16181c 0%, #111214 100%);
+  border: 1px solid #202329;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.045),
+    0 1px 2px rgba(0, 0, 0, 0.6),
+    0 14px 30px rgba(0, 0, 0, 0.45);
+}
+:root[data-tema="oscuro"] .gr-card {
+  background: linear-gradient(180deg, #15171b 0%, #101113 100%);
+  border-color: #1f2227;
+}
+:root[data-tema="oscuro"] .boton.verde,
+:root[data-tema="oscuro"] .boton.activo {
+  background: linear-gradient(180deg, #5ff0c2 0%, #2ee6a8 55%, #23c791 100%);
+  color: #04302b;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.16),
+    0 8px 18px rgba(46, 230, 168, 0.24),
+    0 1px 2px rgba(0, 0, 0, 0.5);
+}
+:root[data-tema="oscuro"] .boton.naranja {
+  background: linear-gradient(180deg, #ffb072 0%, #f97316 58%, #d95e07 100%);
+  color: #3b1700;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 8px 18px rgba(249, 115, 22, 0.26), 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+:root[data-tema="oscuro"] .boton.amarillo {
+  background: linear-gradient(180deg, #ffdf72 0%, #f5b400 58%, #d99c00 100%);
+  color: #3d2c00;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 8px 18px rgba(245, 184, 0, 0.22), 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+:root[data-tema="oscuro"] .boton:not(.verde):not(.naranja):not(.amarillo):not(.rojo):not(.rojo-fuerte) {
+  background: linear-gradient(180deg, #1c1f24 0%, #14161a 100%);
+  border: 1px solid #262a31;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+:root[data-tema="oscuro"] .barra-meta > span,
+:root[data-tema="oscuro"] .hero-barras .verde,
+:root[data-tema="oscuro"] .hero-tanque .agua {
+  background: linear-gradient(180deg, #9dfadd 0%, #46ecb8 45%, #22c893 100%);
+  box-shadow: 0 0 12px rgba(46, 230, 168, 0.35);
+}
+:root[data-tema="oscuro"] .hero-barras .pista,
+:root[data-tema="oscuro"] .hero-tanque .tanque { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 0 0 1.5px rgba(255, 255, 255, 0.14); }
+:root[data-tema="oscuro"] .gr-barra { box-shadow: 0 0 10px rgba(46, 230, 168, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
+:root[data-tema="oscuro"] .barra {
+  background: linear-gradient(180deg, rgba(20, 22, 26, 0.92) 0%, rgba(10, 11, 13, 0.96) 100%);
+  border-top: 1px solid #1e2024;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(14px);
+}
+
 </style>
   </head>
   <body>
@@ -1210,7 +1314,7 @@ function aplicarTema() {
   const real = temaEfectivo();
   document.documentElement.dataset.tema = real;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', real === 'oscuro' ? '#0b1424' : '#f2f7ff');
+  if (meta) meta.setAttribute('content', real === 'oscuro' ? '#08090b' : '#f2f7ff');
   const txt = $('#btn-tema-texto');
   if (txt) txt.textContent = modo === 'auto' ? 'Auto' : modo === 'claro' ? 'Día' : 'Noche';
   const btn = $('#btn-tema');
@@ -2868,6 +2972,117 @@ function datosPlata() {
   };
 }
 
+
+/* ---------- gráficos estilo menta: últimos 14 días, día de la semana y por hora ---------- */
+function plataDeCarrera(c) {
+  return (Number(c.tarifa) || 0) + (Number(c.propina) || 0);
+}
+
+function graficosPlata() {
+  const activas = S.carreras.filter((c) => c.estado !== 'cancelada');
+  const hoy = diaTurnoActual();
+
+  // 1) últimos 14 días: plata por día
+  const dias = [];
+  for (let i = 13; i >= 0; i -= 1) {
+    const fecha = isoResta(hoy, i);
+    const total = activas.filter((c) => diaTurno(c) === fecha).reduce((a, c) => a + plataDeCarrera(c), 0);
+    dias.push({ fecha, total });
+  }
+  const maxDia = Math.max(1, ...dias.map((d) => d.total));
+  const W = 300;
+  const H = 100;
+  const paso = dias.length > 1 ? W / (dias.length - 1) : W;
+  const puntos = dias.map((d, i) => {
+    const x = Math.round(i * paso * 10) / 10;
+    const y = Math.round((H - (d.total / maxDia) * (H - 12)) * 10) / 10;
+    return { x, y, ...d };
+  });
+  const linea = puntos.map((p, i) => (i ? 'L' : 'M') + p.x + ' ' + p.y).join(' ');
+  const area = linea + ' L' + W + ' ' + H + ' L0 ' + H + ' Z';
+  const conPlata = dias.filter((d) => d.total > 0);
+  const mejorDia = conPlata.length ? conPlata.reduce((a, b) => (b.total > a.total ? b : a)) : null;
+  const serie = `<svg class="gr-serie" viewBox="0 0 ${W} ${H + 4}" preserveAspectRatio="none" role="img" aria-label="Plata de los últimos 14 días">
+      <defs><linearGradient id="grDegradado" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--turquesa)" stop-opacity="0.55"/>
+        <stop offset="100%" stop-color="var(--turquesa)" stop-opacity="0"/>
+      </linearGradient></defs>
+      <path class="area" d="${area}"/>
+      <path class="linea" d="${linea}"/>
+      ${puntos.map((p) => `<circle class="punto" cx="${p.x}" cy="${p.y}" r="${p.total > 0 ? 2.4 : 0}"/>`).join('')}
+    </svg>`;
+
+  // 2) por día de la semana: promedio de plata por jornada de ese día
+  const semana = Array.from({ length: 7 }, (_, i) => ({ i, total: 0, dias: new Set() }));
+  for (const c of activas) {
+    const d = new Date(c.fechaHora);
+    if (isNaN(d.getTime())) continue;
+    const fila = semana[d.getDay()];
+    fila.total += plataDeCarrera(c);
+    fila.dias.add(diaTurno(c));
+  }
+  const ordenSemana = [1, 2, 3, 4, 5, 6, 0];
+  const valoresSemana = ordenSemana.map((i) => {
+    const f = semana[i];
+    return { etq: DIAS_CORTOS[(i + 6) % 7], valor: f.dias.size ? f.total / f.dias.size : 0 };
+  });
+  const maxSemana = Math.max(1, ...valoresSemana.map((v) => v.valor));
+
+  // 3) por hora del día, en bloques de 4 horas
+  const bloques = [
+    { etq: '0-4', desde: 0, hasta: 4 },
+    { etq: '4-8', desde: 4, hasta: 8 },
+    { etq: '8-12', desde: 8, hasta: 12 },
+    { etq: '12-16', desde: 12, hasta: 16 },
+    { etq: '16-20', desde: 16, hasta: 20 },
+    { etq: '20-24', desde: 20, hasta: 24 },
+  ].map((b) => {
+    const total = activas.reduce((a, c) => {
+      const d = new Date(c.fechaHora);
+      if (isNaN(d.getTime())) return a;
+      const h = d.getHours();
+      return h >= b.desde && h < b.hasta ? a + plataDeCarrera(c) : a;
+    }, 0);
+    return { ...b, total };
+  });
+  const maxBloque = Math.max(1, ...bloques.map((b) => b.total));
+
+  const barras = (valores, max, etiquetaLarga) => `<div class="gr-barras" style="grid-template-columns:repeat(${valores.length},minmax(0,1fr))">
+    ${valores.map((v) => {
+      const alto = v.valor > 0 ? Math.max(6, Math.round((v.valor / max) * 100)) : 0;
+      return `<div class="gr-col${v.valor > 0 ? '' : ' vacia'}" title="${esc(etiquetaLarga(v))}">
+        <span class="gr-valor">${v.valor > 0 ? milesCorto(v.valor) : ''}</span>
+        <span class="gr-pista"><span class="gr-barra" style="height:${alto}%"></span></span>
+        <span class="gr-etq">${esc(v.etq)}</span>
+      </div>`;
+    }).join('')}
+  </div>`;
+
+  if (!activas.length) {
+    return `<section class="gr-card"><h3>Últimos 14 días</h3><p class="gr-sub">Todavía no hay carreras con monto para dibujar.</p></section>`;
+  }
+
+  return `
+  <section class="gr-card">
+    <h3>Últimos 14 días</h3>
+    <p class="gr-sub">Plata que entró cada día</p>
+    ${serie}
+    <p class="gr-pie">${mejorDia ? 'Máximo diario: ' + pesos(mejorDia.total) : 'Sin carreras en los últimos 14 días'}</p>
+  </section>
+
+  <section class="gr-card">
+    <h3>Por día de la semana</h3>
+    <p class="gr-sub">Plata promedio por jornada</p>
+    ${barras(valoresSemana, maxSemana, (v) => v.etq + ': ' + pesos(v.valor))}
+  </section>
+
+  <section class="gr-card">
+    <h3>Por hora del día</h3>
+    <p class="gr-sub">Plata que entra según la hora</p>
+    ${barras(bloques.map((b) => ({ etq: b.etq, valor: b.total })), maxBloque, (v) => v.etq + ': ' + pesos(v.valor))}
+  </section>`;
+}
+
 function vistaPlata() {
   const d = datosPlata();
   const p2 = (n) => String(n).padStart(2, '0');
@@ -2992,6 +3207,8 @@ function vistaPlata() {
     ${hero}
     <p class="mp-periodo">${d.n} carreras · ${d.dias} días · ${fechaCorta(d.desde)} a ${fechaCorta(d.hasta)}</p>
   </section>
+
+  ${graficosPlata()}
 
   <section class="tarjeta mp-mapa">
     <h3 style="margin:0 0 2px">Dónde y a qué hora</h3>
