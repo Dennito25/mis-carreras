@@ -1340,19 +1340,16 @@ textarea.campo { width: 100%; resize: vertical; font: inherit; line-height: 1.35
 :root:not([data-tema="oscuro"]) .rank-fila.justa .rank-puesto { color: #b3365a; }
 
 
-/* ---- clasificación en vivo y veredicto del día ---- */
-.chip-clase {
-  font-size: 10px;
-  letter-spacing: 0.03em;
-  padding: 2px 7px;
-  border-radius: 999px;
-  border: 1px solid var(--borde-vidrio);
-  color: var(--suave);
-  text-transform: uppercase;
+/* ---- lista o conveniencia real ---- */
+.chips-vista { display: flex; gap: 8px; margin: 12px 0 0; }
+.chips-vista .chip-inicio { margin: 0; }
+.chips-vista .chip-inicio.activo {
+  background: linear-gradient(135deg, #31ecc0, #5ce0ff);
+  color: #06251f;
+  border-color: transparent;
+  font-weight: 700;
 }
-.chip-clase.buena { color: #06251f; background: linear-gradient(135deg, #31ecc0, #5ce0ff); border-color: transparent; font-weight: 800; }
-.chip-clase.justa { color: #ff8099; border-color: rgba(255, 128, 153, 0.45); }
-:root:not([data-tema="oscuro"]) .chip-clase.justa { color: #b3365a; border-color: rgba(179, 54, 90, 0.35); }
+/* ---- veredicto del día ---- */
 .veredicto {
   display: flex;
   flex-direction: column;
@@ -2430,20 +2427,6 @@ function rankingDeDia(iso) {
   if (!CACHE_RANKING[iso]) CACHE_RANKING[iso] = rankingDelDia(cuentaDelDia(iso));
   return CACHE_RANKING[iso];
 }
-function clasificacionDe(c) {
-  if (!c || c.estado === 'cancelada') return null;
-  const r = rankingDeDia(diaTurno(c));
-  const i = r.porKm.findIndex((x) => x.c.id === c.id);
-  if (i < 0) return null;
-  if (i === 0) return 'buena';
-  if (r.porKm.length >= 4 && i >= r.porKm.length - 3) return 'justa';
-  return 'normal';
-}
-function chipClasificacion(c) {
-  const cl = clasificacionDe(c);
-  if (!cl) return '';
-  return `<span class="chip-clase ${cl}">${cl}</span>`;
-}
 /* Su promedio de los últimos 30 días, sin contar el día que se está mirando. */
 function promedioPorKm30(iso) {
   const desde = isoResta(iso, 30);
@@ -2509,7 +2492,6 @@ function filaCarrera(c, conFecha, avisarKm, sinCanal) {
           ${avisarKm && !cancelada && !(Number(c.km) > 0) ? '<span class="etiqueta-falta">sin km</span>' : ''}
           ${sinCanal ? '' : `<span class="pastilla">${esc(c.origenDato === 'driver' ? 'InDrive' : c.origenDato)}</span>`}
           ${est ? filaEstrellas(est) : ''}
-          ${chipClasificacion(c)}
         </span>
         <span class="ruta" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
           ${ruta}
@@ -2975,8 +2957,15 @@ function detalleDia(iso) {
     } ${notaComision}</p>
     ${notaExtra ? `<p class="suave mini">${notaExtra}</p>` : ''}
     <button class="boton grande naranja" style="margin-top:14px" data-accion="agregar-dia" data-dia="${iso}">+ Agregar carrera</button>
-    ${carreras.length ? `<section class="tarjeta" style="padding:6px 16px;margin-top:12px"><ul class="lista">${carreras.map((c) => filaCarrera(c, false, true)).join('')}</ul></section>` : `<p class="suave chico centro" style="margin-top:14px">Este día no tiene carreras guardadas.</p>`}
-    ${carreras.length ? bloqueRanking(iso) : ''}
+    ${carreras.length ? `<div class="chips-vista">
+      <button class="chip-inicio${S.diaVista === 'conv' ? '' : ' activo'}" data-accion="vista-dia" data-vista="lista">Lista</button>
+      <button class="chip-inicio${S.diaVista === 'conv' ? ' activo' : ''}" data-accion="vista-dia" data-vista="conv">Conveniencia real</button>
+    </div>` : ''}
+    ${carreras.length
+      ? S.diaVista === 'conv'
+        ? bloqueRanking(iso)
+        : `<section class="tarjeta" style="padding:6px 16px;margin-top:12px"><ul class="lista">${carreras.map((c) => filaCarrera(c, false, true)).join('')}</ul></section>`
+      : `<p class="suave chico centro" style="margin-top:14px">Este día no tiene carreras guardadas.</p>`}
     <button class="boton" style="margin-top:14px" data-accion="cerrar-dia">Volver al calendario</button>
   </div>`;
 }
@@ -4706,6 +4695,11 @@ async function accion(nombre, datos) {
       break;
     case 'ver-dia':
       S.diaDetalle = datos.dia;
+      S.diaVista = 'lista';
+      pintarCapa();
+      break;
+    case 'vista-dia':
+      S.diaVista = datos.vista === 'conv' ? 'conv' : 'lista';
       pintarCapa();
       break;
     case 'ver-sectores':
