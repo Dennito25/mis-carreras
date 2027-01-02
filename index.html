@@ -433,6 +433,10 @@ hr.separador { border: 0; border-top: 1px solid var(--linea); margin: 14px 0; }
 :root[data-tema="oscuro"] .ficha-pasajero, :root[data-tema="oscuro"] .aviso-nota { background: #332a09; border-color: #5c4a12; }
 
 /* aviso de dato que falta en una carrera (km sin anotar) */
+/* Dirección que vino cortada con "…" desde InDrive. Es un dato que falta, no un
+   error, y no tiene nada que ver con la marca de km aproximado. */
+.etiqueta-cortada { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.01em; color: #4b5f7a; background: rgba(120, 145, 175, 0.18); border: 1px solid rgba(120, 145, 175, 0.35); border-radius: 999px; padding: 2px 7px; }
+:root:not([data-tema="oscuro"]) .etiqueta-cortada { color: #44586f; background: #eef3f9; border-color: #d3dfec; }
 .etiqueta-falta { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.01em; color: #8a5a00; background: #fff2d6; border-radius: 999px; padding: 2px 7px; }
 :root[data-tema="oscuro"] .etiqueta-falta { color: #ffd88a; background: #3a2c10; }
 
@@ -2765,6 +2769,7 @@ function filaCarrera(c, conFecha, avisarKm, sinCanal, puestos) {
           ${cancelada ? '<span class="etiqueta-cancelada">Cancelada</span>' : ''}
           ${!cancelada && c.comision !== null && c.comision !== undefined && c.comision !== '' && Number(c.comision) === 0 ? '<span class="etiqueta-sincom">sin comisión</span>' : ''}
           ${avisarKm && !cancelada && !(Number(c.km) > 0) ? '<span class="etiqueta-falta">sin km</span>' : ''}
+          ${direccionCortada(c).alguna ? '<span class="etiqueta-cortada">sin número</span>' : ''}
           ${sinCanal || c.origenDato === 'dictado' ? '' : `<span class="pastilla">${esc(c.origenDato === 'driver' ? 'InDrive' : c.origenDato)}</span>`}
           ${est ? filaEstrellas(est) : ''}
         </span>
@@ -2775,6 +2780,23 @@ function filaCarrera(c, conFecha, avisarKm, sinCanal, puestos) {
     </button>
     <button class="btn-cambio" data-accion="pedir-cambio" data-id="${c.id}" aria-label="Pedir un cambio de esta carrera" title="Pedir un cambio">${ICO_MIC}</button>
   </li>`;
+}
+
+/* Una dirección que viene cortada con puntos suspensivos: se copió de una vista que
+   ya la tenía cortada (la lista de InDrive corta el nombre del lugar). */
+function direccionCortada(c) {
+  // Ojo: el script de la planilla le saca los puntos suspensivos al texto, así que a
+  // la app casi nunca le llega el "…". Lo que sí llega es la dirección sin número,
+  // que es el dato que falta: por eso la marca es "sin número".
+  const cortada = (x) => {
+    const t = String(x || '').trim();
+    if (!t) return false;
+    if (/…|\s\.\.\.\s*$/.test(t)) return true;
+    return !/\d/.test(t);
+  };
+  const origen = cortada(c && c.origen);
+  const destino = cortada(c && c.destino);
+  return { origen, destino, alguna: origen || destino };
 }
 
 function bloqueCalendario(conTarjetas) {
@@ -5575,6 +5597,18 @@ function verCarrera(c) {
             : ''
         }
       </div>
+      ${
+        direccionCortada(c).alguna
+          ? `<div class="aviso-dif-km" style="margin:0">
+              <span>${
+                /…/.test(String(c.origen || '') + String(c.destino || ''))
+                  ? 'La dirección vino cortada con puntos suspensivos desde InDrive.'
+                  : 'Esta dirección no tiene número: quedó solo el nombre de la calle o del lugar.'
+              }</span>
+              <button class="boton chico" style="width:auto;padding:0 14px;margin-top:8px" data-accion="corregir-direccion" data-id="${c.id}">Corregir dirección</button>
+            </div>`
+          : ''
+      }
       <div><label class="etiqueta">Estrellas del pasajero</label>
         <div class="ver-estrellas">${filaEstrellas(estrellas)}</div>
       </div>
@@ -6327,6 +6361,25 @@ async function accion(nombre, datos) {
       pintarCapa();
       break;
     }
+    case 'corregir-direccion': {
+      const c = S.carreras.find((x) => x.id === datos.id);
+      if (!c) return;
+      S.editando = c.id;
+      S.editandoModo = 'editar';
+      S.forzarSinKm = false;
+      await prepararRuta(c);
+      pintarCapa();
+      const cual = direccionCortada(c);
+      setTimeout(() => {
+        const campo = document.querySelector(cual.destino || !cual.origen ? '#f-destino' : '#f-origen');
+        if (campo) {
+          campo.focus();
+          campo.setSelectionRange(campo.value.length, campo.value.length);
+          campo.scrollIntoView({ block: 'center' });
+        }
+      }, 60);
+      break;
+    }
     case 'calcular-km': {
       const origen = ($('#f-origen')?.value || '').trim();
       const destino = ($('#f-destino')?.value || '').trim();
@@ -6420,6 +6473,13 @@ async function accion(nombre, datos) {
       const c = guardarDesdeFormulario(previa);
       if (!c) return;
       await guardarCarrera(c);
+      // Si cambió alguna dirección, la ruta vieja ya no sirve: se borra y se calcula
+      // de nuevo con la dirección corregida, para que el mapa y el km por ruta sean los nuevos.
+      if (previa && (String(previa.origen || '') !== String(c.origen || '') || String(previa.destino || '') !== String(c.destino || ''))) {
+        RUTA.cache.delete(`${previa.origen || ''}|${previa.destino || ''}`);
+        RUTA.cache.delete(`${c.origen || ''}|${c.destino || ''}`);
+        await prepararRuta(c);
+      }
       S.forzarSinKm = false;
       S.editando = null;
       S.editandoModo = 'ver';
