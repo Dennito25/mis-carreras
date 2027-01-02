@@ -1442,6 +1442,33 @@ textarea.campo { width: 100%; resize: vertical; font: inherit; line-height: 1.35
 :root:not([data-tema="oscuro"]) .turno-activo .rank-fila.fila-mejor { background: rgba(10, 138, 116, 0.13); box-shadow: inset 0 0 0 2px rgba(10, 138, 116, 0.5); }
 :root:not([data-tema="oscuro"]) .turno-activo .lista li.fila-peor,
 :root:not([data-tema="oscuro"]) .turno-activo .rank-fila.fila-peor { background: rgba(179, 54, 90, 0.13); box-shadow: inset 0 0 0 2px rgba(179, 54, 90, 0.5); }
+/* ---- editar carrera: orden pensado para leerla de una mirada ---- */
+.form-carrera label.etiqueta { font-size: 14px; }
+.form-carrera .campo { font-size: 16px; min-height: 58px; }
+.form-carrera .campo-grande { font-size: 19px; font-weight: 700; min-height: 62px; }
+.bloque-recorrido {
+  background: var(--hoja);
+  border: 1px solid var(--borde-vidrio);
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bloque-recorrido .flecha-recorrido { text-align: center; color: var(--turquesa); font-weight: 800; font-size: 15px; line-height: 1; }
+.ganancias { display: flex; gap: 10px; margin-top: 12px; }
+.gan-item { flex: 1; min-width: 0; background: var(--papel); border: 1px solid var(--linea); border-radius: 16px; padding: 12px; }
+.gan-rot { font-size: 12px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--tinta2); }
+.gan-val { font-size: 22px; font-weight: 800; color: var(--tinta); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.gan-item.real .gan-val { color: var(--turquesa); }
+.gan-sub { font-size: 11.5px; color: var(--suave); margin-top: 2px; }
+.estado-rank { margin-top: 10px; padding: 12px; border-radius: 16px; background: var(--hoja); border: 1px solid var(--borde-vidrio); }
+.estado-rank .er-titulo { font-size: 12px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--tinta2); }
+.estado-rank .er-puesto { font-size: 16px; font-weight: 800; color: var(--tinta); margin-top: 4px; }
+.estado-rank .er-notas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.estado-rank .rank-nota { font-size: 11px; padding: 3px 9px; }
+.divisor-form { margin: 18px 0 12px; border-top: 1px solid var(--linea); padding-top: 14px; }
+.form-titulo { font-size: 13px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--tinta2); margin-bottom: 2px; }
 .resumen-dia.turno-activo {
   border: 1.5px solid rgba(255, 255, 255, 0.22);
   background: rgba(255, 255, 255, 0.05);
@@ -3886,7 +3913,7 @@ function vistaCarreras() {
         ${est ? filaEstrellas(est) : ''}
         <span class="suave mini" style="margin-left:auto;white-space:nowrap">${f.carreras.length} carrera${f.carreras.length === 1 ? '' : 's'} · ${fechaCorta(ult.fechaHora)}</span>
       </div>
-      ${nota ? `<p class="nota-pasajero">📝 ${esc(nota)}</p>` : '<p class="suave mini" style="margin:6px 0 0">Sin nota anotada.</p>'}
+      ${nota ? `<p class="nota-pasajero">${esc(nota)}</p>` : '<p class="suave mini" style="margin:6px 0 0">Sin nota anotada.</p>'}
     </section>`;
     })
     .join('');
@@ -4398,7 +4425,7 @@ function bloqueNota(c, notaPlanilla) {
   const confirmando = S.notaConfirm === c.id;
   if (editando && confirmando) {
     return `<div class="aviso-nota">
-      <strong>📝 ¿Guardar este cambio en la planilla?</strong>
+      <strong>¿Guardar este cambio en la planilla?</strong>
       <span>Va a quedar así: “${esc(S.notaEdit.texto)}”</span>
       <div class="acciones-nota">
         <button class="boton chico" data-accion="nota-cancelar">No</button>
@@ -4408,7 +4435,7 @@ function bloqueNota(c, notaPlanilla) {
   }
   if (confirmando) {
     return `<div class="aviso-nota rojo">
-      <strong>📝 ¿Quitar la nota?</strong>
+      <strong>¿Quitar la nota?</strong>
       <span>“${esc(notaPlanilla)}” se borra de la app y de la planilla. Lo que dictó la central queda igual.</span>
       <div class="acciones-nota">
         <button class="boton chico" data-accion="nota-cancelar">No</button>
@@ -4418,7 +4445,7 @@ function bloqueNota(c, notaPlanilla) {
   }
   if (editando) {
     return `<div class="aviso-nota">
-      <strong>📝 Corregir la nota</strong>
+      <strong>Corregir la nota</strong>
       <textarea class="campo" id="nota-texto" rows="3">${esc(S.notaEdit.texto)}</textarea>
       <p class="suave mini" style="margin:0">Se guarda en la planilla, en esta misma carrera. Lo que dictó la central no se toca.</p>
       <div class="acciones-nota">
@@ -4429,7 +4456,7 @@ function bloqueNota(c, notaPlanilla) {
   }
   if (!notaPlanilla) {
     return `<div class="aviso-nota vacia">
-      <strong>📝 Nota del pasajero</strong>
+      <strong>Nota del pasajero</strong>
       <span class="suave mini" style="margin:0">Sin nota.</span>
       <div class="acciones-nota">
         <button class="boton chico" data-accion="nota-editar" data-id="${c.id}">＋ Agregar nota</button>
@@ -4437,12 +4464,73 @@ function bloqueNota(c, notaPlanilla) {
     </div>`;
   }
   return `<div class="aviso-nota">
-    <strong>📝 Nota de la planilla</strong>
+    <strong>Nota de la planilla</strong>
     <span>${esc(notaPlanilla)}</span>
     <div class="acciones-nota">
-      <button class="boton chico" data-accion="nota-editar" data-id="${c.id}">✏️ Corregir</button>
-      <button class="boton chico" data-accion="nota-borrar" data-id="${c.id}">🗑️ Quitar</button>
+      <button class="boton chico" data-accion="nota-editar" data-id="${c.id}">Corregir</button>
+      <button class="boton chico" data-accion="nota-borrar" data-id="${c.id}">Quitar</button>
     </div>
+  </div>`;
+}
+
+/* Lo que deja la carrera: la bruta (tarifa más propina) y la real (menos comisión
+   y bencina), con los mismos números que usa el ranking del día. */
+function bloqueGananciasCarrera(c) {
+  const bruta = (Number(c.tarifa) || 0) + (Number(c.propina) || 0);
+  const com = comisionDeCarrera(c);
+  const rend = aNumero(S.ajustes.rendimiento);
+  const precio = aNumero(S.ajustes.precioLitro);
+  const costoKm = rend > 0 && precio > 0 ? precio / rend : null;
+  const km = Number(c.km) || 0;
+  const sinMonto = c.tarifa === null || c.tarifa === undefined;
+  const sinKm = !(km > 0);
+  const bencina = sinKm || costoKm === null ? null : km * costoKm;
+  const real = sinMonto || bencina === null ? null : bruta - com.valor - bencina;
+  const pieCom = com.fuente === 'estimada' ? 'comisión estimada' : com.fuente === 'particular' ? 'sin comisión' : 'comisión de la planilla';
+  return `<div class="ganancias">
+    <div class="gan-item">
+      <div class="gan-rot">Bruta</div>
+      <div class="gan-val">${sinMonto ? 'falta el monto' : pesos(bruta)}</div>
+      <div class="gan-sub">tarifa${Number(c.propina) > 0 ? ' más propina' : ''}</div>
+    </div>
+    <div class="gan-item real">
+      <div class="gan-rot">Real</div>
+      <div class="gan-val">${real === null ? (sinKm ? 'falta el km' : costoKm === null ? 'falta la bencina' : 'falta el monto') : pesos(real)}</div>
+      <div class="gan-sub">${real === null ? (sinKm ? 'sin km no se descuenta la bencina' : 'revisa el precio del litro y el rendimiento') : `menos ${pesos(com.valor)}${com.fuente === 'estimada' ? ' (estimada)' : ''} comisión y ${pesos(bencina)} bencina`}</div>
+    </div>
+  </div>`;
+}
+
+/* En qué estado está esta carrera dentro del ranking de conveniencia del día. */
+function bloqueEstadoRanking(c) {
+  if (!c) return '';
+  const iso = String(c.fechaHora || c.fecha || '').slice(0, 10);
+  const titulo = '<div class="er-titulo">Conveniencia real</div>';
+  if (c.estado === 'cancelada') {
+    return `<div class="estado-rank">${titulo}<div class="er-puesto">No entra: está cancelada.</div></div>`;
+  }
+  const r = iso ? rankingDeDia(iso) : null;
+  const item = r ? r.porKm.find((x) => x.c.id === c.id) : null;
+  if (!item) {
+    const motivo = !(Number(c.km) > 0)
+      ? 'No entra: le falta el km.'
+      : (aNumero(S.ajustes.rendimiento) > 0 && aNumero(S.ajustes.precioLitro) > 0)
+        ? 'No entra al ranking de este día.'
+        : 'No entra: falta el precio del litro o el rendimiento del auto (en Ganancia real).';
+    return `<div class="estado-rank">${titulo}<div class="er-puesto">${motivo}</div></div>`;
+  }
+  const puesto = r.porKm.indexOf(item) + 1;
+  const total = r.porKm.length;
+  const notas = [];
+  // Manda la buena: una carrera que ya está entre las cinco mejores no se cuenta
+  // también entre las peores (la misma regla de las marcas de la lista).
+  if (puesto <= 5) notas.push(puesto === 1 ? 'la mejor del día' : `puesto ${puesto} de las mejores`);
+  else if (puesto > total - 4) notas.push(puesto === total ? 'la peor del día' : `puesto ${total - puesto + 1} de las peores`);
+  if (item.bajoTabla) notas.push('bajo tabla');
+  if (item.estimado) notas.push('km estimado');
+  return `<div class="estado-rank">${titulo}
+    <div class="er-puesto">Puesto ${puesto} de ${total} por km</div>
+    <div class="er-notas">${notas.map((t) => `<span class="rank-nota">${esc(t)}</span>`).join('')}</div>
   </div>`;
 }
 
@@ -4454,15 +4542,17 @@ function formCarrera(c) {
   const estrellasValor = (c ? estrellasDe(c) : null) ?? 5;
   S.estrellasForm = estrellasValor;
   const notaPlanilla = comentarioSuyo(c?.notas);
-  const conNota = !!c;
   return `
-  <section class="tarjeta">
+  <section class="tarjeta form-carrera">
     <div class="fila"><h2>${c ? 'Editar carrera' : 'Nueva carrera'}</h2>
       ${c ? '<button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-edicion">Cerrar</button>' : ''}</div>
-    ${conNota ? bloqueNota(c, notaPlanilla) : ''}
     <div class="columna" style="margin-top:12px">
-      <div><label class="etiqueta">Hora</label><input class="campo" type="datetime-local" id="f-hora" value="${c ? c.fechaHora.slice(0, 16) : valorLocal}" /></div>
-      <div><label class="etiqueta">Pasajero</label><input class="campo" id="f-pasajero" value="${esc(c?.pasajero ?? '')}" placeholder="Nombre o apodo (opcional)" /></div>
+      <div><label class="etiqueta">Pasajero</label><input class="campo campo-grande" id="f-pasajero" value="${esc(c?.pasajero ?? '')}" placeholder="Nombre o apodo" /></div>
+      <div class="bloque-recorrido">
+        <div><label class="etiqueta">Desde (recojo)</label><input class="campo" id="f-origen" value="${esc(c?.origen ?? '')}" placeholder="Cancha Rayada" /></div>
+        <div class="flecha-recorrido">↓</div>
+        <div><label class="etiqueta">Hasta (destino)</label><input class="campo" id="f-destino" value="${esc(c?.destino ?? '')}" placeholder="Mercado Agro" /></div>
+      </div>
       <div><label class="etiqueta">Estrellas del pasajero</label>
         <div class="estrellas-picker" id="f-estrellas-picker">
           ${[1, 2, 3, 4, 5]
@@ -4471,31 +4561,38 @@ function formCarrera(c) {
         </div>
         <p class="suave mini" style="margin:6px 0 0">Si no le bajas, queda en 5 estrellas.</p>
       </div>
-      <div><label class="etiqueta">Desde (sector)</label><input class="campo" id="f-origen" value="${esc(c?.origen ?? '')}" placeholder="Cancha Rayada" /></div>
-      <div><label class="etiqueta">Hasta (sector)</label><input class="campo" id="f-destino" value="${esc(c?.destino ?? '')}" placeholder="Mercado Agro" /></div>
-      <div class="grilla2">
-        <div><label class="etiqueta">Tarifa</label><input class="campo numeros" type="number" inputmode="numeric" id="f-tarifa" value="${c && Number(c.tarifa) > 0 ? Math.round(c.tarifa) : ''}" placeholder="1800" />
-          ${c && c.estado !== 'cancelada' && !(Number(c.tarifa) > 0) ? '<p class="suave mini" style="margin:4px 0 0;color:var(--amarillo)">Falta el monto de esta carrera</p>' : ''}
-          ${c && c.corregidoMonto && Number(c.tarifa) === Number(c.corregidoMonto.ahora) ? `<p class="suave mini" style="margin:4px 0 0">La planilla corrigió este monto: tenías ${pesos(c.corregidoMonto.antes)} y quedó en ${pesos(c.corregidoMonto.ahora)}.</p>` : ''}</div>
-        <div><label class="etiqueta">Propina</label><input class="campo numeros" type="number" inputmode="numeric" id="f-propina" value="${c && c.propina ? Math.round(c.propina) : ''}" placeholder="0" /></div>
-      </div>
-      <div><label class="etiqueta">Pagó con</label>
+    </div>
+    ${c ? bloqueGananciasCarrera(c) : ''}
+    ${c ? bloqueEstadoRanking(c) : ''}
+    <div class="divisor-form">
+      <div class="form-titulo">Datos de la carrera</div>
+      <div class="columna" style="margin-top:10px">
+        <div><label class="etiqueta">Hora</label><input class="campo" type="datetime-local" id="f-hora" value="${c ? c.fechaHora.slice(0, 16) : valorLocal}" /></div>
         <div class="grilla2">
-          <button class="boton chico ${c?.pago === 'efectivo' ? 'activo' : ''}" data-accion="pago" data-pago="efectivo">Efectivo</button>
-          <button class="boton chico ${c?.pago === 'transferencia' ? 'activo' : ''}" data-accion="pago" data-pago="transferencia">Transferencia</button>
+          <div><label class="etiqueta">Tarifa</label><input class="campo numeros" type="number" inputmode="numeric" id="f-tarifa" value="${c && Number(c.tarifa) > 0 ? Math.round(c.tarifa) : ''}" placeholder="1800" />
+            ${c && c.estado !== 'cancelada' && !(Number(c.tarifa) > 0) ? '<p class="suave mini" style="margin:4px 0 0;color:var(--amarillo)">Falta el monto de esta carrera</p>' : ''}
+            ${c && c.corregidoMonto && Number(c.tarifa) === Number(c.corregidoMonto.ahora) ? `<p class="suave mini" style="margin:4px 0 0">La planilla corrigió este monto: tenías ${pesos(c.corregidoMonto.antes)} y quedó en ${pesos(c.corregidoMonto.ahora)}.</p>` : ''}</div>
+          <div><label class="etiqueta">Propina</label><input class="campo numeros" type="number" inputmode="numeric" id="f-propina" value="${c && c.propina ? Math.round(c.propina) : ''}" placeholder="0" /></div>
         </div>
+        <div><label class="etiqueta">Pagó con</label>
+          <div class="grilla2">
+            <button class="boton chico ${c?.pago === 'efectivo' ? 'activo' : ''}" data-accion="pago" data-pago="efectivo">Efectivo</button>
+            <button class="boton chico ${c?.pago === 'transferencia' ? 'activo' : ''}" data-accion="pago" data-pago="transferencia">Transferencia</button>
+          </div>
+        </div>
+        <div class="grilla2">
+          <div><label class="etiqueta">Km</label><input class="campo numeros" type="number" inputmode="decimal" id="f-km" value="${c?.km ?? ''}" placeholder="opcional" />
+            ${c?.km && c?.kmFuente === 'estimado' ? '<p class="suave mini" style="margin:4px 0 0">Estimado con tu tabla</p>' : c?.km ? '<p class="suave mini" style="margin:4px 0 0">De la planilla</p>' : ''}</div>
+          <div><label class="etiqueta">Minutos</label><input class="campo numeros" type="number" inputmode="numeric" id="f-min" value="${c?.minutos ?? ''}" placeholder="opcional" /></div>
+        </div>
+        ${c ? bloqueNota(c, notaPlanilla) : ''}
+        <div><label class="etiqueta">${notaPlanilla ? 'Nota tuya, aparte de la de la planilla' : 'Notas'}</label><textarea class="campo" id="f-notas" placeholder="${notaPlanilla ? 'Opcional' : 'Lo que quieras recordar'}">${esc(notaPlanilla ? '' : c?.notas ?? '')}</textarea></div>
+        <button class="boton chico ${c?.estado === 'cancelada' ? 'rojo' : ''}" data-accion="cancelada" id="btn-cancelada">${
+          c?.estado === 'cancelada' ? 'Marcada como cancelada' : 'Marcar como cancelada'
+        }</button>
+        <button class="boton grande verde" data-accion="guardar-carrera" data-id="${c?.id ?? ''}">Guardar carrera</button>
+        ${c ? `<button class="boton rojo" data-accion="borrar-carrera" data-id="${c.id}">Borrar carrera</button>` : ''}
       </div>
-      <div class="grilla2">
-        <div><label class="etiqueta">Km</label><input class="campo numeros" type="number" inputmode="decimal" id="f-km" value="${c?.km ?? ''}" placeholder="opcional" />
-          ${c?.km && c?.kmFuente === 'estimado' ? '<p class="suave mini" style="margin:4px 0 0">Estimado con tu tabla</p>' : c?.km ? '<p class="suave mini" style="margin:4px 0 0">De la planilla</p>' : ''}</div>
-        <div><label class="etiqueta">Minutos</label><input class="campo numeros" type="number" inputmode="numeric" id="f-min" value="${c?.minutos ?? ''}" placeholder="opcional" /></div>
-      </div>
-      <div><label class="etiqueta">${notaPlanilla ? 'Nota tuya, aparte de la de la planilla' : 'Notas'}</label><textarea class="campo" id="f-notas" placeholder="${notaPlanilla ? 'Opcional' : 'Lo que quieras recordar'}">${esc(notaPlanilla ? '' : c?.notas ?? '')}</textarea></div>
-      <button class="boton chico ${c?.estado === 'cancelada' ? 'rojo' : ''}" data-accion="cancelada" id="btn-cancelada">${
-        c?.estado === 'cancelada' ? 'Marcada como cancelada' : 'Marcar como cancelada'
-      }</button>
-      <button class="boton grande verde" data-accion="guardar-carrera" data-id="${c?.id ?? ''}">Guardar carrera</button>
-      ${c ? `<button class="boton rojo" data-accion="borrar-carrera" data-id="${c.id}">Borrar carrera</button>` : ''}
     </div>
   </section>`;
 }
