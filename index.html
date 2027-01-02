@@ -1376,6 +1376,7 @@ textarea.campo { width: 100%; resize: vertical; font: inherit; line-height: 1.35
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 3px;
   min-width: 15px;
   height: 15px;
   margin-left: 6px;
@@ -1385,8 +1386,15 @@ textarea.campo { width: 100%; resize: vertical; font: inherit; line-height: 1.35
   opacity: 0.85;
   vertical-align: middle;
 }
-.marca-puesto.copa { font-size: 13px; color: #2ee6a8; opacity: 1; }
-.marca-puesto.caracol { font-size: 13px; color: #ff8099; opacity: 0.75; }
+.marca-puesto svg { width: 12.5px; height: 12.5px; display: block; flex: none; }
+.marca-puesto.copa { color: #2ee6a8; opacity: 1; }
+.marca-puesto.buena svg { color: #2ee6a8; }
+.marca-puesto.mala { color: #ff8099; opacity: 1; }
+.marca-puesto.triste { color: #ff8099; opacity: 1; }
+:root:not([data-tema="oscuro"]) .marca-puesto.copa,
+:root:not([data-tema="oscuro"]) .marca-puesto.buena svg { color: #0a8a74; }
+:root:not([data-tema="oscuro"]) .marca-puesto.mala,
+:root:not([data-tema="oscuro"]) .marca-puesto.triste { color: #b3365a; }
 
 </style>
   </head>
@@ -2481,23 +2489,35 @@ function veredictoDia(iso) {
 }
 /* Las cinco mejores del día por km real y la peor, para marcarlas en la lista normal.
    Se recalcula en vivo: si entra una carrera mejor, la copita se muda sola. */
+const ICO = {
+  copa: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="7" y="17" width="10" height="2.8" rx="1.4" fill="currentColor"/><rect x="10.9" y="11" width="2.2" height="6.2" fill="currentColor"/><path d="M7.8 3.6h8.4v4.6a4.2 4.2 0 0 1-8.4 0z" fill="currentColor"/><path d="M7.8 5.2H5v1.5a3.3 3.3 0 0 0 3.2 3.3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16.2 5.2H19v1.5a3.3 3.3 0 0 1-3.2 3.3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+  arriba: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.4" y="9.6" width="4.2" height="9.4" rx="1.3" fill="currentColor"/><path d="M7.6 19.4V10.2l3.4-6.1c.3-.6 1-1 1.7-.9 1.2.2 2.1 1.3 2.1 2.5v3.1h4.6c1.4 0 2.4 1.3 2.1 2.6l-1.1 5.6c-.2 1.1-1.1 1.9-2.2 1.9H7.6z" fill="currentColor"/></svg>',
+  abajo: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g transform="rotate(180 12 12)"><rect x="2.4" y="9.6" width="4.2" height="9.4" rx="1.3" fill="currentColor"/><path d="M7.6 19.4V10.2l3.4-6.1c.3-.6 1-1 1.7-.9 1.2.2 2.1 1.3 2.1 2.5v3.1h4.6c1.4 0 2.4 1.3 2.1 2.6l-1.1 5.6c-.2 1.1-1.1 1.9-2.2 1.9H7.6z" fill="currentColor"/></g></svg>',
+  triste: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="9.9" r="1.35" fill="currentColor"/><circle cx="15" cy="9.9" r="1.35" fill="currentColor"/><path d="M7.9 16.6c1-1.5 2.4-2.2 4.1-2.2s3.1.7 4.1 2.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>'
+};
+/* Marcas del día en la lista normal: las cinco mejores (copita y puestos 2 a 5 con
+   dedito arriba) y las cuatro peores (puestos 2 a 4 con dedito abajo y carita triste
+   para la peor). Una carrera no lleva marca buena y mala a la vez: si cae en las dos
+   listas, manda la buena. Se recalcula en vivo con cada carrera nueva. */
 function marcasDelDia(iso) {
-  const r = rankingDeDia(iso);
+  const lista = rankingDeDia(iso).porKm; // de mejor a peor por km real
   const m = new Map();
-  r.porKm.slice(0, 5).forEach((x, i) => { m.set(x.c.id, i + 1); });
-  // El caracol manda: si la peor del día está también entre las cinco mejores
-  // (día de pocas carreras), se muestra el caracol.
-  if (r.porKm.length >= 2) m.set(r.porKm[r.porKm.length - 1].c.id, 'caracol');
+  lista.slice(-4).reverse().forEach((x, i) => {
+    m.set(x.c.id, i === 0 ? { t: 'triste' } : { t: 'mala', n: i + 1 });
+  });
+  lista.slice(0, 5).forEach((x, i) => {
+    m.set(x.c.id, i === 0 ? { t: 'copa' } : { t: 'buena', n: i + 1 });
+  });
   return m;
 }
 function marcaPuesto(c, marcas) {
   if (!marcas || !marcas.size) return '';
-  const n = marcas.get(c.id);
-  if (!n) return '';
-  if (n === 'caracol') return '<span class="marca-puesto caracol" aria-label="La que peor pagó del día"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false" style="vertical-align:-2px"><circle cx="8.6" cy="11.6" r="6.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.6 11.6a2.5 2.5 0 1 1 2.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M2.6 19.6h13.6c1.7 0 3-1.3 3-3v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19.2 14.6 20.6 12M19.2 14.6 17.4 12.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>';
-  return n === 1
-    ? '<span class="marca-puesto copa" aria-label="La mejor del día">🏆</span>'
-    : `<span class="marca-puesto" aria-label="Puesto ${n} del día">${n}</span>`;
+  const k = marcas.get(c.id);
+  if (!k) return '';
+  if (k.t === 'copa') return `<span class="marca-puesto copa" aria-label="La mejor del día">${ICO.copa}</span>`;
+  if (k.t === 'triste') return `<span class="marca-puesto triste" aria-label="La que peor pagó del día">${ICO.triste}</span>`;
+  if (k.t === 'mala') return `<span class="marca-puesto mala" aria-label="Puesto ${k.n} de las peores del día">${k.n}${ICO.abajo}</span>`;
+  return `<span class="marca-puesto buena" aria-label="Puesto ${k.n} del día">${k.n}${ICO.arriba}</span>`;
 }
 
 function bloqueVeredicto(iso) {
