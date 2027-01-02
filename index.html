@@ -5352,6 +5352,17 @@ function vistaAjustes() {
     <button class="boton" id="btn-actualizar" data-accion="actualizar-app">Actualizar</button>
   </section>
   <section class="tarjeta">
+    <h3>Mapa de calles</h3>
+    <p class="suave chico" style="margin:0 0 10px">${
+      RUTA.datos
+        ? `Cargado en este teléfono: ${RUTA.datos.c.length} puntos de calle y ${Object.keys(RUTA.datos.calles).length} calles con número.`
+        : RUTA.error
+          ? `No se pudo cargar: ${esc(RUTA.error)}.`
+          : 'Se carga la primera vez que abras una carrera sin km.'
+    }</p>
+    ${RUTA.error ? '<button class="boton" data-accion="reintentar-mapa">Reintentar</button>' : ''}
+  </section>
+  <section class="tarjeta">
     <h3>Conexión con la planilla</h3>
     <p class="suave chico">${
       (S.ajustes.clave || S.ajustes.syncUrl || '').trim()
