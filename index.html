@@ -5327,7 +5327,7 @@ const VISTA_MAPA = {
 };
 
 /* Cómo se encuadra el mapa. Se elige con ?mapa= en la dirección, para comparar;
-   sin nada va "zona", que es la que arregla las carreras cortas y derechas.
+   sin nada va "alta", que es la que arregla las carreras que van de norte a sur.
    altoMini: alto de la tarjeta del mapa en la carrera abierta (px).
    minimoKm: lado mínimo que se muestra siempre, para que la ruta no quede sola.
    margen: aire alrededor de la ruta, en fracción de su tamaño.
@@ -5343,7 +5343,7 @@ function opcionDeMapa() {
     const pedido = new URLSearchParams(location.search).get('mapa');
     if (pedido && MAPA_OPCIONES[pedido]) return pedido;
   } catch (e) {}
-  return 'zona';
+  return 'alta';
 }
 function altoDelMini() {
   const op = MAPA_OPCIONES[opcionDeMapa()] || MAPA_OPCIONES.zona;
