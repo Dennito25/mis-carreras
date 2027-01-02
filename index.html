@@ -1688,6 +1688,8 @@ const nuevoId = () =>
 
 const pesosFmt = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
 const pesos = (n) => pesosFmt.format(Math.round(Number(n) || 0));
+/* El peso de un archivo, en MB con un decimal ("1,1 MB"). */
+const mb = (bytes) => `${((Number(bytes) || 0) / 1048576).toFixed(1).replace('.', ',')} MB`;
 const numero = (n, d = 1) =>
   new Intl.NumberFormat('es-CL', { maximumFractionDigits: d }).format(Number(n) || 0);
 
@@ -4725,7 +4727,9 @@ async function cargarMapa() {
         if (n !== null) puntos.set(k, n);
       }
     }
-    RUTA.datos = { c: g.c, n: g.n, adj, dib, calles: d.calles, lugares: d.lugares, hist, puntos, porCalle };
+    // Peso de lo que quedó cargado en el teléfono, para poder mostrarlo en Ajustes.
+    const peso = JSON.stringify(g).length + JSON.stringify(d).length;
+    RUTA.datos = { c: g.c, n: g.n, adj, dib, calles: d.calles, lugares: d.lugares, hist, puntos, porCalle, peso };
     return RUTA.datos;
   })()
     .catch((e) => {
@@ -5319,7 +5323,8 @@ function svgDeRuta(datos, camino, nodoA, nodoB, vista) {
    {error} si alguna de las dos direcciones no está en el mapa. */
 async function calcularRutaCarrera(c) {
   if (!c) return null;
-  if (Number(c.km) > 0) return null;
+  // Se calcula igual aunque la carrera ya traiga km de la planilla: el mapa y la
+  // ruta se muestran siempre, y el km de la planilla sigue mandando.
   const clave = `${c.origen || ''}|${c.destino || ''}`;
   if (RUTA.cache.has(clave)) return RUTA.cache.get(clave);
   const datos = await cargarMapa();
@@ -5485,6 +5490,8 @@ function verCarrera(c) {
   const falta = faltaDistancia(c);
   const estrellas = estrellasDe(c);
   const km = Number(c.km) || 0;
+  const kmRuta = demo ? demo.km : null;
+  const diferencia = kmRuta !== null && km > 0 ? kmRuta - km : null;
   const hora = c.sinHora ? 'sin hora' : horaDePlanilla(String(c.fechaHora || '').slice(11, 16));
   const notaPlanilla = comentarioSuyo(c.notas);
   const nota = notaPlanilla || String(c.notas || '').trim();
@@ -5514,17 +5521,27 @@ function verCarrera(c) {
       <div class="bloque-km">
         <label class="etiqueta">Kilometraje de la carrera</label>
         <div class="km-fila">
-          <div class="ver-valor grande numeros" style="flex:1;min-width:0">${demo ? numero(demo.km) : km > 0 ? numero(km) : '—'}</div>
+          <div class="ver-valor grande numeros" style="flex:1;min-width:0">${km > 0 ? numero(km) : kmRuta !== null ? numero(kmRuta) : '—'}</div>
           <span class="km-unidad">km</span>
         </div>
         <p class="suave mini" style="margin:6px 0 0">${
-          demo
-            ? demo.aproximado
-              ? (demo.variable
-                  ? 'Aproximado y puede variar: ubiqué la calle, no la casa. No viene de la planilla.'
-                  : 'Aproximado: calculado por la calle, no por el número de la casa. No viene de la planilla.')
-              : 'Calculado por la ruta de las calles. No viene de la planilla.'
-            : pieKm
+          km > 0
+            ? `De la planilla.${
+                kmRuta === null
+                  ? ''
+                  : ` Por la ruta de las calles: ${numero(kmRuta)} km${
+                      diferencia === null || Math.abs(diferencia) < 0.05
+                        ? ' (igual)'
+                        : ` (${numero(Math.abs(diferencia))} km ${diferencia > 0 ? 'más' : 'menos'})`
+                    }.${demo.aproximado ? (demo.variable ? ' La ruta es aproximada y puede variar.' : ' La ruta es aproximada.') : ''}`
+              }`
+            : demo
+              ? demo.aproximado
+                ? (demo.variable
+                    ? 'Aproximado y puede variar: ubiqué la calle, no la casa. No viene de la planilla.'
+                    : 'Aproximado: calculado por la calle, no por el número de la casa. No viene de la planilla.')
+                : 'Calculado por la ruta de las calles. No viene de la planilla.'
+              : pieKm
         }${
           !demo && c.kmFuente === 'estimado' ? ' <button class="enlace-tabla" data-accion="ver-tabla-km">Ver la tabla</button>' : ''
         }</p>
@@ -5533,15 +5550,25 @@ function verCarrera(c) {
         <div class="ver-estrellas">${filaEstrellas(estrellas)}</div>
       </div>
     </div>
-    ${bloqueGananciasCarrera(demo ? { ...c, km: demo.km, kmFuente: 'ruta' } : c)}
+    ${bloqueGananciasCarrera(km > 0 ? c : demo ? { ...c, km: demo.km, kmFuente: 'ruta' } : c)}
     ${
-      demo
+      km > 0 ? bloqueEstadoRanking(c) : demo
         ? `<div class="estado-rank"><div class="er-titulo">Conveniencia real</div><div class="er-puesto">Con el km de la ruta entra al ranking del día.</div></div>`
         : bloqueEstadoRanking(c)
     }
     ${
       demo
         ? bloqueRutaMini(demo)
+        : km > 0 && falta
+          ? `<p class="suave mini" style="margin-top:10px">No pude armar la ruta de esta carrera: ${
+              falta.error === 'origen'
+                ? `no ubiqué ${esc(c.origen || 'el recojo')}`
+                : falta.error === 'destino'
+                  ? `no ubiqué ${esc(c.destino || 'el destino')}`
+                  : falta.error === 'sin-paso'
+                    ? 'las dos direcciones están en el mapa pero no hay camino por calle'
+                    : 'no cargó el mapa de calles'
+            }.</p>`
         : falta
           ? `<div class="aviso-distancia">
                <strong>Falta distancia</strong>
@@ -5746,12 +5773,12 @@ function vistaAjustes() {
     <h3>Mapa de calles</h3>
     <p class="suave chico" style="margin:0 0 10px">${
       RUTA.datos
-        ? `Cargado en este teléfono: ${RUTA.datos.c.length} puntos de calle y ${Object.keys(RUTA.datos.calles).length} calles con número.`
+        ? `Cargado: ${mb(RUTA.datos.peso)} · ${numero(RUTA.datos.c.length)} puntos de calle y ${Object.keys(RUTA.datos.calles).length} calles con número.`
         : RUTA.error
-          ? `No se pudo cargar: ${esc(RUTA.error)}.`
-          : 'Se carga la primera vez que abras una carrera sin km.'
+          ? `No cargado: ${esc(RUTA.error)}.`
+          : 'No cargado.'
     }</p>
-    ${RUTA.error ? '<button class="boton" data-accion="reintentar-mapa">Reintentar</button>' : ''}
+    <button class="boton" data-accion="reintentar-mapa">${RUTA.datos ? 'Volver a cargar' : 'Reintentar'}</button>
   </section>
   <section class="tarjeta">
     <h3>Conexión con la planilla</h3>
