@@ -1296,6 +1296,15 @@ textarea.campo { width: 100%; resize: vertical; font: inherit; line-height: 1.35
   border-top: 1px solid var(--linea);
 }
 .rank-lista li:first-child { border-top: none; }
+.rank-sep {
+  margin: 12px 0 2px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--suave);
+  border-top: 1px solid var(--linea);
+  padding-top: 10px;
+}
 .rank-puesto {
   flex: 0 0 26px;
   text-align: center;
@@ -2681,6 +2690,10 @@ function tarifaDesdeKm(km) {
   return ultimo[0] + (k - ultimo[1]) * 500;
 }
 
+const MINUTOS_MINIMOS_RANKING = 5;
+const VELOCIDAD_MINIMA = 6;
+const VELOCIDAD_MAXIMA = 60;
+
 function minutosDeCarrera(c) {
   // Primero los minutos de la planilla (inicio y término del viaje); si la carrera
   // se anotó a mano en el teléfono, los que se escribieron ahí.
@@ -2707,21 +2720,30 @@ function rankingDelDia(cuenta) {
     const com = comisionDeCarrera(c).valor;
     const bencina = km * costoKm;
     const neto = bruto - com - bencina;
+    // La velocidad que implican los minutos: sirve para descartar tiempos mal
+    // copiados del recibo (3 km en 1 minuto, o 3 km en 42 minutos).
+    const velocidad = minutos ? km / (minutos / 60) : null;
     items.push({
       c,
       neto,
       porKm: neto / km,
       porHora: minutos ? neto / (minutos / 60) : null,
       minutos,
+      velocidad,
+      corto: !!minutos && minutos < MINUTOS_MINIMOS_RANKING,
+      tiempoRaro: !!minutos && (velocidad < VELOCIDAD_MINIMA || velocidad > VELOCIDAD_MAXIMA),
       estimado: c.kmFuente === 'estimado',
       bajoTabla: bruto < tarifaDesdeKm(km) - 50,
     });
   }
   const porKm = items.slice().sort((a, b) => b.porKm - a.porKm);
-  const porHora = items.filter((x) => x.porHora !== null).sort((a, b) => b.porHora - a.porHora);
+  // Solo compiten por hora las carreras con tiempo creíble y de 5 minutos o más.
+  const porHora = items.filter((x) => x.minutos && !x.corto && !x.tiempoRaro).sort((a, b) => b.porHora - a.porHora);
+  const sinTiempo = items.filter((x) => !x.minutos).length;
+  const noComparables = items.filter((x) => x.minutos && (x.corto || x.tiempoRaro));
   porKm.forEach((x, i) => { x.puestoKm = i + 1; });
   porHora.forEach((x, i) => { x.puestoHora = i + 1; });
-  return { porKm, porHora, fuera, total: items.length };
+  return { porKm, porHora, noComparables, sinTiempo, fuera, total: items.length };
 }
 
 /* La copita va al mejor de los km reales: un km estimado no puede ganarla. */
@@ -2734,10 +2756,15 @@ function filaRanking(x, orden, puesto, n, conCopita) {
   const c = x.c;
   const nombre = (c.pasajero || '').trim();
   const hora = c.sinHora ? 'sin hora' : horaDe(c.fechaHora);
-  const valor = orden === 'hora' ? x.porHora : x.porKm;
-  const unidad = orden === 'hora' ? '/h' : '/km';
-  const justa = n > 3 && puesto > n - 3;
+  // En el orden por hora, un viaje de menos de 5 minutos o con un tiempo que no
+  // calza no se compara por hora: se muestra lo que dejó la carrera.
+  const simple = orden === 'hora' && (x.corto || x.tiempoRaro);
+  const valor = simple ? x.neto : orden === 'hora' ? x.porHora : x.porKm;
+  const unidad = simple ? '/carrera' : orden === 'hora' ? '/h' : '/km';
+  const justa = !simple && n > 3 && puesto > n - 3;
   const notas = [];
+  if (simple && x.tiempoRaro) notas.push('tiempo dudoso');
+  else if (simple && x.corto) notas.push(`viaje de ${Math.round(x.minutos)} min`);
   if (justa) notas.push('justa');
   if (x.bajoTabla) notas.push('bajo tabla');
   if (x.estimado) notas.push('km estimado');
@@ -2774,27 +2801,30 @@ function bloqueRanking(iso) {
       }</p>
     </section>`;
   }
+  const extra = orden === 'hora' ? r.noComparables : [];
   const copita = puestoCopita(lista);
   const fueraTxt = [
     r.fuera.canceladas ? `${r.fuera.canceladas} cancelada${r.fuera.canceladas === 1 ? '' : 's'}` : '',
     r.fuera.sinKm ? `${r.fuera.sinKm} sin km` : '',
-    r.fuera.sinHoras ? `${r.fuera.sinHoras} sin hora de inicio y término` : '',
+    orden === 'km' && r.fuera.sinHoras ? `${r.fuera.sinHoras} sin hora de inicio y término` : '',
     r.fuera.sinBencina ? `${r.fuera.sinBencina} sin datos del auto` : '',
   ].filter(Boolean);
   return `<section class="tarjeta tarjeta-rank" style="margin-top:12px">
-    <div class="fila"><h3 style="margin:0;font-size:15px">Ranking del día</h3><span class="cuenta">${lista.length}${lista.length === 1 ? ' carrera' : ' carreras'}</span></div>
+    <div class="fila"><h3 style="margin:0;font-size:15px">Ranking del día</h3><span class="cuenta">${orden === 'hora' ? `${lista.length} de ${r.total}` : `${lista.length}${lista.length === 1 ? ' carrera' : ' carreras'}`}</span></div>
     <p class="suave mini" style="margin:6px 0 8px">Lo que deja cada carrera: tarifa más propina, menos comisión y menos la bencina de sus km.</p>
     <div class="chips-rank">
       <button class="chip-inicio${orden === 'km' ? ' activo' : ''}" data-accion="orden-ranking" data-orden="km">Por km</button>
       <button class="chip-inicio${orden === 'hora' ? ' activo' : ''}" data-accion="orden-ranking" data-orden="hora">Por hora</button>
     </div>
     <ol class="rank-lista">${lista.map((x, i) => filaRanking(x, orden, i + 1, lista.length, i === copita)).join('')}</ol>
+    ${extra.length ? `<div class="rank-sep">No entran al orden por hora</div>
+    <ol class="rank-lista">${extra.map((x, i) => filaRanking(x, orden, i + 1, extra.length, false)).join('')}</ol>` : ''}
     <p class="suave mini" style="margin:8px 0 0">${
-      orden === 'hora' && otras
-        ? `${otras} carrera${otras === 1 ? '' : 's'} sin hora de inicio y término no entra${otras === 1 ? '' : 'n'} en este orden; sí en el de por km. `
+      orden === 'hora'
+        ? `Este orden es parcial: entraron ${lista.length} de ${r.total} carreras con km. Las otras ${r.sinTiempo} no tienen hora de término en la planilla${extra.length ? ` y ${extra.length} tienen un tiempo que no calza con los km o un viaje de menos de ${MINUTOS_MINIMOS_RANKING} minutos (van abajo, con lo que dejó la carrera)` : ''}; todas siguen en el orden por km. `
         : ''
     }${fueraTxt.length ? `Quedaron fuera: ${fueraTxt.join(', ')}.` : ''}${
-      lista.some((x) => x.estimado) ? ' El asterisco no va en el número, pero el km estimado se avisa en la nota: esos puestos no valen como un km medido.' : ''
+      lista.some((x) => x.estimado) ? ' El km estimado se avisa en la nota: esos puestos no valen como un km medido.' : ''
     }</p>
   </section>`;
 }
