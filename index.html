@@ -1553,6 +1553,13 @@ textarea.campo { width: 100%; resize: vertical; font: inherit; line-height: 1.35
 }
 :root:not([data-tema="oscuro"]) .marca-aprox { background: #fff4d6; border-color: #b8860b; color: #7a5a00; }
 .marca-aprox.grande { font-size: 12px; padding: 4px 10px; margin-top: 6px; }
+/* Aviso chico: la planilla y la ruta no coinciden. No es un error y no bloquea nada. */
+.aviso-dif-km {
+  margin: 8px 0 0; padding: 7px 11px; border-radius: 12px;
+  background: rgba(255, 184, 0, 0.12); border: 1px solid rgba(184, 134, 11, 0.55);
+  font-size: 12.5px; font-weight: 700; line-height: 1.3; color: #ffcf5c;
+}
+:root:not([data-tema="oscuro"]) .aviso-dif-km { background: #fff8dc; border-color: #b8860b; color: #7a5a00; }
 .aviso-distancia {
   margin-top: 12px; padding: 14px 16px; border-radius: 16px;
   background: rgba(225, 29, 72, 0.16); border: 1.5px solid #e11d48;
@@ -5548,6 +5555,11 @@ function verCarrera(c) {
         }${
           !demo && c.kmFuente === 'estimado' ? ' <button class="enlace-tabla" data-accion="ver-tabla-km">Ver la tabla</button>' : ''
         }</p>
+        ${
+          diferencia !== null && Math.abs(diferencia) > 1
+            ? `<p class="aviso-dif-km">La planilla dice ${numero(km)} km y la ruta ${numero(kmRuta)} km: revisa.</p>`
+            : ''
+        }
       </div>
       <div><label class="etiqueta">Estrellas del pasajero</label>
         <div class="ver-estrellas">${filaEstrellas(estrellas)}</div>
