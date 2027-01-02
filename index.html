@@ -1478,6 +1478,31 @@ textarea.campo { width: 100%; resize: vertical; font: inherit; line-height: 1.35
 .estado-rank .rank-nota { font-size: 11px; padding: 3px 9px; }
 .divisor-form { margin: 18px 0 12px; border-top: 1px solid var(--linea); padding-top: 14px; }
 .form-titulo { font-size: 13px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--tinta2); margin-bottom: 2px; }
+/* ---- ver carrera: primero se lee completa, editar queda al final ---- */
+.volver-fila { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; }
+.btn-volver {
+  width: 46px; height: 46px; flex: none; border-radius: 50%;
+  display: grid; place-items: center; padding: 0;
+  background: var(--hoja); border: 1px solid var(--borde-vidrio); color: var(--tinta);
+}
+.btn-volver svg { width: 22px; height: 22px; }
+.btn-volver:active { transform: scale(0.95); }
+.ver-pasajero { font-size: 26px; font-weight: 800; color: var(--tinta); line-height: 1.15; margin-top: 2px; }
+.ver-cancelada { margin-top: 8px; font-size: 13px; font-weight: 700; color: #ff9db1; }
+:root:not([data-tema="oscuro"]) .ver-cancelada { color: #b3365a; }
+.ver-valor {
+  font-size: 16px; font-weight: 600; color: var(--tinta);
+  background: var(--hoja); border: 1px solid var(--borde-vidrio);
+  border-radius: 12px; padding: 11px 14px; min-height: 52px;
+  display: flex; align-items: center; word-break: break-word;
+}
+.ver-valor.grande { font-size: 19px; font-weight: 700; min-height: 62px; }
+.ver-estrellas { font-size: 22px; line-height: 1; }
+.ver-estrellas .estrella { font-size: 22px; }
+.ver-datos { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.ver-linea { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; font-size: 15px; }
+.ver-linea .k { color: var(--tinta2); flex: none; }
+.ver-linea .v { color: var(--tinta); font-weight: 700; text-align: right; }
 .resumen-dia.turno-activo {
   border: 1.5px solid rgba(255, 255, 255, 0.22);
   background: rgba(255, 255, 255, 0.05);
@@ -1561,6 +1586,7 @@ const ESTADO_INICIAL = {
   filtro: 'hoy',
   busqueda: '',
   editando: null,
+  editandoModo: 'ver',
   resumen: null,
   modalKm: null,
   confirmarBorrado: false,
@@ -2584,7 +2610,8 @@ const ICO = {
   copa: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="7" y="17" width="10" height="2.8" rx="1.4" fill="currentColor"/><rect x="10.9" y="11" width="2.2" height="6.2" fill="currentColor"/><path d="M7.8 3.6h8.4v4.6a4.2 4.2 0 0 1-8.4 0z" fill="currentColor"/><path d="M7.8 5.2H5v1.5a3.3 3.3 0 0 0 3.2 3.3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16.2 5.2H19v1.5a3.3 3.3 0 0 1-3.2 3.3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
   arriba: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.4" y="9.6" width="4.2" height="9.4" rx="1.3" fill="currentColor"/><path d="M7.6 19.4V10.2l3.4-6.1c.3-.6 1-1 1.7-.9 1.2.2 2.1 1.3 2.1 2.5v3.1h4.6c1.4 0 2.4 1.3 2.1 2.6l-1.1 5.6c-.2 1.1-1.1 1.9-2.2 1.9H7.6z" fill="currentColor"/></svg>',
   abajo: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g transform="rotate(180 12 12)"><rect x="2.4" y="9.6" width="4.2" height="9.4" rx="1.3" fill="currentColor"/><path d="M7.6 19.4V10.2l3.4-6.1c.3-.6 1-1 1.7-.9 1.2.2 2.1 1.3 2.1 2.5v3.1h4.6c1.4 0 2.4 1.3 2.1 2.6l-1.1 5.6c-.2 1.1-1.1 1.9-2.2 1.9H7.6z" fill="currentColor"/></g></svg>',
-  triste: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="9.9" r="1.35" fill="currentColor"/><circle cx="15" cy="9.9" r="1.35" fill="currentColor"/><path d="M7.9 16.6c1-1.5 2.4-2.2 4.1-2.2s3.1.7 4.1 2.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>'
+  triste: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="9.9" r="1.35" fill="currentColor"/><circle cx="15" cy="9.9" r="1.35" fill="currentColor"/><path d="M7.9 16.6c1-1.5 2.4-2.2 4.1-2.2s3.1.7 4.1 2.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  atras: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.6 5.2 7.8 12l6.8 6.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
 /* Marcas del día en la lista normal: las cinco mejores (copita y puestos 2 a 5 con
    dedito arriba) y las cuatro peores (puestos 2 a 4 con dedito abajo y carita triste
@@ -4543,7 +4570,69 @@ function bloqueEstadoRanking(c) {
   </div>`;
 }
 
+/* La flecha de volver arriba, en lugar del título y el botón Cerrar. */
+function filaVolver(titulo) {
+  return `<div class="volver-fila">
+    <button class="btn-volver" data-accion="cerrar-edicion" aria-label="Volver">${ICO.atras}</button>
+    ${titulo ? `<h2 style="margin:0">${esc(titulo)}</h2>` : ''}
+  </div>`;
+}
+
+/* Al abrir una carrera se lee primero: todos los datos a la vista, sin apretar nada.
+   Solo si aprieta "Editar carrera", al final, se abre el formulario. */
+function verCarrera(c) {
+  const estrellas = estrellasDe(c);
+  const km = Number(c.km) || 0;
+  const hora = c.sinHora ? 'sin hora' : horaDePlanilla(String(c.fechaHora || '').slice(11, 16));
+  const notaPlanilla = comentarioSuyo(c.notas);
+  const nota = notaPlanilla || String(c.notas || '').trim();
+  const lineas = [];
+  if (hora) lineas.push(['Hora', hora]);
+  lineas.push(['Tarifa', Number(c.tarifa) > 0 ? pesos(c.tarifa) : 'falta el monto']);
+  if (Number(c.propina) > 0) lineas.push(['Propina', pesos(c.propina)]);
+  lineas.push(['Pagó con', c.pago === 'transferencia' ? 'Transferencia' : c.pago === 'efectivo' ? 'Efectivo' : 'sin dato']);
+  if (Number(c.minutos) > 0) lineas.push(['Minutos', `${Math.round(Number(c.minutos))} min`]);
+  if (nota) lineas.push([notaPlanilla ? 'Nota de la planilla' : 'Nota', nota]);
+  const pieKm = c.km && c.kmFuente === 'estimado'
+    ? 'Estimado con tu tabla. Si lo corriges, manda lo que pongas aquí.'
+    : km > 0 ? 'De la planilla.' : 'Sin km no se puede calcular la ganancia real.';
+  return `
+  <section class="tarjeta form-carrera ver-carrera">
+    ${filaVolver('')}
+    <div class="ver-pasajero">${esc(c.pasajero || 'Sin nombre')}</div>
+    ${c.estado === 'cancelada' ? '<div class="ver-cancelada">Carrera cancelada</div>' : ''}
+    <div class="columna" style="margin-top:12px">
+      <div class="bloque-recorrido">
+        <div><label class="etiqueta">Desde (recojo)</label><div class="ver-valor">${esc(c.origen || 'no dice')}</div></div>
+        <div class="flecha-recorrido">↓</div>
+        <div><label class="etiqueta">Hasta (destino)</label><div class="ver-valor">${esc(c.destino || 'no dice')}</div></div>
+      </div>
+      <div class="bloque-km">
+        <label class="etiqueta">Kilometraje de la carrera</label>
+        <div class="km-fila">
+          <div class="ver-valor grande numeros" style="flex:1;min-width:0">${km > 0 ? numero(km) : '—'}</div>
+          <span class="km-unidad">km</span>
+        </div>
+        <p class="suave mini" style="margin:6px 0 0">${pieKm}</p>
+      </div>
+      <div><label class="etiqueta">Estrellas del pasajero</label>
+        <div class="ver-estrellas">${filaEstrellas(estrellas)}</div>
+      </div>
+    </div>
+    ${bloqueGananciasCarrera(c)}
+    ${bloqueEstadoRanking(c)}
+    <div class="divisor-form">
+      <div class="form-titulo">Datos de la carrera</div>
+      <div class="ver-datos">${lineas
+        .map(([k, v]) => `<div class="ver-linea"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`)
+        .join('')}</div>
+    </div>
+    <button class="boton grande verde" style="margin-top:16px" data-accion="editar-carrera">Editar carrera</button>
+  </section>`;
+}
+
 function formCarrera(c) {
+  if (c && S.editandoModo !== 'editar') return verCarrera(c);
   const ahora = new Date();
   const p = (x) => String(x).padStart(2, '0');
   const base = S.fechaNueva ? new Date(S.fechaNueva + 'T' + p(ahora.getHours()) + ':' + p(ahora.getMinutes())) : ahora;
@@ -4553,8 +4642,7 @@ function formCarrera(c) {
   const notaPlanilla = comentarioSuyo(c?.notas);
   return `
   <section class="tarjeta form-carrera">
-    <div class="fila"><h2>${c ? 'Editar carrera' : 'Nueva carrera'}</h2>
-      ${c ? '<button class="boton chico" style="width:auto;padding:0 14px" data-accion="cerrar-edicion">Cerrar</button>' : ''}</div>
+    ${filaVolver(c ? '' : 'Nueva carrera')}
     <div class="columna" style="margin-top:12px">
       <div><label class="etiqueta">Pasajero</label><input class="campo campo-grande" id="f-pasajero" value="${esc(c?.pasajero ?? '')}" placeholder="Nombre o apodo" /></div>
       <div class="bloque-recorrido">
@@ -5002,6 +5090,7 @@ async function accion(nombre, datos) {
     case 'completar-carrera':
       S.pendientes = false;
       S.editando = datos.id;
+      S.editandoModo = 'editar';
       pintarCapa();
       break;
     case 'ver-dia-pendiente':
@@ -5209,16 +5298,30 @@ async function accion(nombre, datos) {
     }
     case 'editar':
       S.editando = datos.id;
+      S.editandoModo = 'ver';
+      pintarCapa();
+      break;
+    case 'editar-carrera':
+      S.editandoModo = 'editar';
       pintarCapa();
       break;
     case 'volver-dia':
       S.editando = null;
       pintarCapa();
       break;
-    case 'cerrar-edicion':
+    case 'cerrar-edicion': {
+      // La flecha también sirve en "Agregar": ahí vuelve al inicio en vez de
+      // dejar el formulario en blanco abierto.
+      const veniaDeAgregar = !S.editando && S.vista === 'agregar';
       S.editando = null;
+      S.editandoModo = 'ver';
+      if (veniaDeAgregar) {
+        S.fechaNueva = null;
+        S.vista = 'inicio';
+      }
       render();
       break;
+    }
     case 'pago': {
       const botones = document.querySelectorAll('[data-accion="pago"]');
       botones.forEach((b) => b.classList.remove('activo'));
@@ -5244,6 +5347,7 @@ async function accion(nombre, datos) {
       if (!c) return;
       await guardarCarrera(c);
       S.editando = null;
+      S.editandoModo = 'ver';
       const veniaDeDia = S.fechaNueva || S.diaDetalle;
       S.fechaNueva = null;
       let aviso = 'Carrera guardada';
@@ -5980,10 +6084,11 @@ async function actualizarApp() {
   const btn = document.getElementById('btn-actualizar');
   if (el) el.textContent = 'buscando…';
   if (btn) btn.disabled = true;
+  const actual = VERSION_APP;
   const v = await versionPublicada();
-  if (v) VERSION_APP = VERSION_APP || v;
-  if (el) el.textContent = v || VERSION_APP || 'sin datos';
-  if (btn) btn.textContent = v && v !== VERSION_APP ? `Hay ${v}: actualizando…` : 'Ya estás al día: recargando…';
+  if (v) VERSION_APP = v;
+  if (el) el.textContent = v || actual || 'sin datos';
+  if (btn) btn.textContent = v && actual && v !== actual ? `Hay ${v}: actualizando…` : 'Ya estás al día: recargando…';
   await new Promise((r) => setTimeout(r, 800));
   try {
     if ('serviceWorker' in navigator) {
