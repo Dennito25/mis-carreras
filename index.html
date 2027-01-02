@@ -1306,14 +1306,15 @@ textarea.campo { width: 100%; resize: vertical; font: inherit; line-height: 1.35
   padding-top: 10px;
 }
 .rank-puesto {
-  flex: 0 0 26px;
+  flex: 0 0 32px;
   text-align: center;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 800;
-  line-height: 1.35;
-  padding-top: 1px;
+  line-height: 1.3;
+  padding-top: 0;
   color: var(--turquesa);
 }
+.rank-puesto svg { width: 19px; height: 19px; display: inline-block; vertical-align: -3px; }
 .chips-rank .chip-inicio.activo {
   background: linear-gradient(135deg, #31ecc0, #5ce0ff);
   color: #06251f;
@@ -1376,17 +1377,17 @@ textarea.campo { width: 100%; resize: vertical; font: inherit; line-height: 1.35
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  min-width: 15px;
-  height: 15px;
-  margin-left: 6px;
-  font-size: 10.5px;
+  gap: 4px;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 7px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--suave);
   opacity: 0.85;
   vertical-align: middle;
 }
-.marca-puesto svg { width: 12.5px; height: 12.5px; display: block; flex: none; }
+.marca-puesto svg { width: 16px; height: 16px; display: block; flex: none; }
 .marca-puesto.copa { color: #2ee6a8; opacity: 1; }
 .marca-puesto.buena svg { color: #2ee6a8; }
 .marca-puesto.mala { color: #ff8099; opacity: 1; }
@@ -2920,7 +2921,7 @@ function filaRanking(x, orden, puesto, n, conCopita) {
     else if (x.puestoHora <= 3 && x.puestoKm > Math.max(3, Math.ceil(n / 2))) notas.push('rindió por hora, pero fue flojita por km');
   }
   return `<li class="rank-fila${justa ? ' justa' : ''}">
-    <span class="rank-puesto">${conCopita ? '🏆' : puesto}</span>
+    <span class="rank-puesto">${conCopita ? ICO.copa : puesto}</span>
     <span class="rank-info">
       <span class="rank-titulo">${nombre ? esc(nombre) : 'Sin nombre'} · <span class="numeros">${hora}</span></span>
       <span class="rank-sub">${esc(c.origen || 'sin origen')} → ${esc(c.destino || 'sin destino')}${c.km ? ` · ${numero(c.km)} km` : ''}${x.minutos ? ` · ${Math.round(x.minutos)} min` : ''}</span>
