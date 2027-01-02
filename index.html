@@ -1386,6 +1386,7 @@ textarea.campo { width: 100%; resize: vertical; font: inherit; line-height: 1.35
   vertical-align: middle;
 }
 .marca-puesto.copa { font-size: 13px; color: #2ee6a8; opacity: 1; }
+.marca-puesto.caracol { font-size: 13px; color: #ff8099; opacity: 0.75; }
 
 </style>
   </head>
@@ -2478,18 +2479,25 @@ function veredictoDia(iso) {
   }
   return { porKm, bajo, total: r.porKm.length, prom, color, compara };
 }
-/* Las cinco mejores del día por km real, para marcarlas en la lista normal. */
-function puestosTop5(iso) {
+/* Las cinco mejores del día por km real y la peor, para marcarlas en la lista normal.
+   Se recalcula en vivo: si entra una carrera mejor, la copita se muda sola. */
+function marcasDelDia(iso) {
   const r = rankingDeDia(iso);
   const m = new Map();
   r.porKm.slice(0, 5).forEach((x, i) => { m.set(x.c.id, i + 1); });
+  // El caracol manda: si la peor del día está también entre las cinco mejores
+  // (día de pocas carreras), se muestra el caracol.
+  if (r.porKm.length >= 2) m.set(r.porKm[r.porKm.length - 1].c.id, 'caracol');
   return m;
 }
-function marcaPuesto(c, puestos) {
-  if (!puestos || !puestos.size) return '';
-  const n = puestos.get(c.id);
+function marcaPuesto(c, marcas) {
+  if (!marcas || !marcas.size) return '';
+  const n = marcas.get(c.id);
   if (!n) return '';
-  return n === 1 ? '<span class="marca-puesto copa" aria-label="La mejor del día">🏆</span>' : `<span class="marca-puesto" aria-label="Puesto ${n} del día">${n}</span>`;
+  if (n === 'caracol') return '<span class="marca-puesto caracol" aria-label="La que peor pagó del día">🐌</span>';
+  return n === 1
+    ? '<span class="marca-puesto copa" aria-label="La mejor del día">🏆</span>'
+    : `<span class="marca-puesto" aria-label="Puesto ${n} del día">${n}</span>`;
 }
 
 function bloqueVeredicto(iso) {
@@ -3014,7 +3022,7 @@ function detalleDia(iso) {
     ${carreras.length
       ? S.diaVista === 'conv'
         ? bloqueRanking(iso)
-        : `<section class="tarjeta" style="padding:6px 16px;margin-top:12px"><ul class="lista">${carrerasEnOrden(carreras).map((c) => filaCarrera(c, false, true, false, puestosTop5(iso))).join('')}</ul></section>`
+        : `<section class="tarjeta" style="padding:6px 16px;margin-top:12px"><ul class="lista">${carrerasEnOrden(carreras).map((c) => filaCarrera(c, false, true, false, marcasDelDia(iso))).join('')}</ul></section>`
       : `<p class="suave chico centro" style="margin-top:14px">Este día no tiene carreras guardadas.</p>`}
     <button class="boton" style="margin-top:14px" data-accion="cerrar-dia">Volver al calendario</button>
   </div>`;
