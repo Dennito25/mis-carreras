@@ -4647,9 +4647,10 @@ async function cargarMapa() {
   if (RUTA.datos) return RUTA.datos;
   if (RUTA.espera) return RUTA.espera;
   RUTA.espera = (async () => {
-    const [g, d] = await Promise.all([
+    const [g, d, pu] = await Promise.all([
       fetch('grafo.json').then((r) => r.json()),
       fetch('direcciones.json').then((r) => r.json()),
+      fetch('puntos.json').then((r) => r.json()).catch(() => ({ nombres: {}, direcciones: {} })),
     ]);
     const adj = new Map();
     const dib = [];
@@ -4668,7 +4669,16 @@ async function cargarMapa() {
       const n = nodoMasCercano(g.c, v[0], v[1]);
       if (n !== null) hist.set(k, n);
     }
-    RUTA.datos = { c: g.c, n: g.n, adj, dib, calles: d.calles, lugares: d.lugares, hist };
+    // Puntos conocidos (condominios y lugares con dirección fija), ya verificados
+    // contra la calle: se guardan amarrados al nodo más cercano.
+    const puntos = new Map();
+    for (const grupo of [pu.direcciones || {}, pu.nombres || {}]) {
+      for (const [k, v] of Object.entries(grupo)) {
+        const n = nodoMasCercano(g.c, v[0], v[1]);
+        if (n !== null) puntos.set(k, n);
+      }
+    }
+    RUTA.datos = { c: g.c, n: g.n, adj, dib, calles: d.calles, lugares: d.lugares, hist, puntos };
     return RUTA.datos;
   })().catch(() => null);
   return RUTA.espera;
@@ -4682,6 +4692,46 @@ function normCalle(t) {
     .replace(/[.,-]/g, ' ')
     .replace(/\b(av|avda|avenida|pje|pasaje|psje|calle|pte|puente)\b/g, ' ');
   return x.replace(/\s+/g, ' ').trim();
+}
+
+/* Distancia de edición, para aguantar los nombres dictados por voz ("negme" por
+   "Neghme"). Se usa con umbral conservador: si no es parecido, no se adivina. */
+function distanciaEdicion(a, b) {
+  if (a === b) return 0;
+  const m = a.length;
+  const n = b.length;
+  if (Math.abs(m - n) > 3) return 99;
+  let prev = new Array(n + 1);
+  let cur = new Array(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= m; i++) {
+    cur[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const costo = a[i - 1] === b[j - 1] ? 0 : 1;
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + costo);
+    }
+    const t = prev; prev = cur; cur = t;
+  }
+  return prev[n];
+}
+function parecido(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const d = distanciaEdicion(a, b);
+  const largo = Math.max(a.length, b.length);
+  if (largo < 6) return false;
+  if (a.slice(0, 3) !== b.slice(0, 3)) return false;
+  return d <= (largo >= 12 ? 2 : 1);
+}
+function mejorParecido(texto, claves) {
+  let mejor = null;
+  let mejorD = 99;
+  for (const k of claves) {
+    if (!parecido(texto, k)) continue;
+    const d = distanciaEdicion(texto, k);
+    if (d < mejorD) { mejorD = d; mejor = k; }
+  }
+  return mejor;
 }
 
 function nodoMasCercano(coords, lat, lon) {
@@ -4701,6 +4751,13 @@ function nodoMasCercano(coords, lat, lon) {
 function nodoDeDireccion(datos, texto) {
   const t = String(texto || '').trim();
   if (!t) return null;
+  const nt = normCalle(t);
+  // 1) punto conocido, tal cual o con el nombre parecido
+  if (datos.puntos && nt) {
+    if (datos.puntos.has(nt)) return { nodo: datos.puntos.get(nt), tipo: 'conocido' };
+    const clave = mejorParecido(nt, datos.puntos.keys());
+    if (clave) return { nodo: datos.puntos.get(clave), tipo: 'conocido' };
+  }
   const m = t.match(/^(.*?)\s+(\d{1,5})\b/);
   if (m) {
     const calle = normCalle(m[1]);
@@ -4713,12 +4770,23 @@ function nodoDeDireccion(datos, texto) {
           if (!mejor || Math.abs(k.length - calle.length) < Math.abs(mejor.length - calle.length)) mejor = k;
         }
       }
+      // nombres dictados por voz: "amador negme" tiene que encontrar "amador neghme"
+      if (!mejor) mejor = mejorParecido(calle, Object.keys(datos.calles));
+      if (!mejor) {
+        const cl = mejorParecido(calle, Object.keys(datos.puntos || {}));
+        if (cl) return { nodo: datos.puntos.get(cl), tipo: 'conocido' };
+      }
       if (mejor) lista = datos.calles[mejor];
     }
     if (lista && lista.length) {
       let mejor = lista[0];
       for (const x of lista) if (Math.abs(x[0] - num) < Math.abs(mejor[0] - num)) mejor = x;
       if (Math.abs(mejor[0] - num) <= 60) return { nodo: mejor[1], tipo: 'exacto' };
+      // mismo numero en un punto conocido con nombre parecido ("amador negme 551")
+      if (datos.puntos) {
+        const k2 = mejorParecido(calle + ' ' + num, datos.puntos.keys());
+        if (k2) return { nodo: datos.puntos.get(k2), tipo: 'conocido' };
+      }
     }
   }
   const nl = normCalle(t);
