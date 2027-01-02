@@ -4697,12 +4697,21 @@ async function cargarMapa() {
     const adj = new Map();
     const dib = [];
     const vistos = new Set();
+    const porCalle = new Map();
     for (const [a, b, w, nm] of g.a) {
       let l = adj.get(a);
       if (!l) adj.set(a, (l = []));
       l.push([b, w, nm]);
       const k = a < b ? a + '-' + b : b + '-' + a;
       if (!vistos.has(k)) { vistos.add(k); dib.push([a, b]); }
+      // todos los nodos de cada calle: sirve para ubicar una dirección sin número
+      const kc = normCalle(g.n[nm]);
+      if (kc) {
+        let set = porCalle.get(kc);
+        if (!set) porCalle.set(kc, (set = new Set()));
+        set.add(a);
+        set.add(b);
+      }
     }
     const hist = new Map();
     for (const [k, v] of Object.entries(d.historial || {})) {
@@ -4716,7 +4725,7 @@ async function cargarMapa() {
         if (n !== null) puntos.set(k, n);
       }
     }
-    RUTA.datos = { c: g.c, n: g.n, adj, dib, calles: d.calles, lugares: d.lugares, hist, puntos };
+    RUTA.datos = { c: g.c, n: g.n, adj, dib, calles: d.calles, lugares: d.lugares, hist, puntos, porCalle };
     return RUTA.datos;
   })()
     .catch((e) => {
@@ -4788,10 +4797,100 @@ function nodoMasCercano(coords, lat, lon) {
   return md < 0.0000032 ? mejor : null;
 }
 
-/* Una dirección del mapa, en orden: el número exacto en la calle; si no está, el
-   historial de direcciones de Denni (la calle, aproximada); si no, el nombre del
-   lugar. Devuelve { nodo, tipo } o null. Nunca inventa una ubicación. */
-function nodoDeDireccion(datos, texto) {
+/* Una dirección del mapa, en orden de mejor a peor:
+   1) punto conocido de su lista, 2) el mismo número ya usado antes, 3) el número
+   exacto en la calle, 4) la calle con el número interpolado dentro de la cuadra,
+   5) la calle sin número (o con un número fuera de rango): el punto de esa calle
+   más cercano al otro extremo del viaje, a unas cuadras. Nunca inventa en
+   silencio: todo lo que no es punto conocido o número exacto queda marcado, y el
+   que decide qué tan lejos puede estar es el largo de la calle. */
+const CERTEZA = { conocido: 'punto', lugar: 'punto', exacto: 'exacto', historial: 'aprox', numero: 'aprox', calle: 'aprox' };
+
+function metrosEntre(a, b) {
+  const k = Math.cos((((a[0] + b[0]) / 2) * Math.PI) / 180);
+  return Math.hypot((a[0] - b[0]) * 111320, (a[1] - b[1]) * 111320 * k);
+}
+
+/* El largo de la calle, para saber cuánto puede variar la ubicación. */
+function largoDeCalle(datos, clave) {
+  const set = datos.porCalle && datos.porCalle.get(clave);
+  if (!set || !set.size) return 0;
+  let laMin = Infinity, laMax = -Infinity, loMin = Infinity, loMax = -Infinity;
+  for (const i of set) {
+    const p = datos.c[i];
+    if (p[0] < laMin) laMin = p[0];
+    if (p[0] > laMax) laMax = p[0];
+    if (p[1] < loMin) loMin = p[1];
+    if (p[1] > loMax) loMax = p[1];
+  }
+  return metrosEntre([laMin, loMin], [laMax, loMax]);
+}
+
+/* La calle del mapa que corresponde a un nombre dictado o escrito. */
+function calleDelMapa(datos, calle) {
+  if (!calle) return null;
+  if (datos.calles[calle]) return calle;
+  if (datos.porCalle && datos.porCalle.has(calle)) return calle;
+  let mejor = null;
+  for (const k of Object.keys(datos.calles)) {
+    if (calle.length >= 5 && (k.includes(calle) || calle.includes(k))) {
+      if (!mejor || Math.abs(k.length - calle.length) < Math.abs(mejor.length - calle.length)) mejor = k;
+    }
+  }
+  if (mejor) return mejor;
+  // nombres dictados por voz: "amador negme" tiene que encontrar "amador neghme"
+  const parecido1 = mejorParecido(calle, Object.keys(datos.calles));
+  if (parecido1) return parecido1;
+  // nombre cortado por la planilla: "Gandolfo" es "Santiago Arata Gandolfo"
+  if (calle.length >= 6) {
+    const finales = Object.keys(datos.calles).filter((k) => k.endsWith(' ' + calle));
+    if (finales.length === 1) return finales[0];
+  }
+  return mejorParecido(calle, [...(datos.porCalle ? datos.porCalle.keys() : [])]);
+}
+
+/* Posición dentro de la calle por el número: entre los dos números anotados que
+   lo rodean, se camina la fracción que corresponde sobre el camino real. */
+function interpolarEnCalle(datos, lista, num) {
+  const orden = lista.slice().sort((a, b) => a[0] - b[0]);
+  let antes = null;
+  let despues = null;
+  for (const x of orden) {
+    if (x[0] <= num) antes = x;
+    if (x[0] >= num && !despues) despues = x;
+  }
+  if (!antes || !despues || antes[0] === despues[0]) return null;
+  const f = (num - antes[0]) / (despues[0] - antes[0]);
+  const r = rutaEnGrafo(datos, antes[1], despues[1]);
+  if (!r || !r.camino.length) return null;
+  const medio = r.metros * f;
+  let acum = 0;
+  for (const [a, b] of r.camino) {
+    const d = metrosEntre(datos.c[a], datos.c[b]);
+    if (acum + d >= medio) return b;
+    acum += d;
+  }
+  return despues[1];
+}
+
+/* El punto de una calle más cercano al otro extremo del viaje. */
+function puntoDeCalle(datos, clave, otroNodo) {
+  const set = datos.porCalle && datos.porCalle.get(clave);
+  if (!set || !set.size) return null;
+  if (otroNodo === null || otroNodo === undefined) return { nodo: null, tipo: 'calle', pendiente: clave };
+  const ref = datos.c[otroNodo];
+  let mejor = null;
+  let md = Infinity;
+  for (const i of set) {
+    const d = metrosEntre(datos.c[i], ref);
+    if (d < md) { md = d; mejor = i; }
+  }
+  if (mejor === null) return null;
+  // Si la calle es larga, el número real puede estar a varias cuadras: se avisa más fuerte.
+  return { nodo: mejor, tipo: 'calle', variable: largoDeCalle(datos, clave) > 1200 };
+}
+
+function nodoDeDireccion(datos, texto, otroNodo) {
   const t = String(texto || '').trim();
   if (!t) return null;
   const nt = normCalle(t);
@@ -4801,47 +4900,100 @@ function nodoDeDireccion(datos, texto) {
     const clave = mejorParecido(nt, datos.puntos.keys());
     if (clave) return { nodo: datos.puntos.get(clave), tipo: 'conocido' };
   }
+  // 2) la misma dirección que ya se usó antes
+  if (nt && datos.hist && datos.hist.has(nt)) return { nodo: datos.hist.get(nt), tipo: 'historial' };
+  // 3) calle con número
   const m = t.match(/^(.*?)\s+(\d{1,5})\b/);
   if (m) {
     const calle = normCalle(m[1]);
     const num = Number(m[2]);
-    let lista = datos.calles[calle];
-    if (!lista) {
-      let mejor = null;
-      for (const k of Object.keys(datos.calles)) {
-        if (calle.length >= 5 && (k.includes(calle) || calle.includes(k))) {
-          if (!mejor || Math.abs(k.length - calle.length) < Math.abs(mejor.length - calle.length)) mejor = k;
-        }
-      }
-      // nombres dictados por voz: "amador negme" tiene que encontrar "amador neghme"
-      if (!mejor) mejor = mejorParecido(calle, Object.keys(datos.calles));
-      if (!mejor) {
-        const cl = mejorParecido(calle, Object.keys(datos.puntos || {}));
-        if (cl) return { nodo: datos.puntos.get(cl), tipo: 'conocido' };
-      }
-      if (mejor) lista = datos.calles[mejor];
-    }
+    const clave = calleDelMapa(datos, calle);
+    const lista = clave ? datos.calles[clave] : null;
     if (lista && lista.length) {
-      let mejor = lista[0];
-      for (const x of lista) if (Math.abs(x[0] - num) < Math.abs(mejor[0] - num)) mejor = x;
-      if (Math.abs(mejor[0] - num) <= 60) return { nodo: mejor[1], tipo: 'exacto' };
-      // mismo numero en un punto conocido con nombre parecido ("amador negme 551")
-      if (datos.puntos) {
-        const k2 = mejorParecido(calle + ' ' + num, datos.puntos.keys());
-        if (k2) return { nodo: datos.puntos.get(k2), tipo: 'conocido' };
+      const exacto = lista.find((x) => x[0] === num);
+      if (exacto) return { nodo: exacto[1], tipo: 'exacto' };
+      const cerca = lista.reduce((a, x) => (Math.abs(x[0] - num) < Math.abs(a[0] - num) ? x : a), lista[0]);
+      if (Math.abs(cerca[0] - num) <= 60) return { nodo: cerca[1], tipo: 'exacto' };
+      const min = Math.min(...lista.map((x) => x[0]));
+      const max = Math.max(...lista.map((x) => x[0]));
+      if (num >= min - 300 && num <= max + 300) {
+        const nodo = interpolarEnCalle(datos, lista, num);
+        if (nodo !== null) return { nodo, tipo: 'numero' };
+        return { nodo: cerca[1], tipo: 'numero' };
+      }
+      // número fuera de rango: la calle, a unas cuadras del otro extremo
+      const punto = puntoDeCalle(datos, clave, otroNodo);
+      if (punto) return { ...punto, variable: true, fuera: num };
+      return { nodo: cerca[1], tipo: 'numero', variable: true };
+    }
+    // calle que el mapa conoce por nombre pero sin números
+    if (clave) {
+      const punto = puntoDeCalle(datos, clave, otroNodo);
+      if (punto) return punto;
+    }
+    // el mismo número en un punto conocido con nombre parecido ("amador negme 551")
+    if (datos.puntos) {
+      const k2 = mejorParecido(calle + ' ' + num, datos.puntos.keys());
+      if (k2) return { nodo: datos.puntos.get(k2), tipo: 'conocido' };
+    }
+  }
+  // 4) nombre de un lugar
+  if (nt && datos.lugares[nt] !== undefined) return { nodo: datos.lugares[nt], tipo: 'lugar' };
+  if (nt.length >= 5) {
+    const toks = nt.split(' ').filter((w) => w.length > 2);
+    for (const k of Object.keys(datos.lugares)) {
+      if (toks.every((w) => k.includes(w))) return { nodo: datos.lugares[k], tipo: 'lugar' };
+    }
+  }
+  // 4b) el nombre cortado por la planilla: "Jardín Infantil Vista Her" es
+  // "Jardín Infantil Vista Hermosa". Solo se acepta si el nombre es el principio
+  // del lugar (o el lugar es el principio de lo escrito): nada de adivinar.
+  if (nt.length >= 8) {
+    let prefijo = null;
+    for (const k of Object.keys(datos.lugares)) {
+      if (k.length >= nt.length && k.startsWith(nt) && (!prefijo || k.length < prefijo.length)) prefijo = k;
+    }
+    if (prefijo) return { nodo: datos.lugares[prefijo], tipo: 'lugar' };
+    for (const k of Object.keys(datos.lugares)) {
+      if (k.length >= 8 && nt.startsWith(k)) return { nodo: datos.lugares[k], tipo: 'lugar' };
+    }
+  }
+  // 5) el nombre de una calle, sin número
+  const clave5 = calleDelMapa(datos, nt);
+  if (clave5) {
+    const punto = puntoDeCalle(datos, clave5, otroNodo);
+    if (punto) return punto;
+  }
+  // 6) un lugar con el nombre parecido
+  const k6 = mejorParecido(nt, Object.keys(datos.lugares));
+  if (k6) return { nodo: datos.lugares[k6], tipo: 'lugar' };
+  return null;
+}
+
+/* Los dos extremos de la carrera, resolviendo el que quedó pendiente con el otro
+   ya ubicado: una calle sin número se pone a unas cuadras del otro extremo. */
+function resolverExtremos(datos, origen, destino) {
+  let A = nodoDeDireccion(datos, origen, null);
+  let B = nodoDeDireccion(datos, destino, null);
+  if (A && A.pendiente && B && B.nodo !== null && B.nodo !== undefined) A = nodoDeDireccion(datos, origen, B.nodo);
+  if (B && B.pendiente && A && A.nodo !== null && A.nodo !== undefined) B = nodoDeDireccion(datos, destino, A.nodo);
+  if (A && A.pendiente && B && B.pendiente) {
+    // los dos sin número: se buscan los puntos más cercanos entre las dos calles
+    const sa = datos.porCalle.get(A.pendiente) || new Set();
+    const sb = datos.porCalle.get(B.pendiente) || new Set();
+    let mejor = null;
+    for (const i of sa) {
+      for (const j of sb) {
+        const d = metrosEntre(datos.c[i], datos.c[j]);
+        if (!mejor || d < mejor.d) mejor = { d, i, j };
       }
     }
-  }
-  const nl = normCalle(t);
-  if (nl && datos.lugares[nl] !== undefined) return { nodo: datos.lugares[nl], tipo: 'exacto' };
-  if (nl && datos.hist && datos.hist.has(nl)) return { nodo: datos.hist.get(nl), tipo: 'aproximado' };
-  if (nl.length >= 5) {
-    const toks = nl.split(' ').filter((w) => w.length > 2);
-    for (const k of Object.keys(datos.lugares)) {
-      if (toks.every((w) => k.includes(w))) return { nodo: datos.lugares[k], tipo: 'exacto' };
+    if (mejor) {
+      A = { nodo: mejor.i, tipo: 'calle', variable: largoDeCalle(datos, A.pendiente) > 1200 };
+      B = { nodo: mejor.j, tipo: 'calle', variable: largoDeCalle(datos, B.pendiente) > 1200 };
     }
   }
-  return null;
+  return [A, B];
 }
 
 function rutaEnGrafo(datos, desde, hasta) {
@@ -4879,7 +5031,244 @@ function rutaEnGrafo(datos, desde, hasta) {
   return { metros: dist.get(hasta), camino };
 }
 
-function svgDeRuta(datos, camino, nodoA, nodoB) {
+/* ---------- nombres de las calles principales en el mapa ----------
+   Solo las calles que sirven para ubicarse, en orden de importancia: si a un
+   tamaño no caben todas, se saca la de menos importancia en vez de amontonar
+   letras. La ruta y los puntos mandan: un nombre nunca se pinta encima del
+   camino, del recojo ni del destino. */
+const CALLES_MAPA = [
+  ['Capitán Ávalos', ['capitan avalos']],
+  ['Santiago Arata', ['santiago arata gandolfo', 'santiago arata']],
+  ['Amador Neghme', ['amador neghme']],
+  ['Linderos', ['linderos']],
+  ['18 de Septiembre', ['18 de septiembre', '18 septiembre']],
+  ['Santa María', ['santa maria']],
+  ['Diego Portales', ['diego portales']],
+  ['Tucapel', ['tucapel']],
+  ['Chacabuco', ['chacabuco']],
+  ['Avenida Chile', ['chile']],
+  ['España', ['espana']],
+  ['Alejandro Azola', ['alejandro azola', 'azola']],
+  ['General Lagos', ['general lagos']],
+  ['Juan Antonio Ríos', ['juan antonio rios']],
+  ['Sotomayor', ['rafael sotomayor', 'sotomayor']],
+  ['Barros Arana', ['barros arana']],
+  ['La Concepción', ['la concepcion']],
+  ['Argentina', ['argentina']],
+  ['Cancha Rayada', ['cancha rayada']],
+  ['San Ignacio', ['san ignacio de loyola']],
+  ['21 de Mayo', ['21 de mayo']],
+  ['Arturo Prat', ['arturo prat']],
+  ['Manuel Rodríguez', ['manuel rodriguez']],
+  ['Máximo Lira', ['maximo lira']],
+  ['Vicuña Mackenna', ['vicuna mackenna']],
+  ['Baquedano', ['general manuel baquedano', 'manuel baquedano', 'baquedano']],
+  ['Juan Noé', ['juan noe']],
+  ['San Marcos', ['san marcos']],
+  ['Patricio Lynch', ['patricio lynch']],
+  ['Colón', ['cristobal colon']],
+];
+const HONORIFICO = /^(doctor|dra|general|capitan|coronel|teniente|presidente|comandante|sargento|don|dona)\s+/;
+
+/* Los tramos de esas calles, una sola vez por mapa cargado. */
+function armarCallesMapa(datos) {
+  const porClave = new Map();
+  CALLES_MAPA.forEach(([texto, claves], p) => {
+    for (const k of claves) if (!porClave.has(k)) porClave.set(k, { texto, p });
+  });
+  const porNombre = new Map();
+  for (let i = 0; i < datos.n.length; i++) {
+    const k = normCalle(datos.n[i]);
+    const e = porClave.get(k) || porClave.get(k.replace(HONORIFICO, ''));
+    if (e) porNombre.set(i, e);
+  }
+  const segs = [];
+  for (const [a, lista] of datos.adj) {
+    for (const [b, , nm] of lista) {
+      const e = porNombre.get(nm);
+      if (!e || a > b) continue;
+      segs.push([a, b, e.p, e.texto]);
+    }
+  }
+  return segs;
+}
+
+/* El punto medio de la parte más larga de una calle que se ve en el mapa: los
+   tramos del mapa son cortos (una cuadra), así que se encadenan antes de poner
+   el nombre, si no no cabría ninguno. */
+function anclaDeCalle(datos, X, Y, tramos) {
+  const porNodo = new Map();
+  for (const s of tramos) {
+    if (!porNodo.has(s.a)) porNodo.set(s.a, []);
+    if (!porNodo.has(s.b)) porNodo.set(s.b, []);
+    porNodo.get(s.a).push(s);
+    porNodo.get(s.b).push(s);
+  }
+  const vistas = new Set();
+  let mejor = null;
+  for (const s0 of tramos) {
+    if (vistas.has(s0)) continue;
+    const cadena = [];
+    const pila = [s0];
+    vistas.add(s0);
+    while (pila.length) {
+      const s = pila.pop();
+      cadena.push(s);
+      for (const n of [s.a, s.b]) {
+        for (const t of porNodo.get(n) || []) {
+          if (!vistas.has(t)) { vistas.add(t); pila.push(t); }
+        }
+      }
+    }
+    const dentroCadena = new Set(cadena);
+    const grado = new Map();
+    for (const s of cadena) {
+      grado.set(s.a, (grado.get(s.a) || 0) + 1);
+      grado.set(s.b, (grado.get(s.b) || 0) + 1);
+    }
+    let inicio = null;
+    for (const [n, g] of grado) if (g === 1) { inicio = n; break; }
+    if (inicio === null) inicio = grado.keys().next().value;
+    const usados = new Set();
+    const camino = [];
+    let total = 0;
+    let actual = inicio;
+    for (let i = 0; i < cadena.length; i++) {
+      const sig = (porNodo.get(actual) || []).find((s) => dentroCadena.has(s) && !usados.has(s));
+      if (!sig) break;
+      usados.add(sig);
+      const otro = sig.a === actual ? sig.b : sig.a;
+      const x1 = X(datos.c[actual][1]);
+      const y1 = Y(datos.c[actual][0]);
+      const x2 = X(datos.c[otro][1]);
+      const y2 = Y(datos.c[otro][0]);
+      const largo = Math.hypot(x2 - x1, y2 - y1);
+      camino.push({ x1, y1, x2, y2, largo });
+      total += largo;
+      actual = otro;
+    }
+    if (!camino.length) continue;
+    // varios puntos de la misma calle: si el del medio no cabe, se prueba a los lados
+    const puntoEn = (f) => {
+      const meta = total * f;
+      let acum = 0;
+      for (const c of camino) {
+        if (acum + c.largo >= meta) {
+          const r = c.largo > 0 ? (meta - acum) / c.largo : 0;
+          return { x: c.x1 + (c.x2 - c.x1) * r, y: c.y1 + (c.y2 - c.y1) * r };
+        }
+        acum += c.largo;
+      }
+      const c = camino[camino.length - 1];
+      return { x: c.x2, y: c.y2 };
+    };
+    const puntos = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88].map(puntoEn);
+    const ancla = { largo: total, puntos };
+    if (!mejor || ancla.largo > mejor.largo) mejor = ancla;
+  }
+  return mejor;
+}
+
+/* Arma los nombres que se pintan en el mapa. Devuelve {antes, despues}: los de
+   las calles van debajo de la ruta; los de las calles por donde pasa la ruta,
+   encima, como estaban. */
+function rotulosDelMapa(datos, X, Y, caja, camino, nodos, o) {
+  const libres = [];
+  const usadas = new Set();
+  const antes = [];
+  const despues = [];
+  const dentro = (la, lo) =>
+    la >= caja.latmin - 0.0015 && la <= caja.latmax + 0.0015 && lo >= caja.lonmin - 0.0015 && lo <= caja.lonmax + 0.0015;
+  const cajaTexto = (t, x, by, fs) => {
+    const w = t.length * fs * 0.55 + 2;
+    return { x0: x - w / 2, x1: x + w / 2, y0: by - fs * 0.82, y1: by + fs * 0.22 };
+  };
+  const choca = (b) =>
+    libres.some((c) => !(b.x1 < c.x0 - 3 || b.x0 > c.x1 + 3 || b.y1 < c.y0 - 3 || b.y0 > c.y1 + 3));
+  const cabe = (b) => b.x0 >= o.margen && b.x1 <= 360 - o.margen && b.y0 >= o.banda[0] && b.y1 <= o.banda[1];
+  const tapaPunto = (b) => nodos.some(([x, y]) => x > b.x0 - 12 && x < b.x1 + 12 && y > b.y0 - 12 && y < b.y1 + 12);
+  const texto = (t, x, by, fs, color, peso) =>
+    `<text class="rotulo-calle" x="${Math.round(x)}" y="${Math.round(by)}" fill="${color}" font-size="${fs}" font-weight="${peso}" font-family="system-ui,-apple-system,sans-serif" text-anchor="middle" style="paint-order:stroke" stroke="#0b111c" stroke-width="${Math.round(fs * 0.34 * 10) / 10}" stroke-linejoin="round">${esc(t)}</text>`;
+  // El camino de la ruta, punto por punto, para no pintar un nombre encima.
+  const rutaPts = [];
+  for (const [a, b] of camino) {
+    const x1 = X(datos.c[a][1]);
+    const y1 = Y(datos.c[a][0]);
+    const x2 = X(datos.c[b][1]);
+    const y2 = Y(datos.c[b][0]);
+    const pasos = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 5));
+    for (let k = 0; k <= pasos; k++) rutaPts.push([x1 + ((x2 - x1) * k) / pasos, y1 + ((y2 - y1) * k) / pasos]);
+  }
+  const tapaRuta = (b) => rutaPts.some(([x, y]) => x > b.x0 - 3 && x < b.x1 + 3 && y > b.y0 - 3 && y < b.y1 + 3);
+
+  // 1) Las calles por donde pasa la ruta: esas mandan, van primero.
+  let nRuta = 0;
+  for (const [a, b, nm] of camino) {
+    if (nRuta >= o.rutaMax) break;
+    const nombre = nm === null || nm === undefined ? '' : datos.n[nm] || '';
+    if (!nombre) continue;
+    const largo = Math.hypot(X(datos.c[b][1]) - X(datos.c[a][1]), Y(datos.c[b][0]) - Y(datos.c[a][0]));
+    if (largo < o.rutaMinLargo) continue;
+    const clave = normCalle(nombre);
+    if (usadas.has(clave)) continue;
+    const mx = (X(datos.c[a][1]) + X(datos.c[b][1])) / 2;
+    const my = (Y(datos.c[a][0]) + Y(datos.c[b][0])) / 2;
+    const by = my - 8 + o.rutaFs * 0.34;
+    const bb = cajaTexto(nombre, mx, by, o.rutaFs);
+    if (!cabe(bb) || choca(bb) || tapaPunto(bb)) continue;
+    libres.push(bb);
+    usadas.add(clave);
+    despues.push(texto(nombre, mx, by, o.rutaFs, '#dbe8f8', 700));
+    nRuta++;
+  }
+
+  // 2) Las calles principales que se ven en el mapa, de la más importante abajo.
+  const segs = datos.segsMapa || (datos.segsMapa = armarCallesMapa(datos));
+  const porTexto = new Map();
+  for (const [a, b, p, t] of segs) {
+    const pa = datos.c[a];
+    const pb = datos.c[b];
+    if (!dentro(pa[0], pa[1]) && !dentro(pb[0], pb[1])) continue;
+    const x1 = X(pa[1]);
+    const y1 = Y(pa[0]);
+    const x2 = X(pb[1]);
+    const y2 = Y(pb[0]);
+    if (Math.max(x1, x2) < -20 || Math.min(x1, x2) > 380 || Math.max(y1, y2) < -20 || Math.min(y1, y2) > 320) continue;
+    let g = porTexto.get(t);
+    if (!g) porTexto.set(t, (g = { p, tramos: [] }));
+    g.tramos.push({ a, b });
+  }
+  const anclas = [];
+  for (const [t, g] of porTexto) {
+    const a = anclaDeCalle(datos, X, Y, g.tramos);
+    if (a && a.largo >= o.minRun) anclas.push({ t, p: g.p, puntos: a.puntos, largo: a.largo });
+  }
+  anclas.sort((u, v) => u.p - v.p || v.largo - u.largo);
+  let puestos = 0;
+  for (const s of anclas) {
+    if (puestos >= o.max) break;
+    const clave = normCalle(s.t);
+    if (usadas.has(clave)) continue;
+    for (const pt of s.puntos) {
+      const by = pt.y + o.fs * 0.34;
+      const bb = cajaTexto(s.t, pt.x, by, o.fs);
+      if (!cabe(bb) || choca(bb) || tapaPunto(bb) || tapaRuta(bb)) continue;
+      libres.push(bb);
+      usadas.add(clave);
+      antes.push(texto(s.t, pt.x, by, o.fs, o.color, 600));
+      puestos++;
+      break;
+    }
+  }
+  return { antes, despues };
+}
+
+const VISTA_MAPA = {
+  chico: { max: 2, fs: 11, minRun: 58, margen: 16, banda: [84, 216], rutaMax: 2, rutaFs: 10, rutaMinLargo: 30, color: '#8fa1b8' },
+  grande: { max: 14, fs: 10.5, minRun: 32, margen: 9, banda: [9, 291], rutaMax: 5, rutaFs: 9.6, rutaMinLargo: 26, color: '#8fa1b8' },
+};
+
+function svgDeRuta(datos, camino, nodoA, nodoB, vista) {
   const c = datos.c;
   const pts = camino.map(([a]) => c[a]).concat([c[camino[camino.length - 1][1]]]);
   const lats = pts.map((p) => p[0]);
@@ -4907,29 +5296,19 @@ function svgDeRuta(datos, camino, nodoA, nodoB) {
     fondo += 'M' + X(pa[1]) + ' ' + Y(pa[0]) + 'L' + X(pb[1]) + ' ' + Y(pb[0]);
   }
   const ruta = 'M' + pts.map((p) => X(p[1]) + ' ' + Y(p[0])).join('L');
-  // nombres de las calles largas, corridos para que no tapen la línea
-  let rotulos = '';
-  const puestas = [];
-  for (const [a, b, nm] of camino) {
-    const largo = Math.hypot(X(c[b][1]) - X(c[a][1]), Y(c[b][0]) - Y(c[a][0]));
-    if (!nm || largo < 26) continue;
-    const mx = (X(c[a][1]) + X(c[b][1])) / 2;
-    const my = (Y(c[a][0]) + Y(c[b][0])) / 2;
-    if (puestas.some(([px, py]) => Math.hypot(px - mx, py - my) < 70)) continue;
-    puestas.push([mx, my]);
-    rotulos += `<text x="${Math.round(mx)}" y="${Math.round(my - 9)}" fill="#dbe8f8" font-size="8.6" font-weight="700" font-family="system-ui,-apple-system,sans-serif" text-anchor="middle" style="paint-order:stroke" stroke="#0b111c" stroke-width="3">${esc(datos.n[nm] || '')}</text>`;
-  }
   const ax = X(c[nodoA][1]);
   const ay = Y(c[nodoA][0]);
   const bx = X(c[nodoB][1]);
   const by = Y(c[nodoB][0]);
+  const rot = rotulosDelMapa(datos, X, Y, { latmin, latmax, lonmin, lonmax }, camino, [[ax, ay], [bx, by]], VISTA_MAPA[vista] || VISTA_MAPA.grande);
   return (
     `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">` +
     `<rect width="${W}" height="${H}" fill="#0b111c"/>` +
     `<path d="${fondo}" stroke="#26364f" stroke-width="1.4" fill="none" stroke-linecap="round"/>` +
+    rot.antes.join('') +
     `<path d="${ruta}" stroke="#083f3a" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
     `<path d="${ruta}" stroke="#2ee0c8" stroke-width="4.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
-    rotulos +
+    rot.despues.join('') +
     `<circle cx="${ax}" cy="${ay}" r="8.5" fill="#0b111c" stroke="#2ee0c8" stroke-width="3.6"/><circle cx="${ax}" cy="${ay}" r="2.8" fill="#2ee0c8"/>` +
     `<circle cx="${bx}" cy="${by}" r="8.5" fill="#0b111c" stroke="#ff4d8d" stroke-width="3.6"/><circle cx="${bx}" cy="${by}" r="2.8" fill="#ff4d8d"/>` +
     `</svg>`
@@ -4949,11 +5328,11 @@ async function calcularRutaCarrera(c) {
     RUTA.cache.set(clave, r);
     return r;
   }
-  const A = nodoDeDireccion(datos, c.origen);
-  const B = nodoDeDireccion(datos, c.destino);
+  const [A, B] = resolverExtremos(datos, c.origen, c.destino);
   let r;
-  if (A === null) r = { error: 'origen' };
-  else if (B === null) r = { error: 'destino' };
+  if (!A || A.nodo === null || A.nodo === undefined) r = { error: 'origen' };
+  else if (!B || B.nodo === null || B.nodo === undefined) r = { error: 'destino' };
+  else if (A.nodo === B.nodo) r = { error: 'sin-paso' };
   else {
     const camino = rutaEnGrafo(datos, A.nodo, B.nodo);
     if (!camino) r = { error: 'sin-paso' };
@@ -4976,16 +5355,20 @@ async function calcularRutaCarrera(c) {
         );
         porCalle.set(nombre, (porCalle.get(nombre) || 0) + d);
       }
-      const aprox = A.tipo === 'aproximado' || B.tipo === 'aproximado';
+      const certezaA = CERTEZA[A.tipo] || 'aprox';
+      const certezaB = CERTEZA[B.tipo] || 'aprox';
+      const flojoA = certezaA !== 'punto' && certezaA !== 'exacto';
+      const flojoB = certezaB !== 'punto' && certezaB !== 'exacto';
       r = {
         km: camino.metros / 1000,
         min: Math.max(1, Math.round((camino.metros / 1000 / 22) * 60)),
         calles: [...porCalle.entries()],
-        svg: svgDeRuta(datos, camino.camino, A.nodo, B.nodo),
-        aproximado: aprox,
-        cual: aprox
-          ? [A.tipo === 'aproximado' ? c.origen : null, B.tipo === 'aproximado' ? c.destino : null].filter(Boolean)
-          : [],
+        svg: svgDeRuta(datos, camino.camino, A.nodo, B.nodo, 'chico'),
+        svgGrande: svgDeRuta(datos, camino.camino, A.nodo, B.nodo, 'grande'),
+        aproximado: flojoA || flojoB,
+        variable: (flojoA && !!A.variable) || (flojoB && !!B.variable),
+        certeza: { origen: certezaA, destino: certezaB },
+        cual: [flojoA ? c.origen : null, flojoB ? c.destino : null].filter(Boolean),
       };
     }
   }
@@ -5015,7 +5398,7 @@ function bloqueRutaMini(r) {
     <div class="ruta-mini-mapa">${r.svg}</div>
     <div class="ruta-mini-pie">
       <div>
-        <div class="ruta-mini-km">${numero(r.km)} km${r.aproximado ? ' <span class="marca-aprox">Aproximado</span>' : ''}</div>
+        <div class="ruta-mini-km">${numero(r.km)} km${r.aproximado ? ` <span class="marca-aprox">${r.variable ? 'Aproximado · puede variar' : 'Aproximado'}</span>` : ''}</div>
         <span class="ruta-mini-ver">Ver la ruta</span>
       </div>
       <div class="ruta-mini-min">${r.min} min</div>
@@ -5029,11 +5412,15 @@ function hojaRutaDemo() {
   return `
   <section class="tarjeta">
     ${filaVolver('La ruta de esta carrera')}
-    <div class="ruta-mapa">${r.svg}</div>
+    <div class="ruta-mapa">${r.svgGrande || r.svg}</div>
     <div class="ruta-total">
       <div><div class="ruta-km">${numero(r.km)} km</div><div class="suave mini">por calles, no en línea recta</div>${
         r.aproximado
-          ? `<div class="marca-aprox grande">Aproximado</div><div class="suave mini" style="margin-top:6px">La dirección sin número: ${esc((r.cual || []).join(' y '))}. Usé la calle, no la casa.</div>`
+          ? `<div class="marca-aprox grande">${r.variable ? 'Aproximado · puede variar' : 'Aproximado'}</div><div class="suave mini" style="margin-top:6px">${
+              r.variable
+                ? `Ubiqué ${esc((r.cual || []).join(' y '))} por la calle, no por la casa: puede estar a varias cuadras.`
+                : `Ubiqué ${esc((r.cual || []).join(' y '))} por la calle, no por el número de la casa.`
+            }</div>`
           : ''
       }</div>
       <div class="ruta-min">${r.min} min</div>
@@ -5133,7 +5520,9 @@ function verCarrera(c) {
         <p class="suave mini" style="margin:6px 0 0">${
           demo
             ? demo.aproximado
-              ? 'Aproximado: calculado por la calle, no por el número de la casa. No viene de la planilla.'
+              ? (demo.variable
+                  ? 'Aproximado y puede variar: ubiqué la calle, no la casa. No viene de la planilla.'
+                  : 'Aproximado: calculado por la calle, no por el número de la casa. No viene de la planilla.')
               : 'Calculado por la ruta de las calles. No viene de la planilla.'
             : pieKm
         }${
@@ -5214,7 +5603,9 @@ function formCarrera(c) {
         <p class="suave mini" style="margin:6px 0 0">${
           c && rutaDe(c)
             ? (rutaDe(c).aproximado
-                ? 'Aproximado por la calle, no por el número. Si lo corriges, manda lo que pongas aquí.'
+                ? (rutaDe(c).variable
+                    ? 'Aproximado y puede variar: ubiqué la calle, no la casa. Si lo corriges, manda lo que pongas aquí.'
+                    : 'Aproximado por la calle, no por el número. Si lo corriges, manda lo que pongas aquí.')
                 : 'Calculado por la ruta de las calles. Si lo corriges, manda lo que pongas aquí.')
             : c?.km && c?.kmFuente === 'estimado' ? 'Estimado con tu tabla. Si lo corriges, manda lo que pongas aquí.' : c?.km ? 'De la planilla.' : 'Sin km no se puede calcular la ganancia real.'
         }${
@@ -5886,7 +6277,7 @@ async function accion(nombre, datos) {
       const campo = $('#f-km');
       if (r && !r.error) {
         if (campo && !(aNumero(campo.value) > 0)) campo.value = Math.round(r.km * 10) / 10;
-        avisar(`Distancia calculada: ${numero(r.km)} km${r.aproximado ? ' (aproximada)' : ''}`);
+        avisar(`Distancia calculada: ${numero(r.km)} km${r.aproximado ? (r.variable ? ' (aproximada, puede variar)' : ' (aproximada)') : ''}`);
       } else {
         mostrarFaltaDistancia();
         avisar(r && r.error === 'mapa' ? 'No pude cargar el mapa de calles.' : 'No pude ubicar esas direcciones en el mapa.');
