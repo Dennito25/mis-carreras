@@ -5327,7 +5327,8 @@ const VISTA_MAPA = {
 };
 
 /* Cómo se encuadra el mapa. Se elige con ?mapa= en la dirección, para comparar;
-   sin nada va "alta", que es la que arregla las carreras que van de norte a sur.
+   sin nada va "aire", que es la que eligió Denni el 2-ene-2027: la ruta siempre con
+   aire parejo y los dos puntos completos y separados del borde.
    altoMini: alto de la tarjeta del mapa en la carrera abierta (px).
    minimoKm: lado mínimo que se muestra siempre, para que la ruta no quede sola.
    margen: aire alrededor de la ruta, en fracción de su tamaño.
@@ -5343,7 +5344,7 @@ function opcionDeMapa() {
     const pedido = new URLSearchParams(location.search).get('mapa');
     if (pedido && MAPA_OPCIONES[pedido]) return pedido;
   } catch (e) {}
-  return 'alta';
+  return 'aire';
 }
 function altoDelMini() {
   const op = MAPA_OPCIONES[opcionDeMapa()] || MAPA_OPCIONES.zona;
