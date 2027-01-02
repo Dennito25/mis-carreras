@@ -1397,6 +1397,60 @@ textarea.campo { width: 100%; resize: vertical; font: inherit; line-height: 1.35
 :root:not([data-tema="oscuro"]) .marca-puesto.mala,
 :root:not([data-tema="oscuro"]) .marca-puesto.triste { color: #b3365a; }
 
+/* ---- la mejor y la peor del día: fila resaltada y resumen arriba ---- */
+.lista li.fila-mejor { background: rgba(46, 230, 168, 0.07); border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(46, 230, 168, 0.30); }
+.lista li.fila-peor { background: rgba(255, 128, 153, 0.07); border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(255, 128, 153, 0.32); }
+.rank-fila.fila-mejor { background: rgba(46, 230, 168, 0.07); border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(46, 230, 168, 0.30); }
+.rank-fila.fila-peor { background: rgba(255, 128, 153, 0.07); border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(255, 128, 153, 0.32); }
+:root:not([data-tema="oscuro"]) .lista li.fila-mejor,
+:root:not([data-tema="oscuro"]) .rank-fila.fila-mejor { background: rgba(10, 138, 116, 0.07); box-shadow: inset 0 0 0 1px rgba(10, 138, 116, 0.28); }
+:root:not([data-tema="oscuro"]) .lista li.fila-peor,
+:root:not([data-tema="oscuro"]) .rank-fila.fila-peor { background: rgba(179, 54, 90, 0.07); box-shadow: inset 0 0 0 1px rgba(179, 54, 90, 0.28); }
+
+.resumen-dia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--borde-vidrio);
+  background: var(--hoja);
+  font-size: 13px;
+  color: var(--tinta);
+}
+.resumen-dia .res-item { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.resumen-dia .res-ico { display: inline-flex; flex: none; }
+.resumen-dia .res-ico svg { width: 16px; height: 16px; display: block; }
+.resumen-dia .res-item.mejor .res-ico { color: #2ee6a8; }
+.resumen-dia .res-item.peor .res-ico { color: #ff8099; }
+.resumen-dia .res-rotulo { font-weight: 800; }
+.resumen-dia .res-nombre { font-weight: 700; }
+.resumen-dia .res-monto { color: var(--suave); font-variant-numeric: tabular-nums; }
+.resumen-dia .res-punto { color: var(--suave); opacity: 0.6; }
+.resumen-dia .res-nota { color: var(--suave); font-size: 11.5px; width: 100%; }
+:root:not([data-tema="oscuro"]) .resumen-dia .res-item.mejor .res-ico { color: #0a8a74; }
+:root:not([data-tema="oscuro"]) .resumen-dia .res-item.peor .res-ico { color: #b3365a; }
+
+/* Mientras el turno está corriendo, la mejor y la peor se ven más fuertes. */
+.turno-activo .lista li.fila-mejor,
+.turno-activo .rank-fila.fila-mejor { background: rgba(46, 230, 168, 0.15); box-shadow: inset 0 0 0 2px rgba(46, 230, 168, 0.62); }
+.turno-activo .lista li.fila-peor,
+.turno-activo .rank-fila.fila-peor { background: rgba(255, 128, 153, 0.15); box-shadow: inset 0 0 0 2px rgba(255, 128, 153, 0.62); }
+:root:not([data-tema="oscuro"]) .turno-activo .lista li.fila-mejor,
+:root:not([data-tema="oscuro"]) .turno-activo .rank-fila.fila-mejor { background: rgba(10, 138, 116, 0.13); box-shadow: inset 0 0 0 2px rgba(10, 138, 116, 0.5); }
+:root:not([data-tema="oscuro"]) .turno-activo .lista li.fila-peor,
+:root:not([data-tema="oscuro"]) .turno-activo .rank-fila.fila-peor { background: rgba(179, 54, 90, 0.13); box-shadow: inset 0 0 0 2px rgba(179, 54, 90, 0.5); }
+.resumen-dia.turno-activo {
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+.resumen-dia.turno-activo .res-ico svg { width: 18px; height: 18px; }
+:root:not([data-tema="oscuro"]) .resumen-dia.turno-activo { border-color: rgba(16, 32, 58, 0.2); background: #ffffff; box-shadow: 0 8px 20px rgba(16, 32, 58, 0.12); }
+
 </style>
   </head>
   <body>
@@ -2511,6 +2565,24 @@ function marcasDelDia(iso) {
   });
   return m;
 }
+/* Resumen arriba de la lista: quién fue la mejor y quién la peor del día, para verlo
+   sin bajar. Si el día tiene una sola carrera, gana la mejor y se dice. */
+function resumenMejorPeor(iso) {
+  const lista = rankingDeDia(iso).porKm;
+  if (!lista.length) return '';
+  const vivo = diaEnTurnoActivo(iso) ? ' turno-activo' : '';
+  const mejor = lista[0].c;
+  const peor = lista[lista.length - 1].c;
+  const nom = (c) => (c.pasajero || '').trim() || 'Sin nombre';
+  const monto = (c) => (c.tarifa === null || c.tarifa === undefined ? 'falta el monto' : pesos(c.tarifa));
+  const item = (clase, ico, rotulo, c) =>
+    `<span class="res-item ${clase}"><span class="res-ico">${ico}</span><span><span class="res-rotulo">${rotulo}</span> <span class="res-nombre">${esc(nom(c))}</span> <span class="res-monto">${monto(c)}</span></span></span>`;
+  if (mejor.id === peor.id) {
+    return `<section class="resumen-dia${vivo}">${item('mejor', ICO.copa, 'Mejor:', mejor)}<span class="res-nota">Es la única carrera del día.</span></section>`;
+  }
+  return `<section class="resumen-dia${vivo}">${item('mejor', ICO.copa, 'Mejor:', mejor)}<span class="res-punto">·</span>${item('peor', ICO.triste, 'Peor:', peor)}</section>`;
+}
+
 function marcaPuesto(c, marcas) {
   if (!marcas || !marcas.size) return '';
   const k = marcas.get(c.id);
@@ -2532,6 +2604,9 @@ function bloqueVeredicto(iso) {
 
 function filaCarrera(c, conFecha, avisarKm, sinCanal, puestos) {
   const cancelada = c.estado === 'cancelada';
+  // La mejor y la peor del día se resaltan en la lista para verlas bajando.
+  const marca = puestos ? puestos.get(c.id) : null;
+  const claseMarca = marca ? (marca.t === 'copa' ? ' fila-mejor' : marca.t === 'triste' ? ' fila-peor' : '') : '';
   const nombre = (c.pasajero || '').trim();
   const est = estrellasDe(c);
   const nota = comentarioSuyo(c.notas);
@@ -2540,7 +2615,7 @@ function filaCarrera(c, conFecha, avisarKm, sinCanal, puestos) {
   // como la vuelta de una ida y vuelta que ya viene cobrada en la ida.
   const sinMonto = !cancelada && (c.tarifa === null || c.tarifa === undefined);
   const ruta = `${esc(c.origen || 'sin origen')} <span class="flecha">→</span> ${esc(c.destino || 'sin destino')}`;
-  return `<li class="li-carrera ${cancelada ? 'cancelada-fila' : ''}">
+  return `<li class="li-carrera ${cancelada ? 'cancelada-fila' : ''}${claseMarca}">
     <button class="item" data-accion="editar" data-id="${c.id}">
       <span style="min-width:0;flex:1">
         ${nombre ? `<span class="linea-pasajero"><span class="pasajero">${esc(nombre)}</span>${nota ? iconoNota() : ''}${marcaPuesto(c, puestos)}</span>` : ''}
@@ -2550,7 +2625,7 @@ function filaCarrera(c, conFecha, avisarKm, sinCanal, puestos) {
           ${cancelada ? '<span class="etiqueta-cancelada">Cancelada</span>' : ''}
           ${!cancelada && c.comision !== null && c.comision !== undefined && c.comision !== '' && Number(c.comision) === 0 ? '<span class="etiqueta-sincom">sin comisión</span>' : ''}
           ${avisarKm && !cancelada && !(Number(c.km) > 0) ? '<span class="etiqueta-falta">sin km</span>' : ''}
-          ${sinCanal ? '' : `<span class="pastilla">${esc(c.origenDato === 'driver' ? 'InDrive' : c.origenDato)}</span>`}
+          ${sinCanal || c.origenDato === 'dictado' ? '' : `<span class="pastilla">${esc(c.origenDato === 'driver' ? 'InDrive' : c.origenDato)}</span>`}
           ${est ? filaEstrellas(est) : ''}
         </span>
         <span class="ruta" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
@@ -2898,7 +2973,7 @@ function puestoCopita(lista) {
   return real >= 0 ? real : (lista.length ? 0 : -1);
 }
 
-function filaRanking(x, orden, puesto, n, conCopita) {
+function filaRanking(x, orden, puesto, n, conCopita, peorId) {
   const c = x.c;
   const nombre = (c.pasajero || '').trim();
   const hora = c.sinHora ? 'sin hora' : horaDe(c.fechaHora);
@@ -2920,7 +2995,8 @@ function filaRanking(x, orden, puesto, n, conCopita) {
     if (x.puestoKm <= 3 && x.puestoHora > Math.max(3, Math.ceil(n / 2))) notas.push('pagó bien por km pero se llevó tiempo');
     else if (x.puestoHora <= 3 && x.puestoKm > Math.max(3, Math.ceil(n / 2))) notas.push('rindió por hora, pero fue flojita por km');
   }
-  return `<li class="rank-fila${justa ? ' justa' : ''}">
+  const claseMarca = conCopita ? ' fila-mejor' : (peorId && c.id === peorId ? ' fila-peor' : '');
+  return `<li class="rank-fila${justa ? ' justa' : ''}${claseMarca}">
     <span class="rank-puesto">${conCopita ? ICO.copa : puesto}</span>
     <span class="rank-info">
       <span class="rank-titulo">${nombre ? esc(nombre) : 'Sin nombre'} · <span class="numeros">${hora}</span></span>
@@ -2949,13 +3025,14 @@ function bloqueRanking(iso) {
   }
   const extra = orden === 'hora' ? r.noComparables : [];
   const copita = puestoCopita(lista);
+  const peorId = r.porKm.length ? r.porKm[r.porKm.length - 1].c.id : null;
   const fueraTxt = [
     r.fuera.canceladas ? `${r.fuera.canceladas} cancelada${r.fuera.canceladas === 1 ? '' : 's'}` : '',
     r.fuera.sinKm ? `${r.fuera.sinKm} sin km` : '',
     orden === 'km' && r.fuera.sinHoras ? `${r.fuera.sinHoras} sin hora de inicio y término` : '',
     r.fuera.sinBencina ? `${r.fuera.sinBencina} sin datos del auto` : '',
   ].filter(Boolean);
-  return `<section class="tarjeta tarjeta-rank" style="margin-top:12px">
+  return `<section class="tarjeta tarjeta-rank${diaEnTurnoActivo(iso) ? ' turno-activo' : ''}" style="margin-top:12px">
     <div class="fila"><h3 style="margin:0;font-size:15px">Ranking del día</h3><span class="cuenta">${orden === 'hora' ? `${lista.length} de ${r.total}` : `${lista.length}${lista.length === 1 ? ' carrera' : ' carreras'}`}</span></div>
     ${bloqueVeredicto(iso)}
     <p class="suave mini" style="margin:6px 0 8px">Lo que deja cada carrera: tarifa más propina, menos comisión y menos la bencina de sus km.</p>
@@ -2963,9 +3040,9 @@ function bloqueRanking(iso) {
       <button class="chip-inicio${orden === 'km' ? ' activo' : ''}" data-accion="orden-ranking" data-orden="km">Por km</button>
       <button class="chip-inicio${orden === 'hora' ? ' activo' : ''}" data-accion="orden-ranking" data-orden="hora">Por hora</button>
     </div>
-    <ol class="rank-lista">${lista.map((x, i) => filaRanking(x, orden, i + 1, lista.length, i === copita)).join('')}</ol>
+    <ol class="rank-lista">${lista.map((x, i) => filaRanking(x, orden, i + 1, lista.length, i === copita, peorId)).join('')}</ol>
     ${extra.length ? `<div class="rank-sep">No entran al orden por hora</div>
-    <ol class="rank-lista">${extra.map((x, i) => filaRanking(x, orden, i + 1, extra.length, false)).join('')}</ol>` : ''}
+    <ol class="rank-lista">${extra.map((x, i) => filaRanking(x, orden, i + 1, extra.length, false, peorId)).join('')}</ol>` : ''}
     <p class="suave mini" style="margin:8px 0 0">${
       orden === 'hora'
         ? `Este orden es parcial: entraron ${lista.length} de ${r.total} carreras con km. Las otras ${r.sinTiempo} no tienen hora de término en la planilla${extra.length ? ` y ${extra.length} tienen un tiempo que no calza con los km o un viaje de menos de ${MINUTOS_MINIMOS_RANKING} minutos (van abajo, con lo que dejó la carrera)` : ''}; todas siguen en el orden por km. `
@@ -3040,10 +3117,11 @@ function detalleDia(iso) {
       <button class="chip-inicio${S.diaVista === 'conv' ? '' : ' activo'}" data-accion="vista-dia" data-vista="lista">Lista</button>
       <button class="chip-inicio${S.diaVista === 'conv' ? ' activo' : ''}" data-accion="vista-dia" data-vista="conv">Conveniencia real</button>
     </div>` : ''}
+    ${carreras.length ? resumenMejorPeor(iso) : ''}
     ${carreras.length
       ? S.diaVista === 'conv'
         ? bloqueRanking(iso)
-        : `<section class="tarjeta" style="padding:6px 16px;margin-top:12px"><ul class="lista">${carrerasEnOrden(carreras).map((c) => filaCarrera(c, false, true, false, marcasDelDia(iso))).join('')}</ul></section>`
+        : `<section class="tarjeta${diaEnTurnoActivo(iso) ? ' turno-activo' : ''}" style="padding:6px 16px;margin-top:12px"><ul class="lista">${carrerasEnOrden(carreras).map((c) => filaCarrera(c, false, true, false, marcasDelDia(iso))).join('')}</ul></section>`
       : `<p class="suave chico centro" style="margin-top:14px">Este día no tiene carreras guardadas.</p>`}
     <button class="boton" style="margin-top:14px" data-accion="cerrar-dia">Volver al calendario</button>
   </div>`;
@@ -3061,6 +3139,13 @@ function diaEnPlanilla(iso) {
    hora de salida y todavía no tiene hora de término, el turno está EN CURSO aunque
    él no haya apretado "Salir a trabajar". Antes la app lo daba por cerrado y tomaba
    como término la hora de la última carrera. */
+/* ¿Este día es el del turno que está corriendo ahora? Se usa para que la mejor y la
+   peor se vean más fuertes mientras Denni está trabajando y no en un día ya cerrado. */
+function diaEnTurnoActivo(iso) {
+  const j = activa();
+  if (j && j.inicio) return fechaDe(j.inicio) === iso;
+  return iso === diaTurnoActual() && turnoPlanillaAbierto(iso);
+}
 function turnoPlanillaAbierto(iso) {
   const dia = diaEnPlanilla(iso);
   return !!dia && minutosDeHora(dia.salida) !== null && minutosDeHora(dia.termino) === null;
