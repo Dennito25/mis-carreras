@@ -5303,20 +5303,20 @@ function rotulosDelMapa(datos, X, Y, caja, camino, nodos, o) {
 
 /* Estilos del mapa. Todos con el fondo oscuro de la app y la ruta y los puntos
    siempre por encima de las calles. El estilo se elige con ?estilo= en la dirección
-   (sirve para comparar); sin nada, va el de siempre. */
+   (sirve para comparar); sin nada, va el plano, que es el que eligió Denni el 2-ene-2027. */
 const ESTILOS_MAPA = {
   actual: { fondo: '#0b111c', calle: '#26364f', calleAncho: 1.4, halo: '#083f3a', haloAncho: 10, ruta: '#2ee0c8', rutaAncho: 4.8, puntoR: 8.5, puntoAncho: 3.6, puntoDentro: 2.8, nombres: true },
   minimal: { fondo: '#0b111c', calle: '#1a2230', calleAncho: 1, halo: '#0a3a35', haloAncho: 8.5, ruta: '#2ee0c8', rutaAncho: 4.2, puntoR: 8, puntoAncho: 3.4, puntoDentro: 2.6, nombres: false },
   contraste: { fondo: '#080f18', calle: '#3d5273', calleAncho: 2, halo: '#0d6b60', haloAncho: 15, ruta: '#5cf6df', rutaAncho: 6.6, puntoR: 11.5, puntoAncho: 4.6, puntoDentro: 3.8, nombres: true },
   plano: { fondo: '#0b111c', calle: '#6b7f9c', calleAncho: 1.15, halo: '#0a3a35', haloAncho: 9, ruta: '#2ee0c8', rutaAncho: 4.4, puntoR: 8.5, puntoAncho: 3.4, puntoDentro: 2.8, nombres: true },
 };
-let ESTILO_MAPA = 'actual';
+let ESTILO_MAPA = 'plano';
 function estiloDelMapa() {
   try {
     const pedido = new URLSearchParams(location.search).get('estilo');
     if (pedido && ESTILOS_MAPA[pedido]) return pedido;
   } catch (e) {}
-  return 'actual';
+  return 'plano';
 }
 
 /* El mapa chico de la tarjeta es una franja: se dibuja con la misma forma de la
