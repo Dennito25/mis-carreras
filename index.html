@@ -168,7 +168,14 @@ textarea.campo { min-height: 70px; resize: vertical; }
 .lista { list-style: none; margin: 0; padding: 0; }
 .lista li + li { border-top: 1px solid var(--linea); }
 .item { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 12px 0; width: 100%; text-align: left; }
-.item .ruta { font-size: 14px; margin-top: 2px; color: var(--tinta); }
+.item .ruta {
+  /* La dirección va completa: si es larga baja a una segunda línea en vez de
+     cortarse con puntos suspensivos. Solo si no cabe ni en dos líneas se recorta. */
+  font-size: 14px; margin-top: 2px; color: var(--tinta);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+  overflow: hidden; white-space: normal; overflow-wrap: break-word; line-height: 1.3;
+}
+.item .ruta .flecha { white-space: nowrap; }
 .item .ruta .flecha { color: var(--turquesa); font-weight: 700; }
 .item .plata { font-weight: 800; color: var(--turquesa); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .item .plata.cancelada { color: #b3365a; text-decoration: line-through; }
@@ -2761,9 +2768,7 @@ function filaCarrera(c, conFecha, avisarKm, sinCanal, puestos) {
           ${sinCanal || c.origenDato === 'dictado' ? '' : `<span class="pastilla">${esc(c.origenDato === 'driver' ? 'InDrive' : c.origenDato)}</span>`}
           ${est ? filaEstrellas(est) : ''}
         </span>
-        <span class="ruta" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-          ${ruta}
-        </span>
+        <span class="ruta">${ruta}</span>
         ${nota ? `<span class="comentario-fila">${esc(nota)}</span>` : ''}
       </span>
       <span class="plata ${cancelada ? 'cancelada' : sinMonto ? 'sin-monto' : ''}">${sinMonto ? 'falta el monto' : pesos(c.tarifa)}</span>
