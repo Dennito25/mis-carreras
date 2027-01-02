@@ -2916,6 +2916,25 @@ function bloqueRanking(iso) {
   </section>`;
 }
 
+/* La lista del día va en orden de bitácora: la primera carrera arriba y la última
+   abajo. Las que no tienen hora van al final, y si dos tienen la misma hora queda
+   primero la que se guardó antes. */
+function carrerasEnOrden(carreras) {
+  return carreras.slice().sort((a, b) => {
+    const sa = a.sinHora ? 1 : 0;
+    const sb = b.sinHora ? 1 : 0;
+    if (sa !== sb) return sa - sb;
+    if (!sa) {
+      const ta = new Date(a.fechaHora).getTime();
+      const tb = new Date(b.fechaHora).getTime();
+      if (isFinite(ta) && isFinite(tb) && ta !== tb) return ta - tb;
+    }
+    const ca = new Date(a.creadaEn || 0).getTime() || 0;
+    const cb = new Date(b.creadaEn || 0).getTime() || 0;
+    return ca - cb;
+  });
+}
+
 function detalleDia(iso) {
   const cuenta = cuentaDelDia(iso);
   const { dia, carreras, pagadas, bruto, pct, comision, comisionEstimada, km, incompleto, rend, precio, bencina, neto, horas, porHora, avisoIncompleto, avisoComision, avisoSinValor, avisoComisionEstimada, notaComision, notaExtra } = cuenta;
@@ -2964,7 +2983,7 @@ function detalleDia(iso) {
     ${carreras.length
       ? S.diaVista === 'conv'
         ? bloqueRanking(iso)
-        : `<section class="tarjeta" style="padding:6px 16px;margin-top:12px"><ul class="lista">${carreras.map((c) => filaCarrera(c, false, true)).join('')}</ul></section>`
+        : `<section class="tarjeta" style="padding:6px 16px;margin-top:12px"><ul class="lista">${carrerasEnOrden(carreras).map((c) => filaCarrera(c, false, true)).join('')}</ul></section>`
       : `<p class="suave chico centro" style="margin-top:14px">Este día no tiene carreras guardadas.</p>`}
     <button class="boton" style="margin-top:14px" data-accion="cerrar-dia">Volver al calendario</button>
   </div>`;
