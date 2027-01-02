@@ -4648,8 +4648,8 @@ async function cargarMapa() {
   if (RUTA.espera) return RUTA.espera;
   RUTA.espera = (async () => {
     const [g, d] = await Promise.all([
-      fetch('datos/grafo.json').then((r) => r.json()),
-      fetch('datos/direcciones.json').then((r) => r.json()),
+      fetch('grafo.json').then((r) => r.json()),
+      fetch('direcciones.json').then((r) => r.json()),
     ]);
     const adj = new Map();
     const dib = [];
