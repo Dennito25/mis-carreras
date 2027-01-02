@@ -1517,6 +1517,50 @@ textarea.campo { width: 100%; resize: vertical; font: inherit; line-height: 1.35
 .tabla-km .tk-fila span:last-child { color: var(--tinta); font-weight: 800; font-variant-numeric: tabular-nums; }
 .tk-notas { margin: 14px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
 .tk-notas li { line-height: 1.4; }
+/* ---- ver la ruta: el camino dibujado sobre las calles ---- */
+.ruta-mapa { margin-top: 12px; border-radius: 16px; overflow: hidden; border: 1px solid var(--borde-vidrio); line-height: 0; }
+.ruta-mapa svg { width: 100%; height: auto; display: block; }
+.ruta-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 14px; }
+.ruta-km { font-size: 30px; font-weight: 800; color: var(--tinta); font-variant-numeric: tabular-nums; line-height: 1.05; }
+.ruta-min { font-size: 15px; font-weight: 700; color: var(--turquesa); }
+.ruta-calles { margin-top: 12px; display: flex; flex-direction: column; }
+.ruta-linea { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--linea); font-size: 15px; }
+.ruta-linea:first-child { border-top: 0; }
+.ruta-linea .nombre { flex: 1; color: var(--tinta); font-weight: 600; }
+.ruta-linea .dist { color: var(--tinta2); font-weight: 700; font-variant-numeric: tabular-nums; }
+.ruta-linea .punto-calle { width: 9px; height: 9px; border-radius: 50%; background: var(--turquesa); flex: none; }
+.ruta-leyenda { margin-top: 12px; font-size: 12.5px; color: var(--suave); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ruta-leyenda .ley { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.ruta-leyenda .ley-a { border: 2.5px solid #2ee0c8; }
+.ruta-leyenda .ley-b { border: 2.5px solid #ff4d8d; }
+.ruta-mini {
+  display: block; width: 100%; margin-top: 12px; padding: 0; text-align: left;
+  background: var(--hoja); border: 1px solid var(--borde-vidrio); border-radius: 16px;
+  overflow: hidden; color: inherit; font: inherit; cursor: pointer;
+}
+.ruta-mini .ruta-mini-mapa { height: 132px; }
+.ruta-mini .ruta-mini-mapa svg { width: 100%; height: 100%; display: block; }
+.ruta-mini .ruta-mini-pie { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; }
+.ruta-mini .ruta-mini-km { font-size: 22px; font-weight: 800; color: var(--tinta); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.ruta-mini .ruta-mini-min { font-size: 14px; font-weight: 700; color: var(--turquesa); }
+.ruta-mini .ruta-mini-ver { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 700; color: var(--turquesa); text-decoration: underline; text-underline-offset: 2px; }
+.marca-aprox {
+  display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px;
+  background: rgba(255, 184, 0, 0.18); border: 1px solid #b8860b;
+  font-size: 10.5px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #ffcf5c;
+}
+:root:not([data-tema="oscuro"]) .marca-aprox { background: #fff4d6; border-color: #b8860b; color: #7a5a00; }
+.marca-aprox.grande { font-size: 12px; padding: 4px 10px; margin-top: 6px; }
+.aviso-distancia {
+  margin-top: 12px; padding: 14px 16px; border-radius: 16px;
+  background: rgba(225, 29, 72, 0.16); border: 1.5px solid #e11d48;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.aviso-distancia strong { font-size: 17px; font-weight: 800; color: #ff6b8f; letter-spacing: 0.01em; }
+.aviso-distancia span { font-size: 13px; color: #ffc2d1; line-height: 1.35; }
+:root:not([data-tema="oscuro"]) .aviso-distancia { background: #ffe4ea; border-color: #e11d48; }
+:root:not([data-tema="oscuro"]) .aviso-distancia strong { color: #b3123c; }
+:root:not([data-tema="oscuro"]) .aviso-distancia span { color: #7a1230; }
 .resumen-dia.turno-activo {
   border: 1.5px solid rgba(255, 255, 255, 0.22);
   background: rgba(255, 255, 255, 0.05);
@@ -1601,6 +1645,7 @@ const ESTADO_INICIAL = {
   busqueda: '',
   editando: null,
   editandoModo: 'ver',
+  forzarSinKm: false,
   resumen: null,
   modalKm: null,
   confirmarBorrado: false,
@@ -4592,6 +4637,314 @@ function filaVolver(titulo) {
   </div>`;
 }
 
+/* ---------- rutas por calles (mapa adentro de la app) ----------
+   El mapa de calles del sector viaja en datos/grafo.json y los nombres con número
+   en datos/direcciones.json. Se bajan una vez, el service worker los guarda, y las
+   rutas se calculan en el teléfono, sin internet y siempre por calles. */
+const RUTA = { datos: null, espera: null, cache: new Map() };
+
+async function cargarMapa() {
+  if (RUTA.datos) return RUTA.datos;
+  if (RUTA.espera) return RUTA.espera;
+  RUTA.espera = (async () => {
+    const [g, d] = await Promise.all([
+      fetch('datos/grafo.json').then((r) => r.json()),
+      fetch('datos/direcciones.json').then((r) => r.json()),
+    ]);
+    const adj = new Map();
+    const dib = [];
+    const vistos = new Set();
+    for (const [a, b, w, nm] of g.a) {
+      let l = adj.get(a);
+      if (!l) adj.set(a, (l = []));
+      l.push([b, w, nm]);
+      const k = a < b ? a + '-' + b : b + '-' + a;
+      if (!vistos.has(k)) { vistos.add(k); dib.push([a, b]); }
+    }
+    // Puntos del historial de direcciones de Denni: se amarran al nodo de calle más
+    // cercano una sola vez, al cargar el mapa.
+    const hist = new Map();
+    for (const [k, v] of Object.entries(d.historial || {})) {
+      const n = nodoMasCercano(g.c, v[0], v[1]);
+      if (n !== null) hist.set(k, n);
+    }
+    RUTA.datos = { c: g.c, n: g.n, adj, dib, calles: d.calles, lugares: d.lugares, hist };
+    return RUTA.datos;
+  })().catch(() => null);
+  return RUTA.espera;
+}
+
+function normCalle(t) {
+  let x = String(t || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[.,-]/g, ' ')
+    .replace(/\b(av|avda|avenida|pje|pasaje|psje|calle|pte|puente)\b/g, ' ');
+  return x.replace(/\s+/g, ' ').trim();
+}
+
+function nodoMasCercano(coords, lat, lon) {
+  let mejor = null;
+  let md = Infinity;
+  for (let i = 0; i < coords.length; i++) {
+    const d = (coords[i][0] - lat) * (coords[i][0] - lat) + (coords[i][1] - lon) * (coords[i][1] - lon);
+    if (d < md) { md = d; mejor = i; }
+  }
+  // más de ~200 m del nodo más cercano: no es una dirección de este mapa
+  return md < 0.0000032 ? mejor : null;
+}
+
+/* Una dirección del mapa, en orden: el número exacto en la calle; si no está, el
+   historial de direcciones de Denni (la calle, aproximada); si no, el nombre del
+   lugar. Devuelve { nodo, tipo } o null. Nunca inventa una ubicación. */
+function nodoDeDireccion(datos, texto) {
+  const t = String(texto || '').trim();
+  if (!t) return null;
+  const m = t.match(/^(.*?)\s+(\d{1,5})\b/);
+  if (m) {
+    const calle = normCalle(m[1]);
+    const num = Number(m[2]);
+    let lista = datos.calles[calle];
+    if (!lista) {
+      let mejor = null;
+      for (const k of Object.keys(datos.calles)) {
+        if (calle.length >= 5 && (k.includes(calle) || calle.includes(k))) {
+          if (!mejor || Math.abs(k.length - calle.length) < Math.abs(mejor.length - calle.length)) mejor = k;
+        }
+      }
+      if (mejor) lista = datos.calles[mejor];
+    }
+    if (lista && lista.length) {
+      let mejor = lista[0];
+      for (const x of lista) if (Math.abs(x[0] - num) < Math.abs(mejor[0] - num)) mejor = x;
+      if (Math.abs(mejor[0] - num) <= 60) return { nodo: mejor[1], tipo: 'exacto' };
+    }
+  }
+  const nl = normCalle(t);
+  if (nl && datos.lugares[nl] !== undefined) return { nodo: datos.lugares[nl], tipo: 'exacto' };
+  if (nl && datos.hist && datos.hist.has(nl)) return { nodo: datos.hist.get(nl), tipo: 'aproximado' };
+  if (nl.length >= 5) {
+    const toks = nl.split(' ').filter((w) => w.length > 2);
+    for (const k of Object.keys(datos.lugares)) {
+      if (toks.every((w) => k.includes(w))) return { nodo: datos.lugares[k], tipo: 'exacto' };
+    }
+  }
+  return null;
+}
+
+function rutaEnGrafo(datos, desde, hasta) {
+  if (desde === null || hasta === null) return null;
+  const dist = new Map([[desde, 0]]);
+  const prev = new Map();
+  const listo = new Set();
+  const cola = [[0, desde]];
+  while (cola.length) {
+    // cola simple: se ordena al entrar, alcanza de sobra para 15 mil nodos
+    cola.sort((x, y) => x[0] - y[0]);
+    const [d, u] = cola.shift();
+    if (listo.has(u)) continue;
+    listo.add(u);
+    if (u === hasta) break;
+    for (const [v, w, nm] of datos.adj.get(u) || []) {
+      const nd = d + w;
+      if (nd < (dist.get(v) ?? Infinity)) {
+        dist.set(v, nd);
+        prev.set(v, [u, nm]);
+        cola.push([nd, v]);
+      }
+    }
+  }
+  if (!dist.has(hasta)) return null;
+  const camino = [];
+  let u = hasta;
+  while (u !== desde) {
+    const p = prev.get(u);
+    if (!p) return null;
+    camino.push([p[0], u, p[1]]);
+    u = p[0];
+  }
+  camino.reverse();
+  return { metros: dist.get(hasta), camino };
+}
+
+function svgDeRuta(datos, camino, nodoA, nodoB) {
+  const c = datos.c;
+  const pts = camino.map(([a]) => c[a]).concat([c[camino[camino.length - 1][1]]]);
+  const lats = pts.map((p) => p[0]);
+  const lons = pts.map((p) => p[1]);
+  const W = 360;
+  const H = 300;
+  const mlat = Math.max(0.0015, Math.max(...lats) - Math.min(...lats));
+  const mlon = Math.max(0.0015, Math.max(...lons) - Math.min(...lons));
+  const marg = 0.22;
+  const latmin = Math.min(...lats) - mlat * marg;
+  const latmax = Math.max(...lats) + mlat * marg;
+  const lonmin = Math.min(...lons) - mlon * marg;
+  const lonmax = Math.max(...lons) + mlon * marg;
+  const k = Math.cos((((latmin + latmax) / 2) * Math.PI) / 180);
+  const escala = Math.min(W / ((lonmax - lonmin) * k), H / (latmax - latmin));
+  const ox = (W - (lonmax - lonmin) * k * escala) / 2;
+  const oy = (H - (latmax - latmin) * escala) / 2;
+  const X = (lon) => Math.round(((lon - lonmin) * k * escala + ox) * 10) / 10;
+  const Y = (lat) => Math.round(((latmax - lat) * escala + oy) * 10) / 10;
+  let fondo = '';
+  for (const [a, b] of datos.dib) {
+    const pa = c[a];
+    const pb = c[b];
+    if (pa[0] < latmin - 0.002 || pa[0] > latmax + 0.002 || pa[1] < lonmin - 0.002 || pa[1] > lonmax + 0.002) continue;
+    fondo += 'M' + X(pa[1]) + ' ' + Y(pa[0]) + 'L' + X(pb[1]) + ' ' + Y(pb[0]);
+  }
+  const ruta = 'M' + pts.map((p) => X(p[1]) + ' ' + Y(p[0])).join('L');
+  // nombres de las calles largas, corridos para que no tapen la línea
+  let rotulos = '';
+  const puestas = [];
+  for (const [a, b, nm] of camino) {
+    const largo = Math.hypot(X(c[b][1]) - X(c[a][1]), Y(c[b][0]) - Y(c[a][0]));
+    if (!nm || largo < 26) continue;
+    const mx = (X(c[a][1]) + X(c[b][1])) / 2;
+    const my = (Y(c[a][0]) + Y(c[b][0])) / 2;
+    if (puestas.some(([px, py]) => Math.hypot(px - mx, py - my) < 70)) continue;
+    puestas.push([mx, my]);
+    rotulos += `<text x="${Math.round(mx)}" y="${Math.round(my - 9)}" fill="#dbe8f8" font-size="8.6" font-weight="700" font-family="system-ui,-apple-system,sans-serif" text-anchor="middle" style="paint-order:stroke" stroke="#0b111c" stroke-width="3">${esc(datos.n[nm] || '')}</text>`;
+  }
+  const ax = X(c[nodoA][1]);
+  const ay = Y(c[nodoA][0]);
+  const bx = X(c[nodoB][1]);
+  const by = Y(c[nodoB][0]);
+  return (
+    `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">` +
+    `<rect width="${W}" height="${H}" fill="#0b111c"/>` +
+    `<path d="${fondo}" stroke="#26364f" stroke-width="1.4" fill="none" stroke-linecap="round"/>` +
+    `<path d="${ruta}" stroke="#083f3a" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<path d="${ruta}" stroke="#2ee0c8" stroke-width="4.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
+    rotulos +
+    `<circle cx="${ax}" cy="${ay}" r="8.5" fill="#0b111c" stroke="#2ee0c8" stroke-width="3.6"/><circle cx="${ax}" cy="${ay}" r="2.8" fill="#2ee0c8"/>` +
+    `<circle cx="${bx}" cy="${by}" r="8.5" fill="#0b111c" stroke="#ff4d8d" stroke-width="3.6"/><circle cx="${bx}" cy="${by}" r="2.8" fill="#ff4d8d"/>` +
+    `</svg>`
+  );
+}
+
+/* Calcula la ruta de una carrera. Devuelve null si no hace falta (ya tiene km) o
+   {error} si alguna de las dos direcciones no está en el mapa. */
+async function calcularRutaCarrera(c) {
+  if (!c) return null;
+  if (Number(c.km) > 0) return null;
+  const clave = `${c.origen || ''}|${c.destino || ''}`;
+  if (RUTA.cache.has(clave)) return RUTA.cache.get(clave);
+  const datos = await cargarMapa();
+  if (!datos) return { error: 'mapa' };
+  const A = nodoDeDireccion(datos, c.origen);
+  const B = nodoDeDireccion(datos, c.destino);
+  let r;
+  if (A === null) r = { error: 'origen' };
+  else if (B === null) r = { error: 'destino' };
+  else {
+    const camino = rutaEnGrafo(datos, A.nodo, B.nodo);
+    if (!camino) r = { error: 'sin-paso' };
+    else {
+      const calles = [];
+      for (const [, , nm] of camino.camino) {
+        const nombre = datos.n[nm] || '';
+        if (!nombre) continue;
+        if (calles.length && calles[calles.length - 1][0] === nombre) calles[calles.length - 1][1] += 0;
+        else calles.push([nombre, 0]);
+      }
+      // largos por calle
+      const porCalle = new Map();
+      for (const [a, b, nm] of camino.camino) {
+        const nombre = datos.n[nm] || '';
+        if (!nombre) continue;
+        const d = Math.hypot(
+          (datos.c[b][0] - datos.c[a][0]) * 111320,
+          (datos.c[b][1] - datos.c[a][1]) * 111320 * Math.cos((datos.c[a][0] * Math.PI) / 180),
+        );
+        porCalle.set(nombre, (porCalle.get(nombre) || 0) + d);
+      }
+      const aprox = A.tipo === 'aproximado' || B.tipo === 'aproximado';
+      r = {
+        km: camino.metros / 1000,
+        min: Math.max(1, Math.round((camino.metros / 1000 / 22) * 60)),
+        calles: [...porCalle.entries()],
+        svg: svgDeRuta(datos, camino.camino, A.nodo, B.nodo),
+        aproximado: aprox,
+        cual: aprox
+          ? [A.tipo === 'aproximado' ? c.origen : null, B.tipo === 'aproximado' ? c.destino : null].filter(Boolean)
+          : [],
+      };
+    }
+  }
+  RUTA.cache.set(clave, r);
+  return r;
+}
+
+/* Se llama antes de pintar la carrera: si le falta el km, la ruta ya está lista
+   cuando se abre la ventana, sin que se vea el "calculando". */
+async function prepararRuta(c) {
+  try { await calcularRutaCarrera(c); } catch (e) {}
+}
+function rutaDe(c) {
+  if (!c) return null;
+  const r = RUTA.cache.get(`${c.origen || ''}|${c.destino || ''}`);
+  return r && !r.error ? r : null;
+}
+function faltaDistancia(c) {
+  if (!c) return null;
+  if (Number(c.km) > 0) return null;
+  const r = RUTA.cache.get(`${c.origen || ''}|${c.destino || ''}`);
+  return r && r.error ? r : null;
+}
+
+function bloqueRutaMini(r) {
+  return `<button class="ruta-mini" data-accion="ver-ruta">
+    <div class="ruta-mini-mapa">${r.svg}</div>
+    <div class="ruta-mini-pie">
+      <div>
+        <div class="ruta-mini-km">${numero(r.km)} km${r.aproximado ? ' <span class="marca-aprox">Aproximado</span>' : ''}</div>
+        <span class="ruta-mini-ver">Ver la ruta</span>
+      </div>
+      <div class="ruta-mini-min">${r.min} min</div>
+    </div>
+  </button>`;
+}
+
+function hojaRutaDemo() {
+  const r = RUTA.actual;
+  const med = (d) => (d >= 1000 ? `${numero(d / 1000)} km` : `${Math.round(d)} m`);
+  return `
+  <section class="tarjeta">
+    ${filaVolver('La ruta de esta carrera')}
+    <div class="ruta-mapa">${r.svg}</div>
+    <div class="ruta-total">
+      <div><div class="ruta-km">${numero(r.km)} km</div><div class="suave mini">por calles, no en línea recta</div>${
+        r.aproximado
+          ? `<div class="marca-aprox grande">Aproximado</div><div class="suave mini" style="margin-top:6px">La dirección sin número: ${esc((r.cual || []).join(' y '))}. Usé la calle, no la casa.</div>`
+          : ''
+      }</div>
+      <div class="ruta-min">${r.min} min</div>
+    </div>
+    <div class="ruta-calles">
+      ${r.calles.map(([nm, d]) => `<div class="ruta-linea"><span class="punto-calle"></span><span class="nombre">${esc(nm)}</span><span class="dist">${med(d)}</span></div>`).join('')}
+    </div>
+    <div class="ruta-leyenda"><span class="ley ley-a"></span> Recojo <span class="ley ley-b"></span> Destino</div>
+    <button class="boton grande verde" style="margin-top:16px" data-accion="cerrar-ruta">Listo</button>
+  </section>`;
+}
+function abrirRutaDemo() {
+  if (document.getElementById('ruta-capa')) return;
+  const c = S.carreras.find((x) => x.id === S.editando);
+  const r = rutaDe(c);
+  if (!r) return;
+  RUTA.actual = r;
+  const div = document.createElement('div');
+  div.id = 'ruta-capa';
+  div.className = 'capa completa';
+  div.innerHTML = `<div class="hoja">${hojaRutaDemo()}</div>`;
+  document.body.appendChild(div);
+  div.querySelectorAll('[data-accion]').forEach((b) => { b.onclick = () => accion(b.dataset.accion, b.dataset); });
+  div.addEventListener('click', (e) => { if (e.target === div) div.remove(); });
+}
+
 /* La tabla de valores con la que se estiman los km cuando la carrera no los trae.
    Se abre encima de todo, sin tocar el formulario que el usuario tenga a medio llenar. */
 function hojaTablaKm() {
@@ -4626,6 +4979,8 @@ function abrirTablaKm() {
 /* Al abrir una carrera se lee primero: todos los datos a la vista, sin apretar nada.
    Solo si aprieta "Editar carrera", al final, se abre el formulario. */
 function verCarrera(c) {
+  const demo = rutaDe(c);
+  const falta = faltaDistancia(c);
   const estrellas = estrellasDe(c);
   const km = Number(c.km) || 0;
   const hora = c.sinHora ? 'sin hora' : horaDePlanilla(String(c.fechaHora || '').slice(11, 16));
@@ -4655,19 +5010,47 @@ function verCarrera(c) {
       <div class="bloque-km">
         <label class="etiqueta">Kilometraje de la carrera</label>
         <div class="km-fila">
-          <div class="ver-valor grande numeros" style="flex:1;min-width:0">${km > 0 ? numero(km) : '—'}</div>
+          <div class="ver-valor grande numeros" style="flex:1;min-width:0">${demo ? numero(demo.km) : km > 0 ? numero(km) : '—'}</div>
           <span class="km-unidad">km</span>
         </div>
-        <p class="suave mini" style="margin:6px 0 0">${pieKm}${
-          c.kmFuente === 'estimado' ? ' <button class="enlace-tabla" data-accion="ver-tabla-km">Ver la tabla</button>' : ''
+        <p class="suave mini" style="margin:6px 0 0">${
+          demo
+            ? demo.aproximado
+              ? 'Aproximado: calculado por la calle, no por el número de la casa. No viene de la planilla.'
+              : 'Calculado por la ruta de las calles. No viene de la planilla.'
+            : pieKm
+        }${
+          !demo && c.kmFuente === 'estimado' ? ' <button class="enlace-tabla" data-accion="ver-tabla-km">Ver la tabla</button>' : ''
         }</p>
       </div>
       <div><label class="etiqueta">Estrellas del pasajero</label>
         <div class="ver-estrellas">${filaEstrellas(estrellas)}</div>
       </div>
     </div>
-    ${bloqueGananciasCarrera(c)}
-    ${bloqueEstadoRanking(c)}
+    ${bloqueGananciasCarrera(demo ? { ...c, km: demo.km, kmFuente: 'ruta' } : c)}
+    ${
+      demo
+        ? `<div class="estado-rank"><div class="er-titulo">Conveniencia real</div><div class="er-puesto">Con el km de la ruta entra al ranking del día.</div></div>`
+        : bloqueEstadoRanking(c)
+    }
+    ${
+      demo
+        ? bloqueRutaMini(demo)
+        : falta
+          ? `<div class="aviso-distancia">
+               <strong>Falta distancia</strong>
+               <span>${
+                 falta.error === 'origen'
+                   ? `No pude ubicar en el mapa: ${esc(c.origen || 'el recojo')}.`
+                   : falta.error === 'destino'
+                     ? `No pude ubicar en el mapa: ${esc(c.destino || 'el destino')}.`
+                     : falta.error === 'sin-paso'
+                       ? 'Las dos direcciones están en el mapa, pero no hay camino por calle entre ellas.'
+                       : 'No se pudo cargar el mapa de calles.'
+               } Pásame el pantallazo de InDrive de esta carrera y la corrijo.</span>
+             </div>`
+          : ''
+    }
     <div class="divisor-form">
       <div class="form-titulo">Datos de la carrera</div>
       <div class="ver-datos">${lineas
@@ -4700,12 +5083,18 @@ function formCarrera(c) {
       <div class="bloque-km">
         <label class="etiqueta">Kilometraje de la carrera</label>
         <div class="km-fila">
-          <input class="campo campo-grande numeros" type="number" inputmode="decimal" id="f-km" value="${c?.km ?? ''}" placeholder="0,0" />
+          <input class="campo campo-grande numeros" type="number" inputmode="decimal" id="f-km" value="${c?.km ?? (c && rutaDe(c) ? Math.round(rutaDe(c).km * 10) / 10 : '')}" placeholder="0,0" />
           <span class="km-unidad">km</span>
         </div>
         <p class="suave mini" style="margin:6px 0 0">${
-          c?.km && c?.kmFuente === 'estimado' ? 'Estimado con tu tabla. Si lo corriges, manda lo que pongas aquí.' : c?.km ? 'De la planilla.' : 'Sin km no se puede calcular la ganancia real.'
-        }${c?.kmFuente === 'estimado' ? ' <button class="enlace-tabla" data-accion="ver-tabla-km">Ver la tabla</button>' : ''}</p>
+          c && rutaDe(c)
+            ? (rutaDe(c).aproximado
+                ? 'Aproximado por la calle, no por el número. Si lo corriges, manda lo que pongas aquí.'
+                : 'Calculado por la ruta de las calles. Si lo corriges, manda lo que pongas aquí.')
+            : c?.km && c?.kmFuente === 'estimado' ? 'Estimado con tu tabla. Si lo corriges, manda lo que pongas aquí.' : c?.km ? 'De la planilla.' : 'Sin km no se puede calcular la ganancia real.'
+        }${
+          c && rutaDe(c) ? ' <button class="enlace-tabla" data-accion="ver-ruta">Ver la ruta</button>' : c?.kmFuente === 'estimado' ? ' <button class="enlace-tabla" data-accion="ver-tabla-km">Ver la tabla</button>' : ''
+        }</p>
       </div>
       <div><label class="etiqueta">Estrellas del pasajero</label>
         <div class="estrellas-picker" id="f-estrellas-picker">
@@ -4716,7 +5105,7 @@ function formCarrera(c) {
         <p class="suave mini" style="margin:6px 0 0">Si no le bajas, queda en 5 estrellas.</p>
       </div>
     </div>
-    ${c ? bloqueGananciasCarrera(c) : ''}
+    ${c ? bloqueGananciasCarrera(c && rutaDe(c) ? { ...c, km: rutaDe(c).km, kmFuente: 'ruta' } : c) : ''}
     ${c ? bloqueEstadoRanking(c) : ''}
     <div class="divisor-form">
       <div class="form-titulo">Datos de la carrera</div>
@@ -5343,10 +5732,24 @@ async function accion(nombre, datos) {
       pintarCapa();
       break;
     }
-    case 'editar':
+    case 'editar': {
       S.editando = datos.id;
       S.editandoModo = 'ver';
+      await prepararRuta(S.carreras.find((x) => x.id === datos.id));
       pintarCapa();
+      break;
+    }
+    case 'guardar-sin-distancia': {
+      S.forzarSinKm = true;
+      const b = document.querySelector('[data-accion="guardar-carrera"]');
+      if (b) b.click();
+      break;
+    }
+    case 'ver-ruta':
+      abrirRutaDemo();
+      break;
+    case 'cerrar-ruta':
+      document.getElementById('ruta-capa')?.remove();
       break;
     case 'ver-tabla-km':
       abrirTablaKm();
@@ -5356,6 +5759,8 @@ async function accion(nombre, datos) {
       break;
     case 'editar-carrera':
       S.editandoModo = 'editar';
+      S.forzarSinKm = false;
+      await prepararRuta(S.carreras.find((x) => x.id === S.editando));
       pintarCapa();
       break;
     case 'volver-dia':
@@ -5399,6 +5804,7 @@ async function accion(nombre, datos) {
       const c = guardarDesdeFormulario(previa);
       if (!c) return;
       await guardarCarrera(c);
+      S.forzarSinKm = false;
       S.editando = null;
       S.editandoModo = 'ver';
       const veniaDeDia = S.fechaNueva || S.diaDetalle;
@@ -5521,6 +5927,22 @@ async function accion(nombre, datos) {
   }
 }
 
+/* Aviso rojo al agregar una carrera sin distancia: no la deja guardar tranquilo. */
+function mostrarFaltaDistancia() {
+  if (document.getElementById('aviso-distancia-form')) return;
+  const btn = document.querySelector('[data-accion="guardar-carrera"]');
+  if (!btn) return;
+  const div = document.createElement('div');
+  div.id = 'aviso-distancia-form';
+  div.className = 'aviso-distancia';
+  div.innerHTML = `<strong>Falta distancia</strong>
+    <span>Esta carrera no tiene kilometraje y el mapa no pudo sacarlo de las direcciones. Escribe el km, o guárdala sin distancia y corrígela después.</span>
+    <button class="boton rojo" data-accion="guardar-sin-distancia" style="margin-top:10px">Guardar sin distancia</button>`;
+  btn.parentNode.insertBefore(div, btn);
+  div.querySelectorAll('[data-accion]').forEach((b) => { b.onclick = () => accion(b.dataset.accion, b.dataset); });
+  try { div.scrollIntoView({ block: 'center' }); } catch (e) {}
+}
+
 function guardarDesdeFormulario(base) {
   const hora = $('#f-hora').value;
   const origen = $('#f-origen').value.trim();
@@ -5529,6 +5951,13 @@ function guardarDesdeFormulario(base) {
   const tarifa = aNumero($('#f-tarifa').value);
   if (!origen && !destino) { avisar('Falta el sector de origen o de destino.'); return null; }
   if (!cancelada && tarifa === null) { avisar('Falta la tarifa de la carrera.'); return null; }
+  const kmForm = aNumero($('#f-km').value);
+  // Sin km no se guarda tranquilo: primero el aviso rojo (Denni, 2-ene).
+  if (!cancelada && !(kmForm > 0) && !S.forzarSinKm) {
+    mostrarFaltaDistancia();
+    avisar('Falta distancia en esta carrera.');
+    return null;
+  }
   const pagoActivo = document.querySelector('[data-accion="pago"].activo');
   const j = activa();
   // La hora de inicio y la de término se guardan solas al anotar la carrera: la de
