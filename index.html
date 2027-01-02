@@ -1339,6 +1339,40 @@ textarea.campo { width: 100%; resize: vertical; font: inherit; line-height: 1.35
 :root:not([data-tema="oscuro"]) .rank-fila.justa .rank-valor,
 :root:not([data-tema="oscuro"]) .rank-fila.justa .rank-puesto { color: #b3365a; }
 
+
+/* ---- clasificación en vivo y veredicto del día ---- */
+.chip-clase {
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--borde-vidrio);
+  color: var(--suave);
+  text-transform: uppercase;
+}
+.chip-clase.buena { color: #06251f; background: linear-gradient(135deg, #31ecc0, #5ce0ff); border-color: transparent; font-weight: 800; }
+.chip-clase.justa { color: #ff8099; border-color: rgba(255, 128, 153, 0.45); }
+:root:not([data-tema="oscuro"]) .chip-clase.justa { color: #b3365a; border-color: rgba(179, 54, 90, 0.35); }
+.veredicto {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--borde-vidrio);
+  background: var(--hoja);
+}
+.veredicto .v-linea { font-size: 14px; color: var(--tinta); }
+.veredicto .v-linea b { font-weight: 800; }
+.veredicto .v-compara { font-size: 11.5px; color: var(--suave); }
+.veredicto.verde { border-color: rgba(49, 236, 192, 0.5); }
+.veredicto.verde .v-linea b:first-child { color: #2ee6a8; }
+.veredicto.rojo { border-color: rgba(255, 128, 153, 0.45); }
+.veredicto.rojo .v-linea b:first-child { color: #ff8099; }
+:root:not([data-tema="oscuro"]) .veredicto.rojo .v-linea b:first-child { color: #b3365a; }
+:root:not([data-tema="oscuro"]) .veredicto.verde .v-linea b:first-child { color: #0a8a74; }
+
 </style>
   </head>
   <body>
@@ -2390,6 +2424,69 @@ async function compartirCambio() {
   avisoCambio(ok ? 'Copiado. Pégalo en el chat de Instinct.' : 'No se pudo copiar. Mantén apretado el texto y cópialo a mano.');
 }
 
+/* ---------- clasificación en vivo de cada carrera y veredicto del día ---------- */
+let CACHE_RANKING = {};
+function rankingDeDia(iso) {
+  if (!CACHE_RANKING[iso]) CACHE_RANKING[iso] = rankingDelDia(cuentaDelDia(iso));
+  return CACHE_RANKING[iso];
+}
+function clasificacionDe(c) {
+  if (!c || c.estado === 'cancelada') return null;
+  const r = rankingDeDia(diaTurno(c));
+  const i = r.porKm.findIndex((x) => x.c.id === c.id);
+  if (i < 0) return null;
+  if (i === 0) return 'buena';
+  if (r.porKm.length >= 4 && i >= r.porKm.length - 3) return 'justa';
+  return 'normal';
+}
+function chipClasificacion(c) {
+  const cl = clasificacionDe(c);
+  if (!cl) return '';
+  return `<span class="chip-clase ${cl}">${cl}</span>`;
+}
+/* Su promedio de los últimos 30 días, sin contar el día que se está mirando. */
+function promedioPorKm30(iso) {
+  const desde = isoResta(iso, 30);
+  const dias = new Set(
+    S.carreras.filter((c) => c.estado !== 'cancelada').map((c) => diaTurno(c)).filter((d) => d >= desde && d < iso)
+  );
+  let neto = 0;
+  let km = 0;
+  for (const d of dias) {
+    const cd = cuentaDelDia(d);
+    if (cd.neto === null || !(cd.km > 0)) continue;
+    neto += cd.neto;
+    km += cd.km;
+  }
+  return km > 0 ? neto / km : null;
+}
+function veredictoDia(iso) {
+  const r = rankingDeDia(iso);
+  if (!r.porKm.length) return null;
+  const km = r.porKm.reduce((s, x) => s + (Number(x.c.km) || 0), 0);
+  const neto = r.porKm.reduce((s, x) => s + x.neto, 0);
+  if (!(km > 0)) return null;
+  const porKm = neto / km;
+  const bajo = r.porKm.filter((x) => x.bajoTabla).length;
+  const prom = promedioPorKm30(iso);
+  let color = 'gris';
+  let compara = 'Todavía no hay con qué comparar.';
+  if (prom !== null && prom > 0) {
+    const dif = (porKm - prom) / prom;
+    color = dif > 0.03 ? 'verde' : dif < -0.03 ? 'rojo' : 'gris';
+    compara = `${dif >= 0 ? '+' : ''}${Math.round(dif * 100)}% contra tu promedio de 30 días (${pesos(prom)} por km)`;
+  }
+  return { porKm, bajo, total: r.porKm.length, prom, color, compara };
+}
+function bloqueVeredicto(iso) {
+  const v = veredictoDia(iso);
+  if (!v) return '';
+  return `<div class="veredicto ${v.color}">
+    <span class="v-linea">Hoy: <b>${pesos(v.porKm)}</b> por km · <b>${v.bajo} de ${v.total}</b> bajo tabla</span>
+    <span class="v-compara">${esc(v.compara)}</span>
+  </div>`;
+}
+
 function filaCarrera(c, conFecha, avisarKm, sinCanal) {
   const cancelada = c.estado === 'cancelada';
   const nombre = (c.pasajero || '').trim();
@@ -2412,6 +2509,7 @@ function filaCarrera(c, conFecha, avisarKm, sinCanal) {
           ${avisarKm && !cancelada && !(Number(c.km) > 0) ? '<span class="etiqueta-falta">sin km</span>' : ''}
           ${sinCanal ? '' : `<span class="pastilla">${esc(c.origenDato === 'driver' ? 'InDrive' : c.origenDato)}</span>`}
           ${est ? filaEstrellas(est) : ''}
+          ${chipClasificacion(c)}
         </span>
         <span class="ruta" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
           ${ruta}
@@ -2700,7 +2798,13 @@ function minutosDeCarrera(c) {
   const m = aNumero(c.minutosPlanilla);
   if (m !== null && m > 0) return m;
   const t = aNumero(c.minutos);
-  return t !== null && t > 0 ? t : null;
+  if (t !== null && t > 0) return t;
+  // Si la carrera se anotó desde el teléfono, la app guarda la hora de inicio y la
+  // de término: de ahí sale la duración real.
+  const i = c.horaInicio ? new Date(c.horaInicio).getTime() : NaN;
+  const f = c.horaFin ? new Date(c.horaFin).getTime() : NaN;
+  if (isFinite(i) && isFinite(f) && f > i) return Math.round((f - i) / 60000);
+  return null;
 }
 
 function rankingDelDia(cuenta) {
@@ -2811,6 +2915,7 @@ function bloqueRanking(iso) {
   ].filter(Boolean);
   return `<section class="tarjeta tarjeta-rank" style="margin-top:12px">
     <div class="fila"><h3 style="margin:0;font-size:15px">Ranking del día</h3><span class="cuenta">${orden === 'hora' ? `${lista.length} de ${r.total}` : `${lista.length}${lista.length === 1 ? ' carrera' : ' carreras'}`}</span></div>
+    ${bloqueVeredicto(iso)}
     <p class="suave mini" style="margin:6px 0 8px">Lo que deja cada carrera: tarifa más propina, menos comisión y menos la bencina de sus km.</p>
     <div class="chips-rank">
       <button class="chip-inicio${orden === 'km' ? ' activo' : ''}" data-accion="orden-ranking" data-orden="km">Por km</button>
@@ -4352,6 +4457,7 @@ function vistaAjustes() {
 
 /* ---------- pintado ---------- */
 function render() {
+  CACHE_RANKING = {};
   $('#fecha-hoy').textContent = fechaBonita(hoyISO());
   const avisoRespaldo = $('#aviso-respaldo');
   if (avisoRespaldo) {
@@ -4378,6 +4484,7 @@ function render() {
 }
 
 function pintarCapa() {
+  CACHE_RANKING = {};
   const capa = $('#capa');
   if (S.pedirCambio) { pintarPedirCambio(capa); return; }
   if (S.metaEdit) {
@@ -4989,6 +5096,18 @@ function guardarDesdeFormulario(base) {
   if (!cancelada && tarifa === null) { avisar('Falta la tarifa de la carrera.'); return null; }
   const pagoActivo = document.querySelector('[data-accion="pago"].activo');
   const j = activa();
+  // La hora de inicio y la de término se guardan solas al anotar la carrera: la de
+  // inicio es la hora del viaje y la de término es el momento en que se guarda. Solo
+  // se pone el término si la diferencia es creíble (entre 1 minuto y 3 horas): una
+  // carrera vieja anotada días después no inventa una duración de 40 horas.
+  const ahoraIso = new Date().toISOString();
+  const inicioCarrera = cancelada ? null : (base?.horaInicio || (hora.length === 16 ? hora + ':00' : ahoraIso));
+  let finCarrera = base?.horaFin || null;
+  if (!cancelada && !finCarrera && inicioCarrera) {
+    const t0 = new Date(inicioCarrera).getTime();
+    const dif = Date.now() - t0;
+    if (isFinite(t0) && dif > 60000 && dif < 3 * 3600000) finCarrera = ahoraIso;
+  }
   return {
     id: base?.id ?? nuevoId(),
     jornadaId: base?.jornadaId ?? j?.id ?? null,
@@ -5003,8 +5122,8 @@ function guardarDesdeFormulario(base) {
     propina: cancelada ? 0 : aNumero($('#f-propina').value) ?? 0,
     km: aNumero($('#f-km').value),
     minutos: aNumero($('#f-min').value),
-    horaInicio: null,
-    horaFin: null,
+    horaInicio: inicioCarrera,
+    horaFin: finCarrera,
     estado: cancelada ? 'cancelada' : 'terminada',
     canceladaPor: null,
     comision: base?.comision ?? null,
