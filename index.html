@@ -1487,7 +1487,9 @@ textarea.campo { width: 100%; resize: vertical; font: inherit; line-height: 1.35
 }
 .btn-volver svg { width: 22px; height: 22px; }
 .btn-volver:active { transform: scale(0.95); }
-.ver-pasajero { font-size: 26px; font-weight: 800; color: var(--tinta); line-height: 1.15; margin-top: 2px; }
+.fila-nombre { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
+.fila-nombre .btn-volver { width: 42px; height: 42px; }
+.ver-pasajero { font-size: 27px; font-weight: 800; color: var(--tinta); line-height: 1.1; margin: 0; min-width: 0; }
 .ver-cancelada { margin-top: 8px; font-size: 13px; font-weight: 700; color: #ff9db1; }
 :root:not([data-tema="oscuro"]) .ver-cancelada { color: #b3365a; }
 .ver-valor {
@@ -5066,8 +5068,10 @@ function verCarrera(c) {
     : km > 0 ? 'De la planilla.' : 'Sin km no se puede calcular la ganancia real.';
   return `
   <section class="tarjeta form-carrera ver-carrera">
-    ${filaVolver('')}
-    <div class="ver-pasajero">${esc(c.pasajero || 'Sin nombre')}</div>
+    <div class="fila-nombre">
+      <div class="ver-pasajero">${esc(c.pasajero || 'Sin nombre')}</div>
+      <button class="btn-volver" data-accion="cerrar-edicion" aria-label="Volver">${ICO.atras}</button>
+    </div>
     ${c.estado === 'cancelada' ? '<div class="ver-cancelada">Carrera cancelada</div>' : ''}
     <div class="columna" style="margin-top:12px">
       <div class="bloque-recorrido">
@@ -5140,9 +5144,11 @@ function formCarrera(c) {
   const notaPlanilla = comentarioSuyo(c?.notas);
   return `
   <section class="tarjeta form-carrera">
-    ${filaVolver(c ? '' : 'Nueva carrera')}
-    <div class="columna" style="margin-top:12px">
-      <div><label class="etiqueta">Pasajero</label><input class="campo campo-grande" id="f-pasajero" value="${esc(c?.pasajero ?? '')}" placeholder="Nombre o apodo" /></div>
+    <div class="columna">
+      ${c
+        ? `<div class="fila-nombre"><label class="etiqueta" style="margin:0">Pasajero</label><button class="btn-volver" data-accion="cerrar-edicion" aria-label="Volver">${ICO.atras}</button></div>`
+        : filaVolver('Nueva carrera')}
+      <div><input class="campo campo-grande" id="f-pasajero" value="${esc(c?.pasajero ?? '')}" placeholder="Nombre o apodo" /></div>
       <div class="bloque-recorrido">
         <div><label class="etiqueta">Desde (recojo)</label><input class="campo" id="f-origen" value="${esc(c?.origen ?? '')}" placeholder="Cancha Rayada" /></div>
         <div class="flecha-recorrido">↓</div>
