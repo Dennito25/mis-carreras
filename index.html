@@ -5524,8 +5524,10 @@ function verCarrera(c) {
     ${c.estado === 'cancelada' ? '<div class="ver-cancelada">Carrera cancelada</div>' : ''}
     ${
       c.pendienteEnvio
-        ? `<p class="aviso-dif-km">Guardado en el teléfono, falta subirlo a la planilla.${
-            c.envioError ? ` La planilla dijo: ${esc(c.envioError)}.` : ''
+        ? `<p class="aviso-dif-km">${
+            c.envioNoAcepta
+              ? 'El cambio quedó guardado en el teléfono. La planilla todavía no acepta cambios desde la app.'
+              : `Guardado en el teléfono, falta subirlo a la planilla.${c.envioError ? ` La planilla dijo: ${esc(c.envioError)}` : ''}`
           } Se reintenta al sincronizar.</p>`
         : ''
     }
@@ -6743,13 +6745,13 @@ async function cambiarNota(c, texto) {
 async function enviarCarrera(c, accion, incluirKm = true) {
   const r = await enviarPlanilla(accion, c, incluirKm);
   if (r && r.ok) {
-    await guardarCarrera({ ...c, idPlanilla: c.idPlanilla || r.id, pendienteEnvio: false, enviadaEn: new Date().toISOString(), envioError: null });
+    await guardarCarrera({ ...c, idPlanilla: c.idPlanilla || r.id, pendienteEnvio: false, enviadaEn: new Date().toISOString(), envioError: null, envioNoAcepta: false });
     return { ok: true };
   }
   // El cambio NO se pierde: queda guardado en el teléfono y se reintenta al sincronizar.
   const motivo = (r && r.error) || 'no hubo respuesta';
   const raro = /respuesta rara|sin conexión|no hubo respuesta/i.test(motivo);
-  await guardarCarrera({ ...c, pendienteEnvio: true, envioError: motivo });
+  await guardarCarrera({ ...c, pendienteEnvio: true, envioError: raro ? null : motivo, envioNoAcepta: raro });
   return { ok: false, error: motivo, raro };
 }
 
