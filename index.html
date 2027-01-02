@@ -5301,6 +5301,24 @@ function rotulosDelMapa(datos, X, Y, caja, camino, nodos, o) {
   return { antes, despues };
 }
 
+/* Estilos del mapa. Todos con el fondo oscuro de la app y la ruta y los puntos
+   siempre por encima de las calles. El estilo se elige con ?estilo= en la dirección
+   (sirve para comparar); sin nada, va el de siempre. */
+const ESTILOS_MAPA = {
+  actual: { fondo: '#0b111c', calle: '#26364f', calleAncho: 1.4, halo: '#083f3a', haloAncho: 10, ruta: '#2ee0c8', rutaAncho: 4.8, puntoR: 8.5, puntoAncho: 3.6, puntoDentro: 2.8, nombres: true },
+  minimal: { fondo: '#0b111c', calle: '#1a2230', calleAncho: 1, halo: '#0a3a35', haloAncho: 8.5, ruta: '#2ee0c8', rutaAncho: 4.2, puntoR: 8, puntoAncho: 3.4, puntoDentro: 2.6, nombres: false },
+  contraste: { fondo: '#080f18', calle: '#3d5273', calleAncho: 2, halo: '#0d6b60', haloAncho: 15, ruta: '#5cf6df', rutaAncho: 6.6, puntoR: 11.5, puntoAncho: 4.6, puntoDentro: 3.8, nombres: true },
+  plano: { fondo: '#0b111c', calle: '#6b7f9c', calleAncho: 1.15, halo: '#0a3a35', haloAncho: 9, ruta: '#2ee0c8', rutaAncho: 4.4, puntoR: 8.5, puntoAncho: 3.4, puntoDentro: 2.8, nombres: true },
+};
+let ESTILO_MAPA = 'actual';
+function estiloDelMapa() {
+  try {
+    const pedido = new URLSearchParams(location.search).get('estilo');
+    if (pedido && ESTILOS_MAPA[pedido]) return pedido;
+  } catch (e) {}
+  return 'actual';
+}
+
 /* El mapa chico de la tarjeta es una franja: se dibuja con la misma forma de la
    franja (360x132) para que la ruta entre completa y no se corte arriba ni abajo. */
 const VISTA_MAPA = {
@@ -5341,17 +5359,19 @@ function svgDeRuta(datos, camino, nodoA, nodoB, vista) {
   const ay = Y(c[nodoA][0]);
   const bx = X(c[nodoB][1]);
   const by = Y(c[nodoB][0]);
-  const rot = rotulosDelMapa(datos, X, Y, { latmin, latmax, lonmin, lonmax }, camino, [[ax, ay], [bx, by]], vistaMapa);
+  const est = ESTILOS_MAPA[estiloDelMapa()] || ESTILOS_MAPA.actual;
+  const vistaRot = est.nombres ? vistaMapa : { ...vistaMapa, max: 0, rutaMax: 0 };
+  const rot = rotulosDelMapa(datos, X, Y, { latmin, latmax, lonmin, lonmax }, camino, [[ax, ay], [bx, by]], vistaRot);
   return (
     `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">` +
-    `<rect width="${W}" height="${H}" fill="#0b111c"/>` +
-    `<path d="${fondo}" stroke="#26364f" stroke-width="1.4" fill="none" stroke-linecap="round"/>` +
+    `<rect width="${W}" height="${H}" fill="${est.fondo}"/>` +
+    `<path d="${fondo}" stroke="${est.calle}" stroke-width="${est.calleAncho}" fill="none" stroke-linecap="round"/>` +
     rot.antes.join('') +
-    `<path d="${ruta}" stroke="#083f3a" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
-    `<path d="${ruta}" stroke="#2ee0c8" stroke-width="4.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<path d="${ruta}" stroke="${est.halo}" stroke-width="${est.haloAncho}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<path d="${ruta}" stroke="${est.ruta}" stroke-width="${est.rutaAncho}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
     rot.despues.join('') +
-    `<circle cx="${ax}" cy="${ay}" r="8.5" fill="#0b111c" stroke="#2ee0c8" stroke-width="3.6"/><circle cx="${ax}" cy="${ay}" r="2.8" fill="#2ee0c8"/>` +
-    `<circle cx="${bx}" cy="${by}" r="8.5" fill="#0b111c" stroke="#ff4d8d" stroke-width="3.6"/><circle cx="${bx}" cy="${by}" r="2.8" fill="#ff4d8d"/>` +
+    `<circle cx="${ax}" cy="${ay}" r="${est.puntoR}" fill="${est.fondo}" stroke="${est.ruta}" stroke-width="${est.puntoAncho}"/><circle cx="${ax}" cy="${ay}" r="${est.puntoDentro}" fill="${est.ruta}"/>` +
+    `<circle cx="${bx}" cy="${by}" r="${est.puntoR}" fill="${est.fondo}" stroke="#ff4d8d" stroke-width="${est.puntoAncho}"/><circle cx="${bx}" cy="${by}" r="${est.puntoDentro}" fill="#ff4d8d"/>` +
     `</svg>`
   );
 }
