@@ -1,4 +1,4 @@
-const CACHE = 'mis-carreras-v92';
+const CACHE = 'mis-carreras-v93';
 const BASE = self.registration.scope;
 
 self.addEventListener('install', (evento) => {
@@ -14,7 +14,7 @@ self.addEventListener('activate', (evento) => {
   evento.waitUntil(
     caches
       .keys()
-      .then((claves) => Promise.all(claves.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((claves) => Promise.all(claves.filter((k) => k !== CACHE && k !== 'rutero-mapa-v1').map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -26,6 +26,13 @@ self.addEventListener('fetch', (evento) => {
   if (url.origin !== self.location.origin) return;
 
   const esNavegacion = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('index.html');
+  // Los JSON del mapa no se guardan acá (tienen su propia copia en la app) y nunca
+  // se responde con el index.html: si fallan, que falle el JSON y la app lo avise.
+  const esJson = url.pathname.endsWith('.json');
+  if (esJson) {
+    evento.respondWith(fetch(req).catch(() => new Response('{"error":"sin conexion"}', { status: 503, headers: { 'Content-Type': 'application/json' } })));
+    return;
+  }
   // Los datos del repo (datos/valores_netos.csv) van siempre a la red primero: si la
   // lista cambia en GitHub, la app tiene que verla, no quedarse con la copia vieja.
   const esDato = url.pathname.indexOf('/datos/') >= 0;
@@ -33,8 +40,10 @@ self.addEventListener('fetch', (evento) => {
     evento.respondWith(
       fetch(req)
         .then((res) => {
-          const copia = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copia));
+          if (res && res.ok) {
+            const copia = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copia));
+          }
           return res;
         })
         .catch(() => caches.match(req)),
