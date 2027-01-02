@@ -5405,7 +5405,12 @@ function svgDeRuta(datos, camino, nodoA, nodoB, vista) {
   const bx = X(c[nodoB][1]);
   const by = Y(c[nodoB][0]);
   const est = ESTILOS_MAPA[estiloDelMapa()] || ESTILOS_MAPA.actual;
-  const vistaRot = est.nombres ? { ...vistaMapa, W, H, banda } : { ...vistaMapa, W, H, banda, max: 0, rutaMax: 0 };
+  // En la tarjeta chica el SVG se recorta un poco a los lados para llenar el ancho,
+  // así que los nombres necesitan más aire o se cortan en el borde.
+  const margenRot = vista === 'chico' ? vistaMapa.margen + 14 : vistaMapa.margen;
+  const vistaRot = est.nombres
+    ? { ...vistaMapa, W, H, banda, margen: margenRot }
+    : { ...vistaMapa, W, H, banda, margen: margenRot, max: 0, rutaMax: 0 };
   const rot = rotulosDelMapa(datos, X, Y, { latmin, latmax, lonmin, lonmax }, camino, [[ax, ay], [bx, by]], vistaRot);
   return (
     `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">` +
