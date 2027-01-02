@@ -1456,6 +1456,15 @@ textarea.campo { width: 100%; resize: vertical; font: inherit; line-height: 1.35
   gap: 6px;
 }
 .bloque-recorrido .flecha-recorrido { text-align: center; color: var(--turquesa); font-weight: 800; font-size: 15px; line-height: 1; }
+.bloque-km {
+  background: var(--hoja);
+  border: 1px solid var(--borde-vidrio);
+  border-radius: 16px;
+  padding: 12px;
+}
+.bloque-km .km-fila { display: flex; align-items: center; gap: 8px; }
+.bloque-km .km-fila .campo { flex: 1; min-width: 0; }
+.bloque-km .km-unidad { font-size: 15px; font-weight: 700; color: var(--tinta2); }
 .ganancias { display: flex; gap: 10px; margin-top: 12px; }
 .gan-item { flex: 1; min-width: 0; background: var(--papel); border: 1px solid var(--linea); border-radius: 16px; padding: 12px; }
 .gan-rot { font-size: 12px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--tinta2); }
@@ -4553,6 +4562,16 @@ function formCarrera(c) {
         <div class="flecha-recorrido">↓</div>
         <div><label class="etiqueta">Hasta (destino)</label><input class="campo" id="f-destino" value="${esc(c?.destino ?? '')}" placeholder="Mercado Agro" /></div>
       </div>
+      <div class="bloque-km">
+        <label class="etiqueta">Kilometraje de la carrera</label>
+        <div class="km-fila">
+          <input class="campo campo-grande numeros" type="number" inputmode="decimal" id="f-km" value="${c?.km ?? ''}" placeholder="0,0" />
+          <span class="km-unidad">km</span>
+        </div>
+        <p class="suave mini" style="margin:6px 0 0">${
+          c?.km && c?.kmFuente === 'estimado' ? 'Estimado con tu tabla. Si lo corriges, manda lo que pongas aquí.' : c?.km ? 'De la planilla.' : 'Sin km no se puede calcular la ganancia real.'
+        }</p>
+      </div>
       <div><label class="etiqueta">Estrellas del pasajero</label>
         <div class="estrellas-picker" id="f-estrellas-picker">
           ${[1, 2, 3, 4, 5]
@@ -4580,11 +4599,7 @@ function formCarrera(c) {
             <button class="boton chico ${c?.pago === 'transferencia' ? 'activo' : ''}" data-accion="pago" data-pago="transferencia">Transferencia</button>
           </div>
         </div>
-        <div class="grilla2">
-          <div><label class="etiqueta">Km</label><input class="campo numeros" type="number" inputmode="decimal" id="f-km" value="${c?.km ?? ''}" placeholder="opcional" />
-            ${c?.km && c?.kmFuente === 'estimado' ? '<p class="suave mini" style="margin:4px 0 0">Estimado con tu tabla</p>' : c?.km ? '<p class="suave mini" style="margin:4px 0 0">De la planilla</p>' : ''}</div>
-          <div><label class="etiqueta">Minutos</label><input class="campo numeros" type="number" inputmode="numeric" id="f-min" value="${c?.minutos ?? ''}" placeholder="opcional" /></div>
-        </div>
+        <div><label class="etiqueta">Minutos</label><input class="campo numeros" type="number" inputmode="numeric" id="f-min" value="${c?.minutos ?? ''}" placeholder="opcional" /></div>
         ${c ? bloqueNota(c, notaPlanilla) : ''}
         <div><label class="etiqueta">${notaPlanilla ? 'Nota tuya, aparte de la de la planilla' : 'Notas'}</label><textarea class="campo" id="f-notas" placeholder="${notaPlanilla ? 'Opcional' : 'Lo que quieras recordar'}">${esc(notaPlanilla ? '' : c?.notas ?? '')}</textarea></div>
         <button class="boton chico ${c?.estado === 'cancelada' ? 'rojo' : ''}" data-accion="cancelada" id="btn-cancelada">${
@@ -4681,6 +4696,11 @@ function vistaAjustes() {
       <button class="boton" data-accion="abrir-tema">Día o noche: <strong>${S.ajustes.tema === 'auto' ? 'Automático' : S.ajustes.tema === 'claro' ? 'Siempre claro' : 'Siempre oscuro'}</strong></button>
       <button class="boton verde" data-accion="guardar-ajustes">Guardar ajustes</button>
     </div>
+  </section>
+  <section class="tarjeta">
+    <h3>Versión de la app</h3>
+    <p class="suave chico" style="margin:0 0 12px">Estás en <strong id="ver-app" style="color:var(--tinta)">${VERSION_APP || '…'}</strong>. Si salió una nueva, aprieta Actualizar: baja la última y recarga. Tus carreras y tus datos no se tocan.</p>
+    <button class="boton" id="btn-actualizar" data-accion="actualizar-app">Actualizar</button>
   </section>
   <section class="tarjeta">
     <h3>Conexión con la planilla</h3>
@@ -5311,6 +5331,9 @@ async function accion(nombre, datos) {
       S.ajustes = { ...S.ajustes, montosNetos: !S.ajustes.montosNetos };
       render();
       break;
+    case 'actualizar-app':
+      actualizarApp();
+      break;
     case 'guardar-ajustes': {
       const nombre = $('#a-nombre').value.trim() || 'Denni';
       const comisionPct = aNumero($('#a-comision').value) ?? PCT_COMISION_POR_DEFECTO;
@@ -5929,6 +5952,54 @@ function quitarCarga() {
   setTimeout(() => c.remove(), 320);
 }
 
+/* ---------- versión publicada y botón de actualizar ----------
+   La versión sale del nombre del caché del service worker (sw.js), que cambia con
+   cada publicación. Actualizar borra el caché y el service worker y recarga, así
+   baja la última versión sin cerrar la app a mano. Los datos (carreras, turnos,
+   ajustes) viven en IndexedDB y no se tocan. */
+let VERSION_APP = '';
+async function versionPublicada() {
+  try {
+    const r = await fetch('sw.js?cb=' + Date.now(), { cache: 'no-store' });
+    const t = await r.text();
+    const m = t.match(/mis-carreras-(v\d+)/);
+    return m ? m[1] : null;
+  } catch (e) {
+    return null;
+  }
+}
+async function cargarVersion() {
+  const v = await versionPublicada();
+  if (!v) return;
+  VERSION_APP = v;
+  const el = document.getElementById('ver-app');
+  if (el) el.textContent = v;
+}
+async function actualizarApp() {
+  const el = document.getElementById('ver-app');
+  const btn = document.getElementById('btn-actualizar');
+  if (el) el.textContent = 'buscando…';
+  if (btn) btn.disabled = true;
+  const v = await versionPublicada();
+  if (v) VERSION_APP = VERSION_APP || v;
+  if (el) el.textContent = v || VERSION_APP || 'sin datos';
+  if (btn) btn.textContent = v && v !== VERSION_APP ? `Hay ${v}: actualizando…` : 'Ya estás al día: recargando…';
+  await new Promise((r) => setTimeout(r, 800));
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
+    if (window.caches) {
+      const ks = await caches.keys();
+      await Promise.all(ks.map((k) => caches.delete(k)));
+    }
+  } catch (e) {}
+  const u = new URL(location.href);
+  u.searchParams.set('r', String(Date.now()));
+  location.replace(u.toString());
+}
+
 async function iniciar() {
   render();
   const [ajustes, jornadas, carreras] = await Promise.all([DB.leerAjustes(), DB.todos('jornadas'), DB.todos('carreras')]);
@@ -6024,6 +6095,7 @@ iniciar();
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
+cargarVersion();
 
 
 /* ---------- deslizar entre pantallas ---------- */
