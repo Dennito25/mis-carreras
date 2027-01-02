@@ -5189,7 +5189,7 @@ function rotulosDelMapa(datos, X, Y, caja, camino, nodos, o) {
   };
   const choca = (b) =>
     libres.some((c) => !(b.x1 < c.x0 - 3 || b.x0 > c.x1 + 3 || b.y1 < c.y0 - 3 || b.y0 > c.y1 + 3));
-  const cabe = (b) => b.x0 >= o.margen && b.x1 <= 360 - o.margen && b.y0 >= o.banda[0] && b.y1 <= o.banda[1];
+  const cabe = (b) => b.x0 >= o.margen && b.x1 <= o.W - o.margen && b.y0 >= o.banda[0] && b.y1 <= o.banda[1];
   const tapaPunto = (b) => nodos.some(([x, y]) => x > b.x0 - 12 && x < b.x1 + 12 && y > b.y0 - 12 && y < b.y1 + 12);
   const texto = (t, x, by, fs, color, peso) =>
     `<text class="rotulo-calle" x="${Math.round(x)}" y="${Math.round(by)}" fill="${color}" font-size="${fs}" font-weight="${peso}" font-family="system-ui,-apple-system,sans-serif" text-anchor="middle" style="paint-order:stroke" stroke="#0b111c" stroke-width="${Math.round(fs * 0.34 * 10) / 10}" stroke-linejoin="round">${esc(t)}</text>`;
@@ -5237,7 +5237,7 @@ function rotulosDelMapa(datos, X, Y, caja, camino, nodos, o) {
     const y1 = Y(pa[0]);
     const x2 = X(pb[1]);
     const y2 = Y(pb[0]);
-    if (Math.max(x1, x2) < -20 || Math.min(x1, x2) > 380 || Math.max(y1, y2) < -20 || Math.min(y1, y2) > 320) continue;
+    if (Math.max(x1, x2) < -20 || Math.min(x1, x2) > o.W + 20 || Math.max(y1, y2) < -20 || Math.min(y1, y2) > o.H + 20) continue;
     let g = porTexto.get(t);
     if (!g) porTexto.set(t, (g = { p, tramos: [] }));
     g.tramos.push({ a, b });
@@ -5267,9 +5267,11 @@ function rotulosDelMapa(datos, X, Y, caja, camino, nodos, o) {
   return { antes, despues };
 }
 
+/* El mapa chico de la tarjeta es una franja: se dibuja con la misma forma de la
+   franja (360x132) para que la ruta entre completa y no se corte arriba ni abajo. */
 const VISTA_MAPA = {
-  chico: { max: 2, fs: 11, minRun: 58, margen: 16, banda: [84, 216], rutaMax: 2, rutaFs: 10, rutaMinLargo: 30, color: '#8fa1b8' },
-  grande: { max: 14, fs: 10.5, minRun: 32, margen: 9, banda: [9, 291], rutaMax: 5, rutaFs: 9.6, rutaMinLargo: 26, color: '#8fa1b8' },
+  chico: { W: 360, H: 132, max: 3, fs: 10.5, minRun: 34, margen: 16, banda: [8, 124], rutaMax: 2, rutaFs: 10, rutaMinLargo: 30, color: '#8fa1b8' },
+  grande: { W: 360, H: 300, max: 14, fs: 10.5, minRun: 32, margen: 9, banda: [9, 291], rutaMax: 5, rutaFs: 9.6, rutaMinLargo: 26, color: '#8fa1b8' },
 };
 
 function svgDeRuta(datos, camino, nodoA, nodoB, vista) {
@@ -5277,8 +5279,9 @@ function svgDeRuta(datos, camino, nodoA, nodoB, vista) {
   const pts = camino.map(([a]) => c[a]).concat([c[camino[camino.length - 1][1]]]);
   const lats = pts.map((p) => p[0]);
   const lons = pts.map((p) => p[1]);
-  const W = 360;
-  const H = 300;
+  const vistaMapa = VISTA_MAPA[vista] || VISTA_MAPA.grande;
+  const W = vistaMapa.W;
+  const H = vistaMapa.H;
   const mlat = Math.max(0.0015, Math.max(...lats) - Math.min(...lats));
   const mlon = Math.max(0.0015, Math.max(...lons) - Math.min(...lons));
   const marg = 0.22;
@@ -5304,7 +5307,7 @@ function svgDeRuta(datos, camino, nodoA, nodoB, vista) {
   const ay = Y(c[nodoA][0]);
   const bx = X(c[nodoB][1]);
   const by = Y(c[nodoB][0]);
-  const rot = rotulosDelMapa(datos, X, Y, { latmin, latmax, lonmin, lonmax }, camino, [[ax, ay], [bx, by]], VISTA_MAPA[vista] || VISTA_MAPA.grande);
+  const rot = rotulosDelMapa(datos, X, Y, { latmin, latmax, lonmin, lonmax }, camino, [[ax, ay], [bx, by]], vistaMapa);
   return (
     `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">` +
     `<rect width="${W}" height="${H}" fill="#0b111c"/>` +
