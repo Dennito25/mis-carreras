@@ -4645,15 +4645,55 @@ function filaVolver(titulo) {
    rutas se calculan en el teléfono, sin internet y siempre por calles. */
 const RUTA = { datos: null, espera: null, cache: new Map() };
 
+/* Baja un JSON del sitio. Si viene un 404 o una página de error en vez del archivo,
+   lo dice claro en vez de reventar sin avisar. */
+async function bajarJson(url) {
+  const r = await fetch(url, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(`${url} respondió ${r.status}`);
+  const texto = await r.text();
+  if (!texto || texto[0] !== '{') throw new Error(`${url} no vino como JSON`);
+  return { datos: JSON.parse(texto), texto };
+}
+
+/* El mapa queda guardado en el teléfono (Cache Storage) para no bajarlo dos veces y
+   para que funcione sin internet después de la primera vez. */
+const MAPA_CACHE = 'rutero-mapa-v1';
+async function leerGuardado(url) {
+  try {
+    if (!window.caches) return null;
+    const c = await caches.open(MAPA_CACHE);
+    const r = await c.match(url);
+    if (!r) return null;
+    const t = await r.text();
+    return t && t[0] === '{' ? t : null;
+  } catch (e) { return null; }
+}
+async function guardarBajado(url, texto) {
+  try {
+    if (!window.caches) return;
+    const c = await caches.open(MAPA_CACHE);
+    await c.put(url, new Response(texto, { headers: { 'Content-Type': 'application/json' } }));
+  } catch (e) {}
+}
+async function traerJson(url) {
+  const guardado = await leerGuardado(url);
+  if (guardado) { try { return JSON.parse(guardado); } catch (e) {} }
+  const { datos, texto } = await bajarJson(url);
+  await guardarBajado(url, texto);
+  return datos;
+}
+
 async function cargarMapa() {
   if (RUTA.datos) return RUTA.datos;
   if (RUTA.espera) return RUTA.espera;
+  RUTA.error = null;
   RUTA.espera = (async () => {
     const [g, d, pu] = await Promise.all([
-      fetch('grafo.json').then((r) => r.json()),
-      fetch('direcciones.json').then((r) => r.json()),
-      fetch('puntos.json').then((r) => r.json()).catch(() => ({ nombres: {}, direcciones: {} })),
+      traerJson('grafo.json'),
+      traerJson('direcciones.json'),
+      traerJson('puntos.json').catch(() => ({ nombres: {}, direcciones: {} })),
     ]);
+    if (!g || !g.c || !g.a || !d || !d.calles) throw new Error('el mapa vino incompleto');
     const adj = new Map();
     const dib = [];
     const vistos = new Set();
@@ -4664,15 +4704,11 @@ async function cargarMapa() {
       const k = a < b ? a + '-' + b : b + '-' + a;
       if (!vistos.has(k)) { vistos.add(k); dib.push([a, b]); }
     }
-    // Puntos del historial de direcciones de Denni: se amarran al nodo de calle más
-    // cercano una sola vez, al cargar el mapa.
     const hist = new Map();
     for (const [k, v] of Object.entries(d.historial || {})) {
       const n = nodoMasCercano(g.c, v[0], v[1]);
       if (n !== null) hist.set(k, n);
     }
-    // Puntos conocidos (condominios y lugares con dirección fija), ya verificados
-    // contra la calle: se guardan amarrados al nodo más cercano.
     const puntos = new Map();
     for (const grupo of [pu.direcciones || {}, pu.nombres || {}]) {
       for (const [k, v] of Object.entries(grupo)) {
@@ -4682,7 +4718,12 @@ async function cargarMapa() {
     }
     RUTA.datos = { c: g.c, n: g.n, adj, dib, calles: d.calles, lugares: d.lugares, hist, puntos };
     return RUTA.datos;
-  })().catch(() => null);
+  })()
+    .catch((e) => {
+      RUTA.error = String((e && e.message) || e || 'no se pudo cargar el mapa');
+      RUTA.espera = null; // que el próximo intento vuelva a probar
+      return null;
+    });
   return RUTA.espera;
 }
 
@@ -4903,7 +4944,11 @@ async function calcularRutaCarrera(c) {
   const clave = `${c.origen || ''}|${c.destino || ''}`;
   if (RUTA.cache.has(clave)) return RUTA.cache.get(clave);
   const datos = await cargarMapa();
-  if (!datos) return { error: 'mapa' };
+  if (!datos) {
+    const r = { error: 'mapa', detalle: RUTA.error || '' };
+    RUTA.cache.set(clave, r);
+    return r;
+  }
   const A = nodoDeDireccion(datos, c.origen);
   const B = nodoDeDireccion(datos, c.destino);
   let r;
@@ -5118,8 +5163,13 @@ function verCarrera(c) {
                      ? `No pude ubicar en el mapa: ${esc(c.destino || 'el destino')}.`
                      : falta.error === 'sin-paso'
                        ? 'Las dos direcciones están en el mapa, pero no hay camino por calle entre ellas.'
-                       : 'No se pudo cargar el mapa de calles.'
-               } Pásame el pantallazo de InDrive de esta carrera y la corrijo.</span>
+                       : 'No pude cargar el mapa de calles. Revisa la conexión y toca Reintentar.'
+               }${
+                 falta.error === 'mapa'
+                   ? ''
+                   : ' Pásame el pantallazo de InDrive de esta carrera y la corrijo.'
+               }</span>
+               ${falta.error === 'mapa' ? `<button class="boton rojo" style="margin-top:10px" data-accion="reintentar-mapa">Reintentar</button>${falta.detalle ? `<span class="suave mini" style="margin-top:6px">Detalle: ${esc(falta.detalle)}</span>` : ''}` : ''}
              </div>`
           : ''
     }
@@ -5160,6 +5210,7 @@ function formCarrera(c) {
           <input class="campo campo-grande numeros" type="number" inputmode="decimal" id="f-km" value="${c?.km ?? (c && rutaDe(c) ? Math.round(rutaDe(c).km * 10) / 10 : '')}" placeholder="0,0" />
           <span class="km-unidad">km</span>
         </div>
+        <button class="boton chico" style="margin-top:8px;width:auto;padding:0 14px" data-accion="calcular-km">Calcular la distancia</button>
         <p class="suave mini" style="margin:6px 0 0">${
           c && rutaDe(c)
             ? (rutaDe(c).aproximado
@@ -5813,10 +5864,38 @@ async function accion(nombre, datos) {
       pintarCapa();
       break;
     }
+    case 'calcular-km': {
+      const origen = ($('#f-origen')?.value || '').trim();
+      const destino = ($('#f-destino')?.value || '').trim();
+      if (!origen || !destino) { avisar('Escribe el recojo y el destino para calcular la distancia.'); break; }
+      RUTA.cache.delete(`${origen}|${destino}`);
+      avisar('Calculando la distancia…');
+      await prepararRuta({ origen, destino, km: null });
+      const r = RUTA.cache.get(`${origen}|${destino}`);
+      const campo = $('#f-km');
+      if (r && !r.error) {
+        if (campo && !(aNumero(campo.value) > 0)) campo.value = Math.round(r.km * 10) / 10;
+        avisar(`Distancia calculada: ${numero(r.km)} km${r.aproximado ? ' (aproximada)' : ''}`);
+      } else {
+        mostrarFaltaDistancia();
+        avisar(r && r.error === 'mapa' ? 'No pude cargar el mapa de calles.' : 'No pude ubicar esas direcciones en el mapa.');
+      }
+      break;
+    }
     case 'guardar-sin-distancia': {
       S.forzarSinKm = true;
       const b = document.querySelector('[data-accion="guardar-carrera"]');
       if (b) b.click();
+      break;
+    }
+    case 'reintentar-mapa': {
+      RUTA.datos = null;
+      RUTA.espera = null;
+      RUTA.error = null;
+      RUTA.cache.clear();
+      try { const c = await caches.open(MAPA_CACHE); await c.keys().then((ks) => Promise.all(ks.map((k) => c.delete(k)))); } catch (e) {}
+      await prepararRuta(S.carreras.find((x) => x.id === S.editando));
+      pintarCapa();
       break;
     }
     case 'ver-ruta':
