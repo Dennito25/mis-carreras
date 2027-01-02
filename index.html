@@ -1503,6 +1503,20 @@ textarea.campo { width: 100%; resize: vertical; font: inherit; line-height: 1.35
 .ver-linea { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; font-size: 15px; }
 .ver-linea .k { color: var(--tinta2); flex: none; }
 .ver-linea .v { color: var(--tinta); font-weight: 700; text-align: right; }
+/* ---- la tabla de valores con la que se estiman los km ---- */
+.enlace-tabla {
+  background: none; border: 0; padding: 0; margin: 0 0 0 2px;
+  font: inherit; font-size: 12.5px; font-weight: 700; color: var(--turquesa);
+  text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
+.tabla-km { margin-top: 14px; border: 1px solid var(--borde-vidrio); border-radius: 16px; overflow: hidden; background: var(--hoja); }
+.tabla-km .tk-cab, .tabla-km .tk-fila { display: flex; justify-content: space-between; padding: 12px 14px; font-size: 16px; }
+.tabla-km .tk-cab { font-size: 12px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--tinta2); border-bottom: 1px solid var(--linea); }
+.tabla-km .tk-fila + .tk-fila { border-top: 1px solid var(--linea); }
+.tabla-km .tk-fila span:first-child { color: var(--tinta2); }
+.tabla-km .tk-fila span:last-child { color: var(--tinta); font-weight: 800; font-variant-numeric: tabular-nums; }
+.tk-notas { margin: 14px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
+.tk-notas li { line-height: 1.4; }
 .resumen-dia.turno-activo {
   border: 1.5px solid rgba(255, 255, 255, 0.22);
   background: rgba(255, 255, 255, 0.05);
@@ -4578,6 +4592,37 @@ function filaVolver(titulo) {
   </div>`;
 }
 
+/* La tabla de valores con la que se estiman los km cuando la carrera no los trae.
+   Se abre encima de todo, sin tocar el formulario que el usuario tenga a medio llenar. */
+function hojaTablaKm() {
+  return `
+  <section class="tarjeta">
+    ${filaVolver('La tabla de los km')}
+    <p class="suave chico" style="margin:10px 0 0">Cuando una carrera no trae los km del tablero ni de la planilla, los estimo con tu tabla de valores, leída al revés: la tarifa dice cuántos km fueron.</p>
+    <div class="tabla-km">
+      <div class="tk-cab"><span>Tarifa</span><span>Km</span></div>
+      ${TABLA_VALORES.map(([monto, km]) => `<div class="tk-fila"><span>${pesos(monto)}</span><span>${numero(km)} km</span></div>`).join('')}
+    </div>
+    <ul class="tk-notas suave mini">
+      <li>Si la tarifa cae entre dos tramos, el km sale derecho entre los dos. Por ejemplo, $2.100 cae entre $1.900 (2 km) y $2.400 (3,5 km), y da 2,6 km.</li>
+      <li>Sobre $5.000, son 10 km más 1 km por cada $500.</li>
+      <li>Bajo $1.700, se calcula al mismo ritmo del primer tramo: $1.700 por 1 km.</li>
+    </ul>
+    <button class="boton grande verde" style="margin-top:16px" data-accion="cerrar-tabla-km">Listo</button>
+  </section>`;
+}
+function abrirTablaKm() {
+  const ya = document.getElementById('tabla-km-capa');
+  if (ya) { ya.remove(); return; }
+  const div = document.createElement('div');
+  div.id = 'tabla-km-capa';
+  div.className = 'capa completa';
+  div.innerHTML = `<div class="hoja">${hojaTablaKm()}</div>`;
+  document.body.appendChild(div);
+  div.querySelectorAll('[data-accion]').forEach((b) => { b.onclick = () => accion(b.dataset.accion, b.dataset); });
+  div.addEventListener('click', (e) => { if (e.target === div) div.remove(); });
+}
+
 /* Al abrir una carrera se lee primero: todos los datos a la vista, sin apretar nada.
    Solo si aprieta "Editar carrera", al final, se abre el formulario. */
 function verCarrera(c) {
@@ -4613,7 +4658,9 @@ function verCarrera(c) {
           <div class="ver-valor grande numeros" style="flex:1;min-width:0">${km > 0 ? numero(km) : '—'}</div>
           <span class="km-unidad">km</span>
         </div>
-        <p class="suave mini" style="margin:6px 0 0">${pieKm}</p>
+        <p class="suave mini" style="margin:6px 0 0">${pieKm}${
+          c.kmFuente === 'estimado' ? ' <button class="enlace-tabla" data-accion="ver-tabla-km">Ver la tabla</button>' : ''
+        }</p>
       </div>
       <div><label class="etiqueta">Estrellas del pasajero</label>
         <div class="ver-estrellas">${filaEstrellas(estrellas)}</div>
@@ -4658,7 +4705,7 @@ function formCarrera(c) {
         </div>
         <p class="suave mini" style="margin:6px 0 0">${
           c?.km && c?.kmFuente === 'estimado' ? 'Estimado con tu tabla. Si lo corriges, manda lo que pongas aquí.' : c?.km ? 'De la planilla.' : 'Sin km no se puede calcular la ganancia real.'
-        }</p>
+        }${c?.kmFuente === 'estimado' ? ' <button class="enlace-tabla" data-accion="ver-tabla-km">Ver la tabla</button>' : ''}</p>
       </div>
       <div><label class="etiqueta">Estrellas del pasajero</label>
         <div class="estrellas-picker" id="f-estrellas-picker">
@@ -5300,6 +5347,12 @@ async function accion(nombre, datos) {
       S.editando = datos.id;
       S.editandoModo = 'ver';
       pintarCapa();
+      break;
+    case 'ver-tabla-km':
+      abrirTablaKm();
+      break;
+    case 'cerrar-tabla-km':
+      document.getElementById('tabla-km-capa')?.remove();
       break;
     case 'editar-carrera':
       S.editandoModo = 'editar';
