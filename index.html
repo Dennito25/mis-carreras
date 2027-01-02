@@ -1282,6 +1282,54 @@ label.etiqueta { font-weight: 400; letter-spacing: 0.01em; }
 .rc-fecha { grid-column: 1 / -1; font-size: 12px; opacity: 0.72; }
 textarea.campo { width: 100%; resize: vertical; font: inherit; line-height: 1.35; padding: 12px 14px; }
 
+
+/* ---- ranking del día ---- */
+.tarjeta-rank { padding: 14px 16px 12px; }
+.chips-rank { display: flex; gap: 8px; margin: 2px 0 10px; }
+.chips-rank .chip-inicio { margin: 0; }
+.rank-lista { list-style: none; margin: 0; padding: 0; }
+.rank-fila {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--linea);
+}
+.rank-lista li:first-child { border-top: none; }
+.rank-puesto {
+  flex: 0 0 26px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.35;
+  padding-top: 1px;
+  color: var(--turquesa);
+}
+.chips-rank .chip-inicio.activo {
+  background: linear-gradient(135deg, #31ecc0, #5ce0ff);
+  color: #06251f;
+  border-color: transparent;
+  font-weight: 700;
+}
+.rank-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.rank-titulo { font-size: 13.5px; font-weight: 700; color: var(--tinta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rank-sub { font-size: 11.5px; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rank-notas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.rank-nota {
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--borde-vidrio);
+  color: var(--suave);
+}
+.rank-valor { flex: 0 0 auto; font-weight: 800; line-height: 1.35; padding-top: 1px; color: var(--tinta); white-space: nowrap; }
+.rank-unidad { font-size: 11px; font-weight: 600; color: var(--suave); margin-left: 2px; }
+.rank-fila.justa .rank-valor { color: #ff8099; }
+.rank-fila.justa .rank-puesto { color: #ff8099; }
+:root:not([data-tema="oscuro"]) .rank-fila.justa .rank-valor,
+:root:not([data-tema="oscuro"]) .rank-fila.justa .rank-puesto { color: #b3365a; }
+
 </style>
   </head>
   <body>
@@ -2615,6 +2663,142 @@ function cuentaDelDia(iso) {
   return { d, dia, carreras, pagadas, bruto, pct, comCarreras, comPlanilla, comision, comisionFuente, comisionEstimada, kmCarreras, sinKm, kmTablero, km, kmFuente, incompleto, rend, precio, costoKm, bencina, neto, horasCarreras, horas, horasEfectivas, horasFuente, horasProvisorias, porHora, porHoraEfectiva, detallesBencina, nombresSinKm, avisoIncompleto, avisoComision, comEsperada, comNoCalza, notaKm, notaHoras, notaComision, notaExtra, baseComision, comComparada, toleranciaComision, sinComision, sinValor, nombresSinValor, avisoSinValor, avisoComisionEstimada };
 }
 
+/* ---------- ranking del día: qué carreras dejaron más por km y por hora ----------
+   Solo cuenta lo que de verdad deja cada carrera: tarifa más propina, menos la
+   comisión y menos la bencina de sus km. Nada de esto toca los cálculos que ya
+   estaban: es una vista aparte sobre las mismas carreras del día. */
+function tarifaDesdeKm(km) {
+  const k = Number(km) || 0;
+  if (k <= 0) return 0;
+  const primero = TABLA_VALORES[0];
+  const ultimo = TABLA_VALORES[TABLA_VALORES.length - 1];
+  if (k <= primero[1]) return (primero[0] * k) / primero[1];
+  for (let i = 1; i < TABLA_VALORES.length; i++) {
+    const a = TABLA_VALORES[i - 1];
+    const b = TABLA_VALORES[i];
+    if (k <= b[1]) return a[0] + ((k - a[1]) * (b[0] - a[0])) / (b[1] - a[1]);
+  }
+  return ultimo[0] + (k - ultimo[1]) * 500;
+}
+
+function minutosDeCarrera(c) {
+  // Primero los minutos de la planilla (inicio y término del viaje); si la carrera
+  // se anotó a mano en el teléfono, los que se escribieron ahí.
+  const m = aNumero(c.minutosPlanilla);
+  if (m !== null && m > 0) return m;
+  const t = aNumero(c.minutos);
+  return t !== null && t > 0 ? t : null;
+}
+
+function rankingDelDia(cuenta) {
+  const rend = aNumero(S.ajustes.rendimiento);
+  const precio = aNumero(S.ajustes.precioLitro);
+  const costoKm = rend > 0 && precio > 0 ? precio / rend : null;
+  const items = [];
+  const fuera = { canceladas: 0, sinKm: 0, sinHoras: 0, sinBencina: 0 };
+  for (const c of cuenta.carreras) {
+    if (c.estado === 'cancelada') { fuera.canceladas++; continue; }
+    const km = Number(c.km) || 0;
+    const minutos = minutosDeCarrera(c);
+    if (!(km > 0)) { fuera.sinKm++; continue; }
+    if (costoKm === null) { fuera.sinBencina++; continue; }
+    if (!minutos) fuera.sinHoras++;
+    const bruto = (Number(c.tarifa) || 0) + (Number(c.propina) || 0);
+    const com = comisionDeCarrera(c).valor;
+    const bencina = km * costoKm;
+    const neto = bruto - com - bencina;
+    items.push({
+      c,
+      neto,
+      porKm: neto / km,
+      porHora: minutos ? neto / (minutos / 60) : null,
+      minutos,
+      estimado: c.kmFuente === 'estimado',
+      bajoTabla: bruto < tarifaDesdeKm(km) - 50,
+    });
+  }
+  const porKm = items.slice().sort((a, b) => b.porKm - a.porKm);
+  const porHora = items.filter((x) => x.porHora !== null).sort((a, b) => b.porHora - a.porHora);
+  porKm.forEach((x, i) => { x.puestoKm = i + 1; });
+  porHora.forEach((x, i) => { x.puestoHora = i + 1; });
+  return { porKm, porHora, fuera, total: items.length };
+}
+
+/* La copita va al mejor de los km reales: un km estimado no puede ganarla. */
+function puestoCopita(lista) {
+  const real = lista.findIndex((x) => !x.estimado);
+  return real >= 0 ? real : (lista.length ? 0 : -1);
+}
+
+function filaRanking(x, orden, puesto, n, conCopita) {
+  const c = x.c;
+  const nombre = (c.pasajero || '').trim();
+  const hora = c.sinHora ? 'sin hora' : horaDe(c.fechaHora);
+  const valor = orden === 'hora' ? x.porHora : x.porKm;
+  const unidad = orden === 'hora' ? '/h' : '/km';
+  const justa = n > 3 && puesto > n - 3;
+  const notas = [];
+  if (justa) notas.push('justa');
+  if (x.bajoTabla) notas.push('bajo tabla');
+  if (x.estimado) notas.push('km estimado');
+  // Aviso cuando los dos órdenes no coinciden: la misma carrera rinde muy distinto
+  // mirada por km y mirada por tiempo.
+  if (x.puestoKm && x.puestoHora) {
+    if (x.puestoKm <= 3 && x.puestoHora > Math.max(3, Math.ceil(n / 2))) notas.push('pagó bien por km pero se llevó tiempo');
+    else if (x.puestoHora <= 3 && x.puestoKm > Math.max(3, Math.ceil(n / 2))) notas.push('rindió por hora, pero fue flojita por km');
+  }
+  return `<li class="rank-fila${justa ? ' justa' : ''}">
+    <span class="rank-puesto">${conCopita ? '🏆' : puesto}</span>
+    <span class="rank-info">
+      <span class="rank-titulo">${nombre ? esc(nombre) : 'Sin nombre'} · <span class="numeros">${hora}</span></span>
+      <span class="rank-sub">${esc(c.origen || 'sin origen')} → ${esc(c.destino || 'sin destino')}${c.km ? ` · ${numero(c.km)} km` : ''}${x.minutos ? ` · ${Math.round(x.minutos)} min` : ''}</span>
+      ${notas.length ? `<span class="rank-notas">${notas.map((t) => `<span class="rank-nota">${esc(t)}</span>`).join('')}</span>` : ''}
+    </span>
+    <span class="rank-valor numeros">${pesos(valor)}<span class="rank-unidad">${unidad}</span></span>
+  </li>`;
+}
+
+function bloqueRanking(iso) {
+  const cuenta = cuentaDelDia(iso);
+  const r = rankingDelDia(cuenta);
+  const orden = S.ordenRanking === 'hora' ? 'hora' : 'km';
+  const lista = orden === 'hora' ? r.porHora : r.porKm;
+  const otras = orden === 'hora' ? r.porKm.length - r.porHora.length : r.porHora.length - r.porKm.length;
+  if (!r.total) {
+    return `<section class="tarjeta tarjeta-rank" style="margin-top:12px">
+      <div class="fila"><h3 style="margin:0;font-size:15px">Ranking del día</h3></div>
+      <p class="suave chico" style="margin:8px 0 0">${
+        r.fuera.sinBencina
+          ? 'No se puede armar: falta el precio del litro o el rendimiento del auto (en Ganancia real).'
+          : 'Ninguna carrera de este día tiene los datos para entrar: hacen falta los km y, para el orden por hora, la hora de inicio y de término.'
+      }</p>
+    </section>`;
+  }
+  const copita = puestoCopita(lista);
+  const fueraTxt = [
+    r.fuera.canceladas ? `${r.fuera.canceladas} cancelada${r.fuera.canceladas === 1 ? '' : 's'}` : '',
+    r.fuera.sinKm ? `${r.fuera.sinKm} sin km` : '',
+    r.fuera.sinHoras ? `${r.fuera.sinHoras} sin hora de inicio y término` : '',
+    r.fuera.sinBencina ? `${r.fuera.sinBencina} sin datos del auto` : '',
+  ].filter(Boolean);
+  return `<section class="tarjeta tarjeta-rank" style="margin-top:12px">
+    <div class="fila"><h3 style="margin:0;font-size:15px">Ranking del día</h3><span class="cuenta">${lista.length}${lista.length === 1 ? ' carrera' : ' carreras'}</span></div>
+    <p class="suave mini" style="margin:6px 0 8px">Lo que deja cada carrera: tarifa más propina, menos comisión y menos la bencina de sus km.</p>
+    <div class="chips-rank">
+      <button class="chip-inicio${orden === 'km' ? ' activo' : ''}" data-accion="orden-ranking" data-orden="km">Por km</button>
+      <button class="chip-inicio${orden === 'hora' ? ' activo' : ''}" data-accion="orden-ranking" data-orden="hora">Por hora</button>
+    </div>
+    <ol class="rank-lista">${lista.map((x, i) => filaRanking(x, orden, i + 1, lista.length, i === copita)).join('')}</ol>
+    <p class="suave mini" style="margin:8px 0 0">${
+      orden === 'hora' && otras
+        ? `${otras} carrera${otras === 1 ? '' : 's'} sin hora de inicio y término no entra${otras === 1 ? '' : 'n'} en este orden; sí en el de por km. `
+        : ''
+    }${fueraTxt.length ? `Quedaron fuera: ${fueraTxt.join(', ')}.` : ''}${
+      lista.some((x) => x.estimado) ? ' El asterisco no va en el número, pero el km estimado se avisa en la nota: esos puestos no valen como un km medido.' : ''
+    }</p>
+  </section>`;
+}
+
 function detalleDia(iso) {
   const cuenta = cuentaDelDia(iso);
   const { dia, carreras, pagadas, bruto, pct, comision, comisionEstimada, km, incompleto, rend, precio, bencina, neto, horas, porHora, avisoIncompleto, avisoComision, avisoSinValor, avisoComisionEstimada, notaComision, notaExtra } = cuenta;
@@ -2657,6 +2841,7 @@ function detalleDia(iso) {
     ${notaExtra ? `<p class="suave mini">${notaExtra}</p>` : ''}
     <button class="boton grande naranja" style="margin-top:14px" data-accion="agregar-dia" data-dia="${iso}">+ Agregar carrera</button>
     ${carreras.length ? `<section class="tarjeta" style="padding:6px 16px;margin-top:12px"><ul class="lista">${carreras.map((c) => filaCarrera(c, false, true)).join('')}</ul></section>` : `<p class="suave chico centro" style="margin-top:14px">Este día no tiene carreras guardadas.</p>`}
+    ${carreras.length ? bloqueRanking(iso) : ''}
     <button class="boton" style="margin-top:14px" data-accion="cerrar-dia">Volver al calendario</button>
   </div>`;
 }
@@ -4578,6 +4763,10 @@ async function accion(nombre, datos) {
       render();
       break;
     }
+    case 'orden-ranking':
+      S.ordenRanking = datos.orden === 'hora' ? 'hora' : 'km';
+      pintarCapa();
+      break;
     case 'pedir-cambio':
       S.pedirCambio = { id: datos.id, texto: '', aviso: '', dictando: false };
       pintarCapa();
@@ -5128,7 +5317,7 @@ async function sincronizar(silencioso = false) {
     if (!filas || filas.length < 2) throw new Error('La planilla vino vacía.');
     const cab = filas[0].map((c) => c.trim().toLowerCase());
     const pos = (n, d) => (cab.indexOf(n) >= 0 ? cab.indexOf(n) : d);
-    const ix = { id: pos('id', 0), fecha: pos('fecha', 1), hora: pos('hora', 2), so: pos('sector_origen', 3), sd: pos('sector_destino', 4), tarifa: pos('tarifa', 5), comision: pos('comision', 6), pagado: pos('pagado', 7), estado: pos('estado', 8), estrellas: pos('estrellas', 9), fuente: pos('fuente', 10), pasajero: cab.indexOf('pasajero'), comentario: cab.indexOf('comentario'), km: cab.indexOf('km'), kmOrigen: cab.indexOf('km_origen') };
+    const ix = { id: pos('id', 0), fecha: pos('fecha', 1), hora: pos('hora', 2), so: pos('sector_origen', 3), sd: pos('sector_destino', 4), tarifa: pos('tarifa', 5), comision: pos('comision', 6), pagado: pos('pagado', 7), estado: pos('estado', 8), estrellas: pos('estrellas', 9), fuente: pos('fuente', 10), pasajero: cab.indexOf('pasajero'), comentario: cab.indexOf('comentario'), km: cab.indexOf('km'), kmOrigen: cab.indexOf('km_origen'), minutos: cab.indexOf('minutos') };
     const leer = (f, i) => (i >= 0 ? String(f[i] ?? '').trim() : '');
 
     const porPlanilla = new Map(S.carreras.filter((c) => c.idPlanilla).map((c) => [c.idPlanilla, c]));
@@ -5147,6 +5336,9 @@ async function sincronizar(silencioso = false) {
       const cancelada = (f[ix.estado] || '').trim().toLowerCase() === 'cancelada';
       const valorVacio = String(f[ix.tarifa] ?? '').trim() === '';
       const nombreP = leer(f, ix.pasajero);
+      // Los minutos de la carrera vienen de la planilla ("16:55-17:04"). Se guardan
+      // aparte de c.minutos para no tocar las horas que ya se calculan con la jornada.
+      const minutosP = aNumero(leer(f, ix.minutos));
       const estP = aNumero(f[ix.estrellas]);
       const comentarioP = leer(f, ix.comentario);
       const datos = {
@@ -5161,6 +5353,7 @@ async function sincronizar(silencioso = false) {
       };
       // El nombre y las estrellas solo se pisan si la planilla trae algo.
       if (nombreP) datos.pasajero = nombreP;
+      if (minutosP !== null && minutosP > 0) datos.minutosPlanilla = Math.round(minutosP);
       if (Number.isFinite(estP) && estP >= 1 && estP <= 5) datos.estrellas = Math.round(estP);
       // La nota de la planilla manda tal cual, aunque venga vacia: si alla no hay
       // comentario del pasajero, en la app tampoco se muestra nada.
@@ -5186,7 +5379,7 @@ async function sincronizar(silencioso = false) {
           estrellas: datos.estrellas ?? (nombreP ? 5 : null),
           horaInicio: null, horaFin: null, canceladaPor: null,
           origenDato: (f[ix.fuente] || '').trim().toLowerCase() === 'driver' ? 'driver' : 'dictado',
-          idPlanilla: idP, notas: comentarioP, fotos: [], creadaEn: new Date().toISOString(), editadaEn: null,
+          idPlanilla: idP, notas: comentarioP, fotos: [], minutosPlanilla: datos.minutosPlanilla ?? null, creadaEn: new Date().toISOString(), editadaEn: null,
         });
         nuevas++;
       } else {
@@ -5220,6 +5413,7 @@ async function sincronizar(silencioso = false) {
           // fotos). El nombre, las estrellas y la nota se pisan solo si la planilla
           // trae algo.
           if (datos.pasajero && datos.pasajero !== existente.pasajero) parche.pasajero = datos.pasajero;
+          if (datos.minutosPlanilla && datos.minutosPlanilla !== existente.minutosPlanilla) parche.minutosPlanilla = datos.minutosPlanilla;
           if (datos.estrellas !== undefined && datos.estrellas !== existente.estrellas) parche.estrellas = datos.estrellas;
           if (datos.notas && datos.notas !== existente.notas) parche.notas = datos.notas;
           // La comision la manda la planilla aunque la carrera se haya editado en el
