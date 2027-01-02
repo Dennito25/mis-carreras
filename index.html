@@ -5522,6 +5522,13 @@ function verCarrera(c) {
       <button class="btn-volver" data-accion="cerrar-edicion" aria-label="Volver">${ICO.atras}</button>
     </div>
     ${c.estado === 'cancelada' ? '<div class="ver-cancelada">Carrera cancelada</div>' : ''}
+    ${
+      c.pendienteEnvio
+        ? `<p class="aviso-dif-km">Guardado en el teléfono, falta subirlo a la planilla.${
+            c.envioError ? ` La planilla dijo: ${esc(c.envioError)}.` : ''
+          } Se reintenta al sincronizar.</p>`
+        : ''
+    }
     <div class="columna" style="margin-top:12px">
       <div class="bloque-recorrido">
         <div><label class="etiqueta">Desde (recojo)</label><div class="ver-valor">${esc(c.origen || 'no dice')}</div></div>
@@ -5714,6 +5721,11 @@ function vistaSincro() {
     }</span></p>
     <button class="boton grande verde" style="margin-top:14px" id="btn-sincro">Sincronizar ahora</button>
   </section>
+  ${
+    pendientes().sinEnviar.length
+      ? `<p class="suave chico" style="margin:0 0 10px">${pendientes().sinEnviar.length} cambio${pendientes().sinEnviar.length === 1 ? '' : 's'} esperando subir a la planilla. Se manda${pendientes().sinEnviar.length === 1 ? '' : 'n'} al sincronizar.</p>`
+      : ''
+  }
   <div id="resultado-sincro"></div>`;
 }
 
@@ -6408,13 +6420,16 @@ async function accion(nombre, datos) {
       S.fechaNueva = null;
       let aviso = 'Carrera guardada';
       if (urlSync() && c.estado !== 'cancelada') {
-        const cambioValor = !previa || Number(previa.tarifa) !== Number(c.tarifa) || Number(previa.km || 0) !== Number(c.km || 0);
         const accionEsc = c.idPlanilla ? 'corregir' : 'alta';
         const cambioKm = !previa || Number(previa.km || 0) !== Number(c.km || 0);
-        if (accionEsc === 'alta' || cambioValor || cambioKm) {
+        if (accionEsc === 'alta' || cambioParaPlanilla(previa, c)) {
           const mando = await enviarCarrera(c, accionEsc, accionEsc === 'alta' || cambioKm);
-          if (!mando) aviso = 'Guardada en el teléfono. No se pudo mandar a la planilla; se reintenta solo.';
-          else if (accionEsc === 'alta') aviso = 'Carrera guardada y anotada en la planilla';
+          if (!mando.ok) {
+            aviso = mando.raro
+              ? 'El cambio quedó guardado en el teléfono. La planilla todavía no acepta cambios desde la app.'
+              : `El cambio quedó guardado en el teléfono. La planilla no lo tomó: ${mando.error}`;
+          } else if (accionEsc === 'alta') aviso = 'Carrera guardada y anotada en la planilla';
+          else aviso = 'Carrera guardada y corregida en la planilla';
         }
       }
       avisar(aviso);
@@ -6640,7 +6655,7 @@ async function enviarPlanilla(accion, c, incluirKm = true) {
     carrera: {
       id: c.idPlanilla || c.id,
       fecha: fechaDe(c.fechaHora),
-      hora: horaDe(c.fechaHora),
+      hora: c.sinHora ? '' : horaDe(c.fechaHora),
       origen: c.origen || '',
       destino: c.destino || '',
       pasajero: c.pasajero || '',
@@ -6728,20 +6743,43 @@ async function cambiarNota(c, texto) {
 async function enviarCarrera(c, accion, incluirKm = true) {
   const r = await enviarPlanilla(accion, c, incluirKm);
   if (r && r.ok) {
-    await guardarCarrera({ ...c, idPlanilla: c.idPlanilla || r.id, pendienteEnvio: false, enviadaEn: new Date().toISOString() });
-    return true;
+    await guardarCarrera({ ...c, idPlanilla: c.idPlanilla || r.id, pendienteEnvio: false, enviadaEn: new Date().toISOString(), envioError: null });
+    return { ok: true };
   }
-  await guardarCarrera({ ...c, pendienteEnvio: true });
-  return false;
+  // El cambio NO se pierde: queda guardado en el teléfono y se reintenta al sincronizar.
+  const motivo = (r && r.error) || 'no hubo respuesta';
+  const raro = /respuesta rara|sin conexión|no hubo respuesta/i.test(motivo);
+  await guardarCarrera({ ...c, pendienteEnvio: true, envioError: motivo });
+  return { ok: false, error: motivo, raro };
+}
+
+/* Qué cambió de una carrera respecto de lo que ya estaba guardado, para saber si
+   hay algo que mandar a la planilla. */
+function cambioParaPlanilla(previa, c) {
+  if (!previa) return true;
+  const hora = (x) => (x.sinHora ? '' : String(x.fechaHora || '').slice(11, 16));
+  return (
+    String(previa.pasajero || '') !== String(c.pasajero || '') ||
+    String(previa.origen || '') !== String(c.origen || '') ||
+    String(previa.destino || '') !== String(c.destino || '') ||
+    hora(previa) !== hora(c) ||
+    Number(previa.tarifa || 0) !== Number(c.tarifa || 0) ||
+    Number(previa.km || 0) !== Number(c.km || 0) ||
+    Number(previa.estrellas || 0) !== Number(c.estrellas || 0) ||
+    String(previa.notas || '') !== String(c.notas || '')
+  );
 }
 
 async function reintentarEnvios() {
   const pend = S.carreras.filter((c) => c.pendienteEnvio);
   let ok = 0;
+  let motivo = null;
   for (const c of pend) {
-    if (await enviarCarrera(c, c.idPlanilla ? 'corregir' : 'alta')) ok++;
+    const r = await enviarCarrera(c, c.idPlanilla ? 'corregir' : 'alta');
+    if (r && r.ok) ok++;
+    else motivo = (r && r.error) || motivo;
   }
-  return { total: pend.length, ok };
+  return { total: pend.length, ok, motivo };
 }
 
 /* ---------- que falta completar ---------- */
@@ -6908,6 +6946,14 @@ async function sincronizar(silencioso = false) {
     boton.textContent = 'Bajando la planilla…';
   }
   if (caja && !silencioso) caja.innerHTML = '';
+  // Un intento por sincronización: primero se sube lo que quedó pendiente, después
+  // se baja la planilla. Si algo no sube, no se pierde: sigue guardado en el teléfono.
+  let envios = { total: 0, ok: 0, motivo: null };
+  try {
+    envios = await reintentarEnvios();
+  } catch (e) {
+    envios = { total: 0, ok: 0, motivo: String((e && e.message) || e) };
+  }
   try {
     const res = await fetch(url + (url.includes('?') ? '&' : '?') + '_=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) throw new Error('El servidor respondió ' + res.status);
@@ -6931,7 +6977,7 @@ async function sincronizar(silencioso = false) {
     const leer = (f, i) => (i >= 0 ? String(f[i] ?? '').trim() : '');
 
     const porPlanilla = new Map(S.carreras.filter((c) => c.idPlanilla).map((c) => [c.idPlanilla, c]));
-    let nuevas = 0, actualizadas = 0, iguales = 0;
+    let nuevas = 0, actualizadas = 0, iguales = 0, saltadosPorPendiente = 0;
     // Montos que la planilla corrigió sobre un número escrito a mano en el teléfono.
     const montosCorregidos = [];
 
@@ -6992,6 +7038,11 @@ async function sincronizar(silencioso = false) {
           idPlanilla: idP, notas: comentarioP, fotos: [], minutosPlanilla: datos.minutosPlanilla ?? null, creadaEn: new Date().toISOString(), editadaEn: null,
         });
         nuevas++;
+      } else if (existente.pendienteEnvio) {
+        // Tiene un cambio esperando subir: la planilla todavía no lo sabe, así que
+        // bajar sus valores viejos borraría lo que él escribió. No se toca.
+        saltadosPorPendiente++;
+        continue;
       } else {
         const parche = {};
         // Monto: manda el de la planilla. Si el que había en el teléfono era otro
@@ -7065,7 +7116,6 @@ async function sincronizar(silencioso = false) {
     S.sinConexion = false;
     S.respaldoCuando = null;
     guardarRespaldo();
-    if (S.carreras.some((c) => c.pendienteEnvio)) reintentarEnvios().catch(() => {});
     const resumen = `<section class="tarjeta">
       <h3 class="exito">Listo</h3>
       <p class="suave chico"><strong style="color:var(--tinta)">${nuevas}</strong> carreras nuevas · <strong style="color:var(--tinta)">${actualizadas}</strong> actualizadas · <strong style="color:var(--tinta)">${iguales}</strong> ya estaban al día</p>
@@ -7075,6 +7125,17 @@ async function sincronizar(silencioso = false) {
         <strong>${montosCorregidos.length === 1 ? 'La planilla corrigió un monto' : `La planilla corrigió ${montosCorregidos.length} montos`}</strong>
         <p class="mini" style="margin:4px 0 0">${montosCorregidos.map((m) => `${esc(m.quien)}: tenías ${pesos(m.antes)}, quedó en ${pesos(m.ahora)}`).join('<br>')}</p>
       </div>`
+          : ''
+      }
+      ${
+        envios.total
+          ? `<p class="mini" style="margin:8px 0 0;color:${envios.ok === envios.total ? 'var(--turquesa)' : 'var(--amarillo)'}">${
+              envios.ok === envios.total
+                ? `${envios.ok} cambio${envios.ok === 1 ? '' : 's'} subido${envios.ok === 1 ? '' : 's'} a la planilla.`
+                : `${envios.ok} de ${envios.total} cambios subieron. Los demás quedaron guardados en el teléfono y se reintentan al sincronizar.${
+                    envios.motivo ? ` La planilla dijo: ${esc(envios.motivo)}.` : ''
+                  }`
+            }</p>`
           : ''
       }
       <p class="suave mini" style="margin-top:8px">En total la planilla trae ${filas.length - 1} carreras.</p>
