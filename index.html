@@ -5326,22 +5326,67 @@ const VISTA_MAPA = {
   grande: { W: 360, H: 300, max: 14, fs: 10.5, minRun: 32, margen: 9, banda: [9, 291], rutaMax: 5, rutaFs: 9.6, rutaMinLargo: 26, color: '#8fa1b8' },
 };
 
+/* Cómo se encuadra el mapa. Se elige con ?mapa= en la dirección, para comparar;
+   sin nada va "zona", que es la que arregla las carreras cortas y derechas.
+   altoMini: alto de la tarjeta del mapa en la carrera abierta (px).
+   minimoKm: lado mínimo que se muestra siempre, para que la ruta no quede sola.
+   margen: aire alrededor de la ruta, en fracción de su tamaño.
+   relleno: 1 = el sector se estira hasta llenar la tarjeta (sin franjas vacías). */
+const MAPA_OPCIONES = {
+  asi: { altoMini: 132, minimoKm: 0, margen: 0.22, relleno: 0 },
+  zona: { altoMini: 132, minimoKm: 1.2, margen: 0.22, relleno: 1 },
+  alta: { altoMini: 224, minimoKm: 0.8, margen: 0.22, relleno: 1 },
+  aire: { altoMini: 176, minimoKm: 1, margen: 0.36, relleno: 1 },
+};
+function opcionDeMapa() {
+  try {
+    const pedido = new URLSearchParams(location.search).get('mapa');
+    if (pedido && MAPA_OPCIONES[pedido]) return pedido;
+  } catch (e) {}
+  return 'zona';
+}
+function altoDelMini() {
+  const op = MAPA_OPCIONES[opcionDeMapa()] || MAPA_OPCIONES.zona;
+  return op.altoMini || VISTA_MAPA.chico.H;
+}
+
 function svgDeRuta(datos, camino, nodoA, nodoB, vista) {
   const c = datos.c;
   const pts = camino.map(([a]) => c[a]).concat([c[camino[camino.length - 1][1]]]);
   const lats = pts.map((p) => p[0]);
   const lons = pts.map((p) => p[1]);
   const vistaMapa = VISTA_MAPA[vista] || VISTA_MAPA.grande;
+  const op = MAPA_OPCIONES[opcionDeMapa()] || MAPA_OPCIONES.zona;
   const W = vistaMapa.W;
-  const H = vistaMapa.H;
-  const mlat = Math.max(0.0015, Math.max(...lats) - Math.min(...lats));
-  const mlon = Math.max(0.0015, Math.max(...lons) - Math.min(...lons));
-  const marg = 0.22;
-  const latmin = Math.min(...lats) - mlat * marg;
-  const latmax = Math.max(...lats) + mlat * marg;
-  const lonmin = Math.min(...lons) - mlon * marg;
-  const lonmax = Math.max(...lons) + mlon * marg;
-  const k = Math.cos((((latmin + latmax) / 2) * Math.PI) / 180);
+  const H = vista === 'chico' && op.altoMini ? op.altoMini : vistaMapa.H;
+  const banda = vista === 'chico' && H !== vistaMapa.H ? [vistaMapa.banda[0], Math.round((vistaMapa.banda[1] * H) / vistaMapa.H)] : vistaMapa.banda;
+  const lat0 = Math.min(...lats);
+  const lat1 = Math.max(...lats);
+  const lon0 = Math.min(...lons);
+  const lon1 = Math.max(...lons);
+  const centroLat = (lat0 + lat1) / 2;
+  const centroLon = (lon0 + lon1) / 2;
+  const k = Math.cos((centroLat * Math.PI) / 180);
+  // El encuadre se arma en metros para poder pedirle un lado mínimo de verdad.
+  let altoM = Math.max(0.0015, lat1 - lat0) * 111320 * (1 + op.margen * 2);
+  let anchoM = Math.max(0.0015, lon1 - lon0) * 111320 * k * (1 + op.margen * 2);
+  const minimoM = (op.minimoKm || 0) * 1000;
+  if (minimoM) {
+    altoM = Math.max(altoM, minimoM);
+    anchoM = Math.max(anchoM, minimoM);
+  }
+  if (op.relleno) {
+    // Se agranda el lado que falte hasta la forma de la tarjeta: así el sector
+    // llena el marco y la ruta no queda como una tira con los lados vacíos.
+    const pideAncho = (altoM * W) / H;
+    const pideAlto = (anchoM * H) / W;
+    if (anchoM < pideAncho) anchoM = pideAncho;
+    else altoM = pideAlto;
+  }
+  const latmin = centroLat - altoM / 111320 / 2;
+  const latmax = centroLat + altoM / 111320 / 2;
+  const lonmin = centroLon - anchoM / (111320 * k) / 2;
+  const lonmax = centroLon + anchoM / (111320 * k) / 2;
   const escala = Math.min(W / ((lonmax - lonmin) * k), H / (latmax - latmin));
   const ox = (W - (lonmax - lonmin) * k * escala) / 2;
   const oy = (H - (latmax - latmin) * escala) / 2;
@@ -5360,7 +5405,7 @@ function svgDeRuta(datos, camino, nodoA, nodoB, vista) {
   const bx = X(c[nodoB][1]);
   const by = Y(c[nodoB][0]);
   const est = ESTILOS_MAPA[estiloDelMapa()] || ESTILOS_MAPA.actual;
-  const vistaRot = est.nombres ? vistaMapa : { ...vistaMapa, max: 0, rutaMax: 0 };
+  const vistaRot = est.nombres ? { ...vistaMapa, W, H, banda } : { ...vistaMapa, W, H, banda, max: 0, rutaMax: 0 };
   const rot = rotulosDelMapa(datos, X, Y, { latmin, latmax, lonmin, lonmax }, camino, [[ax, ay], [bx, by]], vistaRot);
   return (
     `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">` +
@@ -5457,7 +5502,7 @@ function faltaDistancia(c) {
 
 function bloqueRutaMini(r) {
   return `<button class="ruta-mini" data-accion="ver-ruta">
-    <div class="ruta-mini-mapa">${r.svg}</div>
+    <div class="ruta-mini-mapa" style="height:${altoDelMini()}px">${r.svg}</div>
     <div class="ruta-mini-pie">
       <div>
         <div class="ruta-mini-km">${numero(r.km)} km${r.aproximado ? ` <span class="marca-aprox">${r.variable ? 'Aproximado · puede variar' : 'Aproximado'}</span>` : ''}</div>
